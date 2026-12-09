@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
+  Award,
   BookOpen,
   ChevronDown,
   ChevronRight,
@@ -19,6 +20,7 @@ import useSWR from "swr";
 
 import { starterConfig } from "../../starter.config";
 import SafhCirclesView from "@/components/SafhCirclesView";
+import SafhExamView from "@/components/SafhExamView";
 import SafhHifzStudio from "@/components/SafhHifzStudio";
 import SafhOasisView from "@/components/SafhOasisView";
 import {
@@ -75,6 +77,7 @@ const PRIMARY_NAV: Array<{
   label: string;
 }> = [
   { href: "/", key: "home", label: "Hifz Studio" },
+  { href: "/exam", key: "exam", label: "Memory Exams" },
   { href: "/oasis", key: "oasis", label: "Jannah Oasis" },
   { href: "/circles", key: "circles", label: "Khatam Circles" },
   { href: "/read/1", key: "reader", label: "Mushaf Reader" },
@@ -134,6 +137,7 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
 };
 
 const getRouteFromPathname = (pathname: string): StarterRoute => {
+  if (pathname.startsWith("/exam")) return "exam";
   if (pathname.startsWith("/oasis")) return "oasis";
   if (pathname.startsWith("/circles")) return "circles";
   if (pathname.startsWith("/read")) return "reader";
@@ -857,6 +861,20 @@ export default function StarterShell() {
       );
     }
 
+    if (route === "exam") {
+      return (
+        <SafhExamView
+          activeChapterId={activeHifzChapterId}
+          onSelectChapter={setActiveHifzChapterId}
+          treesPlanted={treesPlanted}
+          totalDrops={totalDrops}
+          onAddDrops={handleAddDrops}
+          onNotice={pushNotice}
+          stylesMap={styles}
+        />
+      );
+    }
+
     if (route === "oasis") {
       return (
         <SafhOasisView
@@ -952,13 +970,15 @@ export default function StarterShell() {
             const Icon =
               item.key === "home"
                 ? Sparkles
-                : item.key === "oasis"
-                  ? Trees
-                  : item.key === "circles"
-                    ? Users
-                    : item.key === "reader"
-                      ? BookOpen
-                      : Search;
+                : item.key === "exam"
+                  ? Award
+                  : item.key === "oasis"
+                    ? Trees
+                    : item.key === "circles"
+                      ? Users
+                      : item.key === "reader"
+                        ? BookOpen
+                        : Search;
             return (
               <Link
                 key={item.key}

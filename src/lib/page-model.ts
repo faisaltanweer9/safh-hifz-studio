@@ -3,6 +3,7 @@ import type { CollectionItem, FactItem, ListSlice } from "@/lib/types";
 export type ViewKind = "blocked" | "empty" | "error" | "ready";
 export type StarterRoute =
   | "circles"
+  | "exam"
   | "goals"
   | "home"
   | "library"

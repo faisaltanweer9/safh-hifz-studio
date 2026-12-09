@@ -1153,6 +1153,160 @@
   color: var(--text-secondary);
 }
 
+/* Hifz Memory Exams */
+.examAnswerZone {
+  margin-top: 16px;
+  min-height: 76px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1.5px dashed var(--border-gold);
+  background: var(--surface-soft);
+  display: flex;
+  flex-wrap: wrap;
+  direction: rtl;
+  gap: 10px;
+  align-items: center;
+}
+
+.examBank {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  direction: rtl;
+  gap: 10px;
+}
+
+.examTile {
+  padding: 10px 16px;
+  border-radius: 13px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  font-size: 1.38rem;
+  line-height: 1.7;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.examTile:hover:not(:disabled) {
+  border-color: var(--accent-emerald);
+  transform: translateY(-1px);
+}
+
+.examTilePlaced {
+  background: var(--accent-emerald-soft);
+  border-color: var(--accent-emerald);
+  color: var(--text-primary);
+}
+
+.examTileUsed {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.examResultGood,
+.examResultWrong {
+  margin-top: 14px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.examResultGood {
+  background: var(--accent-emerald-soft);
+  border: 1px solid var(--accent-emerald);
+  color: var(--accent-emerald);
+}
+
+.examResultWrong {
+  background: var(--accent-ruby-soft);
+  border: 1px solid var(--accent-ruby);
+  color: var(--accent-ruby);
+}
+
+.choiceGrid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.choiceGrid2x2 {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.choiceCard {
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-soft);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.choiceCard:hover {
+  border-color: var(--accent-gold);
+}
+
+.choiceCorrect {
+  background: var(--accent-emerald-soft);
+  border-color: var(--accent-emerald);
+}
+
+.choiceWrong {
+  background: var(--accent-ruby-soft);
+  border-color: var(--accent-ruby);
+}
+
+.clozeBlankPill {
+  display: inline-block;
+  padding: 2px 14px;
+  border-radius: 10px;
+  border: 1.5px dashed var(--accent-gold);
+  background: var(--accent-gold-soft);
+  color: var(--accent-gold);
+  margin: 0 4px;
+}
+
+.voiceDeck {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.voiceFallbackBox {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.dangerCta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: none;
+  background: var(--accent-ruby);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
 @media (max-width: 1080px) {
   .heroTopGrid {
     grid-template-columns: 1fr;

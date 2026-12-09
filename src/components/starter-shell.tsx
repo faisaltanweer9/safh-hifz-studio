@@ -268,13 +268,18 @@ export default function StarterShell() {
     }
   };
 
-  const pushNotice = (message: string, type: ToastType = "success") => {
+  const pushNotice = (
+    message: string,
+    type: ToastType = "success",
+    sticky = false,
+  ) => {
     setNotice({ message, type });
+    if (sticky) return;
     window.setTimeout(() => {
       setNotice((current) =>
         current?.message === message && current.type === type ? null : current,
       );
-    }, 4500);
+    }, 6000);
   };
 
   const handleAddDrops = (drops: number, label: string) => {
@@ -447,7 +452,7 @@ export default function StarterShell() {
 
   useEffect(() => {
     if (data?.authError) {
-      pushNotice(data.authError, "error");
+      pushNotice(data.authError, "error", true);
     }
   }, [data?.authError]);
 
@@ -1041,8 +1046,19 @@ export default function StarterShell() {
 
       <section className={styles["content-shell"]}>
         {notice ? (
-          <div className={cx(styles.notice, notice.type === "error" ? styles.error : styles.success)}>
-            {notice.message}
+          <div
+            className={cx(styles.notice, notice.type === "error" ? styles.error : styles.success)}
+            style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}
+          >
+            <span>{notice.message}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className={styles.tinyPill}
+              aria-label="Dismiss notification"
+            >
+              ✕
+            </button>
           </div>
         ) : null}
         {renderContent()}

@@ -129,7 +129,13 @@ class RedisSessionStore implements SessionStore {
   }
 }
 
-const memoryStore = new MemorySessionStore();
+const globalForSession = globalThis as typeof globalThis & {
+  __safhMemorySessionStore?: MemorySessionStore;
+};
+
+const memoryStore =
+  globalForSession.__safhMemorySessionStore ??
+  (globalForSession.__safhMemorySessionStore = new MemorySessionStore());
 let redisStore: RedisSessionStore | null = null;
 
 export const getSessionStore = (redisUrl?: string): SessionStore => {
@@ -190,3 +196,37 @@ export const parseSignedSessionId = (
 };
 
 export const createSessionId = (): string => crypto.randomUUID();
+
+const deriveKey = (secret: string): Buffer =>
+  crypto.createHash("sha256").update(secret).digest();
+
+export const sealJsonPayload = (payload: unknown, secret: string): string => {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", deriveKey(secret), iv);
+  const encrypted = Buffer.concat([
+    cipher.update(JSON.stringify(payload), "utf8"),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
+};
+
+export const unsealJsonPayload = <T>(
+  token: string | undefined,
+  secret: string,
+): T | null => {
+  if (!token) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const iv = Buffer.from(parts[0], "base64url");
+    const tag = Buffer.from(parts[1], "base64url");
+    const data = Buffer.from(parts[2], "base64url");
+    const decipher = crypto.createDecipheriv("aes-256-gcm", deriveKey(secret), iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
+    return JSON.parse(decrypted) as T;
+  } catch {
+    return null;
+  }
+};

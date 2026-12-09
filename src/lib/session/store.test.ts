@@ -5,6 +5,8 @@ import {
   createSignedSessionId,
   MemorySessionStore,
   parseSignedSessionId,
+  sealJsonPayload,
+  unsealJsonPayload,
 } from "@/lib/session/store";
 
 describe("MemorySessionStore", () => {
@@ -53,5 +55,17 @@ describe("signed session ids", () => {
     ).toBeNull();
     expect(parseSignedSessionId("session-1.not-hex", "secret")).toBeNull();
     expect(parseSignedSessionId(`${signed}.extra`, "secret")).toBeNull();
+  });
+});
+
+describe("sealed stateless payload", () => {
+  it("encrypts and authenticates payloads cleanly", () => {
+    const sealed = sealJsonPayload({ state: "abc", codeVerifier: "xyz" }, "my-secret");
+    expect(unsealJsonPayload(sealed, "my-secret")).toEqual({
+      codeVerifier: "xyz",
+      state: "abc",
+    });
+    expect(unsealJsonPayload(sealed, "wrong-secret")).toBeNull();
+    expect(unsealJsonPayload("tampered.token.value", "my-secret")).toBeNull();
   });
 });

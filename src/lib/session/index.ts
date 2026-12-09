@@ -7,8 +7,12 @@ import {
   createSignedSessionId,
   getSessionStore,
   parseSignedSessionId,
+  sealJsonPayload,
+  unsealJsonPayload,
   type StoredSession,
 } from "@/lib/session/store";
+
+const SESSION_DATA_COOKIE = "qf.sdata";
 
 const emptySession = (): StoredSession => ({
   authError: null,
@@ -48,9 +52,17 @@ export const getSession = async (
     config.sessionSecret,
   );
 
-  const persistedSession = parsedSessionId
+  const persistedFromStore = parsedSessionId
     ? await store.get(parsedSessionId)
     : null;
+  const persistedFromCookie =
+    !persistedFromStore && !config.redisUrl && parsedSessionId
+      ? unsealJsonPayload<StoredSession>(
+          request.cookies.get(SESSION_DATA_COOKIE)?.value,
+          config.sessionSecret,
+        )
+      : null;
+  const persistedSession = persistedFromStore ?? persistedFromCookie;
   const sessionId = parsedSessionId ?? createSessionId();
 
   return {
@@ -82,6 +94,7 @@ export const commitSession = async (
           .map((sessionId) => store.delete(sessionId)),
       ]);
       response.cookies.delete(SESSION_COOKIE_NAME);
+      response.cookies.delete(SESSION_DATA_COOKIE);
     }
 
     return response;
@@ -108,6 +121,29 @@ export const commitSession = async (
     value: createSignedSessionId(context.sessionId, config.sessionSecret),
   });
 
+  if (!config.redisUrl && context.session.userSession) {
+    const sealed = sealJsonPayload(
+      {
+        oidcLogoutIdTokenHint: context.session.oidcLogoutIdTokenHint ?? null,
+        userSession: context.session.userSession,
+      },
+      config.sessionSecret,
+    );
+    if (sealed.length <= 3600) {
+      response.cookies.set({
+        httpOnly: true,
+        maxAge: SESSION_TTL_SECONDS,
+        name: SESSION_DATA_COOKIE,
+        path: "/",
+        sameSite: "lax",
+        secure: config.isProduction,
+        value: sealed,
+      });
+    }
+  } else if (!config.redisUrl) {
+    response.cookies.delete(SESSION_DATA_COOKIE);
+  }
+
   return response;
 };
 
@@ -127,6 +163,7 @@ export const destroySession = async (
 
   await store.delete(context.sessionId);
   response.cookies.delete(SESSION_COOKIE_NAME);
+  response.cookies.delete(SESSION_DATA_COOKIE);
 
   if (config.isProduction) {
     response.headers.set("Cache-Control", "no-store");

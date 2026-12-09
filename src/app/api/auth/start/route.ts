@@ -3,10 +3,12 @@ import { NextRequest } from "next/server";
 import { getConfig } from "@/lib/env";
 import { createPkcePair, createRandomToken } from "@/lib/oauth";
 import { getSession } from "@/lib/session";
+import { sealJsonPayload } from "@/lib/session/store";
 import { createClients } from "@/lib/sdk";
 import { getCallbackUrl, withSessionRedirect } from "@/lib/route-helpers";
 
 export const dynamic = "force-dynamic";
+const OAUTH_STATE_COOKIE = "qf.oauth";
 
 export async function GET(request: NextRequest) {
   const config = getConfig();
@@ -17,11 +19,13 @@ export async function GET(request: NextRequest) {
   const nonce = createRandomToken(24);
   const state = createRandomToken(24);
 
-  sessionContext.session.oauth = {
+  const oauthState = {
     codeVerifier: verifier,
     nonce,
     state,
   };
+
+  sessionContext.session.oauth = oauthState;
 
   const authorizeUrl = publicClient.oauth2.v1.authorizeUrl({
     client_id: config.clientId,
@@ -34,5 +38,15 @@ export async function GET(request: NextRequest) {
     state,
   });
 
-  return withSessionRedirect(sessionContext, authorizeUrl);
+  const response = await withSessionRedirect(sessionContext, authorizeUrl);
+  response.cookies.set({
+    httpOnly: true,
+    maxAge: 600,
+    name: OAUTH_STATE_COOKIE,
+    path: "/",
+    sameSite: "lax",
+    secure: config.isProduction,
+    value: sealJsonPayload(oauthState, config.sessionSecret),
+  });
+  return response;
 }

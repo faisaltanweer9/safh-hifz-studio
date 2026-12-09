@@ -1,17 +1,24 @@
 import { NextRequest } from "next/server";
 
+import { getConfig } from "@/lib/env";
 import { getSession, rotateSession } from "@/lib/session";
+import { unsealJsonPayload } from "@/lib/session/store";
 import { createClients } from "@/lib/sdk";
 import { getAppUrl, getCallbackUrl, withSessionRedirect } from "@/lib/route-helpers";
 
 export const dynamic = "force-dynamic";
+const OAUTH_STATE_COOKIE = "qf.oauth";
 
-const setFlashError = (message: string, session: Awaited<ReturnType<typeof getSession>>["session"]) => {
+const setFlashError = (
+  message: string,
+  session: Awaited<ReturnType<typeof getSession>>["session"],
+) => {
   session.authError = message;
   session.oauth = null;
 };
 
 export async function GET(request: NextRequest) {
+  const config = getConfig();
   const sessionContext = await getSession(request);
   const params = request.nextUrl.searchParams;
   const homeUrl = getAppUrl("/");
@@ -19,7 +26,12 @@ export async function GET(request: NextRequest) {
   const error = params.get("error");
   const code = params.get("code");
   const state = params.get("state");
-  const oauth = sessionContext.session.oauth;
+  const oauthCookie = unsealJsonPayload<{
+    codeVerifier: string;
+    nonce: string;
+    state: string;
+  }>(request.cookies.get(OAUTH_STATE_COOKIE)?.value, config.sessionSecret);
+  const oauth = sessionContext.session.oauth ?? oauthCookie;
 
   if (!oauth && !error && !code) {
     return withSessionRedirect(sessionContext, homeUrl);
@@ -30,18 +42,23 @@ export async function GET(request: NextRequest) {
       `OAuth2 provider returned ${error}: ${params.get("error_description") ?? "Unknown error."}`,
       sessionContext.session,
     );
-
-    return withSessionRedirect(sessionContext, homeUrl);
+    const response = await withSessionRedirect(sessionContext, homeUrl);
+    response.cookies.delete(OAUTH_STATE_COOKIE);
+    return response;
   }
 
   if (!code) {
     setFlashError("No authorization code was returned.", sessionContext.session);
-    return withSessionRedirect(sessionContext, homeUrl);
+    const response = await withSessionRedirect(sessionContext, homeUrl);
+    response.cookies.delete(OAUTH_STATE_COOKIE);
+    return response;
   }
 
   if (!oauth?.state || state !== oauth.state) {
     setFlashError("OAuth2 state check failed.", sessionContext.session);
-    return withSessionRedirect(sessionContext, homeUrl);
+    const response = await withSessionRedirect(sessionContext, homeUrl);
+    response.cookies.delete(OAUTH_STATE_COOKIE);
+    return response;
   }
 
   try {
@@ -55,12 +72,16 @@ export async function GET(request: NextRequest) {
 
     sessionContext.session.oauth = null;
     rotateSession(sessionContext);
-    return withSessionRedirect(sessionContext, homeUrl);
-  } catch (error) {
+    const response = await withSessionRedirect(sessionContext, homeUrl);
+    response.cookies.delete(OAUTH_STATE_COOKIE);
+    return response;
+  } catch (err) {
     setFlashError(
-      `Code exchange failed: ${(error as Error).message || String(error)}`,
+      `Code exchange failed: ${(err as Error).message || String(err)}`,
       sessionContext.session,
     );
-    return withSessionRedirect(sessionContext, homeUrl);
+    const response = await withSessionRedirect(sessionContext, homeUrl);
+    response.cookies.delete(OAUTH_STATE_COOKIE);
+    return response;
   }
 }

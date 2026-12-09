@@ -23,6 +23,15 @@ export async function GET(
   }
 
   const reciter = request.nextUrl.searchParams.get("reciter") ?? "7";
-  const payload = await loadHifzChapterData(sessionContext.session, chapterId, reciter);
+  const translation = Number.parseInt(
+    request.nextUrl.searchParams.get("translation") ?? "20",
+    10,
+  );
+  const payload = await loadHifzChapterData(
+    sessionContext.session,
+    chapterId,
+    reciter,
+    Number.isFinite(translation) ? translation : 20,
+  );
   return withSessionJson(sessionContext, payload);
 }

@@ -121,6 +121,10 @@ export interface ServerClient {
   oauth2: OAuth2ServerClient;
   quranReflect: ServerQuranReflectClient;
   search: ServerSearchClient;
+  verses?: {
+    findByChapter: (chapterId: string | number, options?: UnknownRecord) => Promise<unknown>;
+    findByKey: (verseKey: string, options?: UnknownRecord) => Promise<unknown>;
+  };
 }
 
 interface RuntimeSplitSdk {

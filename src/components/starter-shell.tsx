@@ -5,6 +5,8 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
+  ChevronDown,
+  ChevronRight,
   Compass,
   Moon,
   Search,
@@ -67,7 +69,7 @@ interface MutationResult<T = unknown> {
   signedOut?: boolean;
 }
 
-const STUDIO_NAV: Array<{
+const PRIMARY_NAV: Array<{
   href: string;
   key: StarterRoute;
   label: string;
@@ -75,20 +77,20 @@ const STUDIO_NAV: Array<{
   { href: "/", key: "home", label: "Hifz Studio" },
   { href: "/oasis", key: "oasis", label: "Jannah Oasis" },
   { href: "/circles", key: "circles", label: "Khatam Circles" },
+  { href: "/read/1", key: "reader", label: "Mushaf Reader" },
+  { href: "/search", key: "search", label: "Quran Search" },
 ];
 
-const QURAN_ID_NAV: Array<{
+const SYNC_NAV: Array<{
   href: string;
   key: StarterRoute;
   label: string;
   requiresLogin?: boolean;
 }> = [
-  { href: "/read/1", key: "reader", label: "Mushaf Reader" },
-  { href: "/search", key: "search", label: "Quran Search" },
   { href: "/library", key: "library", label: "Library Sync", requiresLogin: true },
   { href: "/goals", key: "goals", label: "Goals & Prefs", requiresLogin: true },
   { href: "/reflect", key: "reflect", label: "QuranReflect", requiresLogin: true },
-  { href: "/settings", key: "settings", label: "SDK Diagnostics", requiresLogin: true },
+  { href: "/settings", key: "settings", label: "Diagnostics", requiresLogin: true },
 ];
 
 const fetchJson = async <T,>(url: string): Promise<T> => {
@@ -123,14 +125,10 @@ const cx = (...classNames: Array<string | false | null | undefined>): string =>
   classNames.filter(Boolean).join(" ");
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
-  if (error instanceof Error) {
-    return error.message;
-  }
+  if (error instanceof Error) return error.message;
   if (error && typeof error === "object" && "message" in error) {
     const message = (error as { message?: unknown }).message;
-    if (typeof message === "string" && message) {
-      return message;
-    }
+    if (typeof message === "string" && message) return message;
   }
   return fallback;
 };
@@ -172,9 +170,10 @@ export default function StarterShell() {
   });
 
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [syncMenuOpen, setSyncMenuOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [activeHifzChapterId, setActiveHifzChapterId] = useState(() =>
-    Number(starterConfig.defaults.chapterId) || 67,
+  const [activeHifzChapterId, setActiveHifzChapterId] = useState(
+    () => Number(starterConfig.defaults.chapterId) || 67,
   );
   const [reviews, setReviews] = useState<Record<string, VerseReviewRecord>>({});
   const [totalDrops, setTotalDrops] = useState(22);
@@ -184,9 +183,8 @@ export default function StarterShell() {
   );
   const [participantName, setParticipantName] = useState("Guest Memorizer");
 
-  // Starter preserved states
-  const [searchInput, setSearchInput] = useState("mercy");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchInput, setSearchInput] = useState("Al-Mulk");
+  const [searchQuery, setSearchQuery] = useState("Al-Mulk");
   const [readerChapter, setReaderChapter] = useState(activeReaderChapterId);
   const [noteVerseKey, setNoteVerseKey] = useState("1:1");
   const [noteBody, setNoteBody] = useState("");
@@ -203,7 +201,6 @@ export default function StarterShell() {
   const [preferenceMushafLines, setPreferenceMushafLines] = useState("15");
   const [preferenceReciter, setPreferenceReciter] = useState("7");
 
-  // Hydrate Studio persistence from localStorage safely
   useEffect(() => {
     try {
       const savedTheme = localStorage.getItem(STORAGE_KEYS.theme);
@@ -254,6 +251,12 @@ export default function StarterShell() {
     }
   }, []);
 
+  useEffect(() => {
+    if (["library", "goals", "reflect", "settings"].includes(route)) {
+      setSyncMenuOpen(true);
+    }
+  }, [route]);
+
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
     setTheme(next);
@@ -261,7 +264,7 @@ export default function StarterShell() {
     try {
       localStorage.setItem(STORAGE_KEYS.theme, next);
     } catch {
-      // Ignore storage error
+      // Ignore
     }
   };
 
@@ -329,7 +332,7 @@ export default function StarterShell() {
       return;
     }
     pushNotice(
-      `Saved ${chapterNumber}:${verseNumber} locally. Sign in with Quran ID anytime to sync to your Quran.com account!`,
+      `Saved ${chapterNumber}:${verseNumber} locally. Sign in with Quran ID anytime to sync.`,
       "success",
     );
   };
@@ -370,7 +373,7 @@ export default function StarterShell() {
         : slice,
     );
     persistCircle({ ...circle, slices: nextSlices });
-    handleAddDrops(3, `Masha'Allah! Juz ${juzNumber} completed (+3 Jannah Oasis drops!)`);
+    handleAddDrops(3, `Masha'Allah! Juz ${juzNumber} completed (+3 Oasis drops!)`);
   };
 
   const handleCreateNewCircle = (name: string) => {
@@ -449,10 +452,8 @@ export default function StarterShell() {
   }, [data?.authError]);
 
   const requireSession = (): boolean => {
-    if (data?.isLoggedIn) {
-      return true;
-    }
-    pushNotice("Sign in with Quran Foundation first for personal account sync.", "error");
+    if (data?.isLoggedIn) return true;
+    pushNotice("Sign in with Quran ID first to sync personal account items.", "error");
     return false;
   };
 
@@ -469,9 +470,7 @@ export default function StarterShell() {
       return response;
     } catch (error) {
       const payload = error as MutationResult;
-      if (payload.signedOut) {
-        await mutate();
-      }
+      if (payload.signedOut) await mutate();
       pushNotice(payload.message ?? getErrorMessage(error, "Request failed."), "error");
       return null;
     }
@@ -574,11 +573,13 @@ export default function StarterShell() {
 
   const renderReader = () => (
     <>
-      <section className={cx(styles.panel, styles["hero-panel"], styles.compact)}>
+      <section className={cx(styles.panel, styles.compact)}>
         <p className={styles.eyebrow}>Quran Foundation Reader</p>
-        <h1>Read a Surah cleanly.</h1>
-        <p>Server-side Content API v4 verses & translation rendered in crisp Uthmani script.</p>
-        <div className={styles["inline-form"]} style={{ marginTop: 12 }}>
+        <h1 className={styles.heroTitle} style={{ marginTop: 4 }}>Read Any Surah</h1>
+        <p className={styles.heroSubtitle}>
+          Live Uthmani script & Saheeh International translation via Quran Foundation Content v4.
+        </p>
+        <div className={styles["inline-form"]} style={{ marginTop: 14 }}>
           <input
             aria-label="Chapter number"
             inputMode="numeric"
@@ -601,7 +602,7 @@ export default function StarterShell() {
         </div>
       ) : null}
 
-      <section className={cx(styles.panel)}>
+      <section className={styles.panel}>
         {readerView.showInitialLoading ? <p>Loading Surah...</p> : null}
         {readerView.showError ? (
           <p className={styles["error-text"]}>
@@ -627,7 +628,7 @@ export default function StarterShell() {
                 <article className={styles["verse-row"]} key={verse.id}>
                   <span className={styles.verseKeyBadge}>{verse.verseKey ?? "Verse"}</span>
                   <p className={styles["arabic-text"]}>{verse.arabicText}</p>
-                  <p>{verse.translationText ?? "No translation returned."}</p>
+                  <p>{verse.translationText ?? "Translation loaded from Quran Foundation."}</p>
                 </article>
               ))}
             </div>
@@ -639,18 +640,21 @@ export default function StarterShell() {
 
   const renderSearch = () => (
     <>
-      <section className={cx(styles.panel, styles["hero-panel"], styles.compact)}>
-        <p className={styles.eyebrow}>Search</p>
-        <h1>Search Quran Foundation Index.</h1>
-        <p>Search verses, topics, and Surahs through the server SDK path.</p>
-        <div className={styles["inline-form"]} style={{ marginTop: 12 }}>
+      <section className={cx(styles.panel, styles.compact)}>
+        <p className={styles.eyebrow}>Quran Search</p>
+        <h1 className={styles.heroTitle} style={{ marginTop: 4 }}>Search Surahs, Ayat & Keys</h1>
+        <p className={styles.heroSubtitle}>
+          Try Surah names (<em>Al-Kahf</em>, <em>Yaseen</em>), verse keys (<em>67:1</em>), or English themes (<em>mercy</em>, <em>dominion</em>).
+        </p>
+        <div className={styles["inline-form"]} style={{ marginTop: 14 }}>
           <input
             aria-label="Search query"
+            style={{ minWidth: 260, flex: 1 }}
             onChange={(event) => setSearchInput(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") runSearch();
             }}
-            placeholder="Search mercy, patience, Jannah..."
+            placeholder="Search Al-Mulk, 67:1, dominion, mercy..."
             type="search"
             value={searchInput}
           />
@@ -666,7 +670,6 @@ export default function StarterShell() {
         </header>
         {isSearchLoading ? <p>Searching...</p> : null}
         {searchError ? <p className={styles["error-text"]}>{getErrorMessage(searchError, "Search failed.")}</p> : null}
-        {searchData?.error ? <p className={styles["error-text"]}>{searchData.error}</p> : null}
         {searchData && !searchData.error ? (
           <div className={styles["results-grid"]}>
             <div>
@@ -679,7 +682,7 @@ export default function StarterShell() {
                   </Link>
                 ))
               ) : (
-                <p className={styles.muted}>No navigation matches yet.</p>
+                <p className={styles.muted}>No navigation matches for &ldquo;{searchData.query}&rdquo;.</p>
               )}
             </div>
             <div>
@@ -688,12 +691,12 @@ export default function StarterShell() {
                 searchData.verseItems.map((item, idx) => (
                   <Link className={styles["result-row"]} href={item.readerUrl ?? "/read/1"} key={idx} scroll={false}>
                     <strong>{item.verseKey ?? "Verse"}</strong>
-                    {item.arabicText ? <span className="arabic-script" style={{ fontSize: "1.25rem" }}>{item.arabicText}</span> : null}
+                    {item.arabicText ? <span className="arabic-script" style={{ fontSize: "1.3rem" }}>{item.arabicText}</span> : null}
                     <span>{item.text ?? "Open verse"}</span>
                   </Link>
                 ))
               ) : (
-                <p className={styles.muted}>No verse matches yet.</p>
+                <p className={styles.muted}>Try searching a Surah name or key like 67:1 or 1:1.</p>
               )}
             </div>
           </div>
@@ -704,10 +707,9 @@ export default function StarterShell() {
 
   const renderLibrary = () => (
     <>
-      <section className={cx(styles.panel, styles["hero-panel"], styles.compact)}>
+      <section className={cx(styles.panel, styles.compact)}>
         <p className={styles.eyebrow}>Quran ID Library Sync</p>
-        <h1>Notes, Bookmarks & Collections.</h1>
-        <p>Synced directly with your Quran Foundation account.</p>
+        <h1 className={styles.heroTitle}>Notes, Bookmarks & Collections</h1>
       </section>
       <section className={cx(styles["workspace-grid"], styles.three)}>
         <article className={cx(styles.panel, styles["tool-panel"])}>
@@ -754,9 +756,9 @@ export default function StarterShell() {
 
   const renderReflect = () => (
     <>
-      <section className={cx(styles.panel, styles["hero-panel"], styles.compact)}>
+      <section className={cx(styles.panel, styles.compact)}>
         <p className={styles.eyebrow}>QuranReflect</p>
-        <h1>Reflections & Community Pondering.</h1>
+        <h1 className={styles.heroTitle}>Reflections & Community Pondering</h1>
       </section>
       <section className={cx(styles["workspace-grid"], styles.two)}>
         <article className={cx(styles.panel, styles["tool-panel"])}>
@@ -777,9 +779,9 @@ export default function StarterShell() {
 
   const renderGoals = () => (
     <>
-      <section className={cx(styles.panel, styles["hero-panel"], styles.compact)}>
+      <section className={cx(styles.panel, styles.compact)}>
         <p className={styles.eyebrow}>Quran Foundation Sync</p>
-        <h1>Daily Goals & Preferences.</h1>
+        <h1 className={styles.heroTitle}>Daily Goals & Preferences</h1>
       </section>
       <section className={cx(styles["workspace-grid"], styles.two)}>
         <article className={cx(styles.panel, styles["tool-panel"])}>
@@ -840,9 +842,9 @@ export default function StarterShell() {
   const renderContent = () => {
     if (bootstrapError && !data) {
       return (
-        <section className={cx(styles.panel, styles["hero-panel"])}>
+        <section className={styles.panel}>
           <p className={styles.eyebrow}>Quran Foundation</p>
-          <h1>Could not connect to backend session.</h1>
+          <h1 className={styles.heroTitle}>Could not connect to backend session.</h1>
           <button className={styles["primary-button"]} onClick={() => void mutate()} type="button">
             Retry
           </button>
@@ -889,9 +891,9 @@ export default function StarterShell() {
 
     if (!routeAccess.canAccess) {
       return (
-        <section className={cx(styles.panel, styles["hero-panel"])}>
+        <section className={styles.panel}>
           <p className={styles.eyebrow}>Quran ID Required</p>
-          <h1>Sign in with Quran Foundation to sync personal data.</h1>
+          <h1 className={styles.heroTitle}>Sign in with Quran Foundation to sync personal data.</h1>
           <p className={styles.muted}>{routeAccess.message}</p>
           <a className={styles["primary-action"]} href="/api/auth/start" style={{ marginTop: 12 }}>
             Sign in with Quran Foundation
@@ -937,18 +939,26 @@ export default function StarterShell() {
 
         <button type="button" onClick={toggleTheme} className={styles.themeToggleBtn}>
           {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-          {theme === "dark" ? "Switch to Parchment Light" : "Switch to Rawdah Dark"}
+          {theme === "dark" ? "Parchment Light" : "Rawdah Dark"}
         </button>
 
-        <nav className={styles.nav} aria-label="Studios">
-          <span className={styles.navSectionLabel}>Buildathon Studios</span>
-          {STUDIO_NAV.map((item) => {
+        <nav className={styles.nav} aria-label="Primary workspaces">
+          {PRIMARY_NAV.map((item) => {
             const Icon =
-              item.key === "home" ? Sparkles : item.key === "oasis" ? Trees : Users;
+              item.key === "home"
+                ? Sparkles
+                : item.key === "oasis"
+                  ? Trees
+                  : item.key === "circles"
+                    ? Users
+                    : item.key === "reader"
+                      ? BookOpen
+                      : Search;
             return (
               <Link
                 key={item.key}
                 href={item.href}
+                scroll={item.key === "reader" ? false : undefined}
                 className={cx(styles["nav-link"], route === item.key && styles.active)}
               >
                 <Icon size={16} />
@@ -957,41 +967,46 @@ export default function StarterShell() {
             );
           })}
 
-          <span className={styles.navSectionLabel}>Quran Foundation API</span>
-          {QURAN_ID_NAV.map((item) => {
-            const Icon =
-              item.key === "reader"
-                ? BookOpen
-                : item.key === "search"
-                  ? Search
-                  : Compass;
-            return (
-              <Link
-                key={item.key}
-                href={item.href}
-                scroll={item.key === "reader" ? false : undefined}
-                aria-label={
-                  item.requiresLogin && !data?.isLoggedIn
-                    ? `${item.label}, login required`
-                    : item.label
-                }
-                className={cx(styles["nav-link"], route === item.key && styles.active)}
-              >
-                <Icon size={15} />
-                {item.label}
-              </Link>
-            );
-          })}
+          <button
+            type="button"
+            onClick={() => setSyncMenuOpen((prev) => !prev)}
+            className={styles.collapseToggle}
+          >
+            <span>
+              <Compass size={14} style={{ verticalAlign: "text-bottom", marginRight: 6 }} />
+              Quran ID Sync Tools
+            </span>
+            {syncMenuOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          </button>
+
+          {syncMenuOpen ? (
+            <div className={styles.syncSubNav}>
+              {SYNC_NAV.map((item) => (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  aria-label={
+                    item.requiresLogin && !data?.isLoggedIn
+                      ? `${item.label}, login required`
+                      : item.label
+                  }
+                  className={cx(styles["nav-link"], route === item.key && styles.active)}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+          ) : null}
         </nav>
 
-        <section className={styles["session-panel"]} aria-label="Session & Demo Mode">
+        <section className={styles["session-panel"]} aria-label="Access mode">
           <p className={styles.eyebrow}>Access Mode</p>
           {isLoading && !data ? (
             <p className={styles.muted}>Checking session...</p>
           ) : (
             <>
               <p className={styles["session-state"]}>
-                {data?.isLoggedIn ? "Quran ID Connected" : "1-Click Guest Demo Active"}
+                {data?.isLoggedIn ? "Quran ID Connected" : "Guest Demo Mode"}
               </p>
               <small className={styles.muted}>
                 {data?.isLoggedIn

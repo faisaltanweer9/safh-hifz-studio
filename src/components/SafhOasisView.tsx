@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Download, Droplets, Share2, Sparkles, Trees } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Download, Droplets, Eye, Share2, Sparkles, Trees } from "lucide-react";
 
 import JannahTreeSvg from "@/components/JannahTreeSvg";
 import { calculateOasisProgress } from "@/lib/hifz-engine";
@@ -20,6 +20,8 @@ interface SafhOasisViewProps {
   stylesMap: typeof styles;
 }
 
+const TASBIH_KEY = "safh_oasis_tasbih_v1";
+
 export default function SafhOasisView({
   totalDrops,
   masteredCount,
@@ -32,6 +34,26 @@ export default function SafhOasisView({
 }: SafhOasisViewProps) {
   const [tasbihCounter, setTasbihCounter] = useState(0);
   const [isExporting, setIsExporting] = useState(false);
+  const [posterPreviewUrl, setPosterPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(TASBIH_KEY);
+      if (saved && Number.isFinite(Number(saved))) {
+        setTasbihCounter(Math.max(0, Math.min(32, Number(saved))));
+      }
+    } catch {
+      // Ignore storage read failure
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (posterPreviewUrl) {
+        URL.revokeObjectURL(posterPreviewUrl);
+      }
+    };
+  }, [posterPreviewUrl]);
 
   const oasis = calculateOasisProgress(totalDrops);
 
@@ -39,25 +61,53 @@ export default function SafhOasisView({
     const next = tasbihCounter + 1;
     if (next >= 33) {
       setTasbihCounter(0);
-      onAddDrops(1, "33× SubhanAllahi wa bihamdihi completed (+1 Drop!)");
+      try {
+        localStorage.setItem(TASBIH_KEY, "0");
+      } catch {
+        // Ignore
+      }
+      onAddDrops(1, "33× SubhanAllahi wa bihamdihi completed (+1 Barakah Drop!)");
     } else {
       setTasbihCounter(next);
+      try {
+        localStorage.setItem(TASBIH_KEY, String(next));
+      } catch {
+        // Ignore
+      }
+    }
+  };
+
+  const generatePosterBlob = async (): Promise<Blob | null> => {
+    return renderMilestonePosterPng({
+      treesPlanted: oasis.treesPlanted,
+      currentDrops: oasis.currentTreeDrops,
+      dropsPerTree: oasis.dropsPerTree,
+      masteredAyahs: masteredCount,
+      streakDays,
+      activeSurahTitle,
+      circleJuzCompleted: circleCompletedCount,
+    });
+  };
+
+  const handlePreviewPoster = async () => {
+    setIsExporting(true);
+    try {
+      const blob = await generatePosterBlob();
+      if (!blob) {
+        onNotice("Could not render preview on this browser.", "error");
+        return;
+      }
+      if (posterPreviewUrl) URL.revokeObjectURL(posterPreviewUrl);
+      setPosterPreviewUrl(URL.createObjectURL(blob));
+    } finally {
+      setIsExporting(false);
     }
   };
 
   const handleDownloadPoster = async () => {
     setIsExporting(true);
     try {
-      const blob = await renderMilestonePosterPng({
-        treesPlanted: oasis.treesPlanted,
-        currentDrops: oasis.currentTreeDrops,
-        dropsPerTree: oasis.dropsPerTree,
-        masteredAyahs: masteredCount,
-        streakDays,
-        activeSurahTitle,
-        circleJuzCompleted: circleCompletedCount,
-      });
-
+      const blob = await generatePosterBlob();
       if (!blob) {
         onNotice("Could not render PNG poster on this browser.", "error");
         return;
@@ -71,7 +121,7 @@ export default function SafhOasisView({
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      onNotice("Downloaded your Jannah Oasis PNG milestone poster!", "success");
+      onNotice("Downloaded your 1080×1350 Jannah Oasis milestone poster!", "success");
     } finally {
       setIsExporting(false);
     }
@@ -83,14 +133,13 @@ export default function SafhOasisView({
       await navigator.clipboard.writeText(text);
       onNotice("Copied shareable Ramadan milestone caption!", "success");
     } catch {
-      onNotice("Ready to share: " + text, "success");
+      onNotice(`Share text ready: ${text}`, "success");
     }
   };
 
   return (
     <div className={stylesMap.studioStack}>
       <section className={stylesMap.oasisGrid}>
-        {/* Left: Interactive Living Jannah Tree Hero */}
         <div className={stylesMap.heroCard}>
           <span className={stylesMap.eyebrowPill}>
             <Trees size={13} /> Living Jannah Oasis · Plant Trees with Every Memorized Ayah
@@ -101,7 +150,8 @@ export default function SafhOasisView({
           <p className={stylesMap.heroSubtitle}>
             {oasis.treesPlanted} full {oasis.treesPlanted === 1 ? "tree" : "trees"} planted in your
             Oasis · {oasis.dropsToNextTree} more{" "}
-            {oasis.dropsToNextTree === 1 ? "drop" : "drops"} to plant the next tree!
+            {oasis.dropsToNextTree === 1 ? "drop" : "drops"} to plant Tree{" "}
+            {oasis.treesPlanted + 2}!
           </p>
 
           <JannahTreeSvg
@@ -121,7 +171,7 @@ export default function SafhOasisView({
             <div className={stylesMap.progressTrack}>
               <div
                 className={stylesMap.progressFill}
-                style={{ width: `${Math.max(6, oasis.progressPercent)}%` }}
+                style={{ width: `${Math.max(8, oasis.progressPercent)}%` }}
               />
             </div>
           </div>
@@ -134,43 +184,49 @@ export default function SafhOasisView({
               className={stylesMap.primaryCta}
             >
               <Download size={16} />
-              {isExporting ? "Rendering PNG..." : "Download Milestone Poster (PNG)"}
+              {isExporting ? "Rendering..." : "Download Poster (PNG)"}
+            </button>
+            <button
+              type="button"
+              onClick={handlePreviewPoster}
+              disabled={isExporting}
+              className={stylesMap.secondaryCta}
+            >
+              <Eye size={16} /> Preview Card
             </button>
             <button
               type="button"
               onClick={handleCopyShareText}
-              className={stylesMap.secondaryCta}
+              className={stylesMap.segBtn}
             >
-              <Share2 size={16} /> Copy Share Caption
+              <Share2 size={15} /> Copy Caption
             </button>
           </div>
         </div>
 
-        {/* Right: Quick Oasis Watering & Growth Chapters */}
         <div className={stylesMap.oasisSidebar}>
           <div className={stylesMap.controlDeck}>
             <span className={stylesMap.controlLabel}>NURTURE YOUR TREE RIGHT NOW</span>
-            <h2 style={{ fontSize: "1.15rem", marginBottom: 8 }}>
-              Interactive Sunnah Tasbih +33 → +1 Drop
+            <h2 style={{ fontSize: "1.15rem" }}>
+              Sunnah Tasbih Counter (+1 Drop per 33)
             </h2>
             <p className={stylesMap.heroSubtitle}>
-              Say <em>SubhanAllahi wa bihamdihi</em> — 33 sincere taps immediately water this tree
-              by +1 Barakah Drop.
+              Say <em>SubhanAllahi wa bihamdihi</em> — count persists across pages, and 33 taps
+              waters your tree immediately.
             </p>
             <div className={stylesMap.tasbihBox}>
               <div>
-                <p className={`arabic-script`} style={{ fontSize: "1.5rem", color: "var(--accent-gold)" }}>
+                <p
+                  className="arabic-script"
+                  style={{ fontSize: "1.55rem", color: "var(--accent-gold)" }}
+                >
                   سُبْحَانَ اللَّهِ وَبِحَمْدِهِ
                 </p>
                 <small style={{ color: "var(--text-secondary)" }}>
-                  Tap count: <strong>{tasbihCounter} / 33</strong>
+                  Progress: <strong>{tasbihCounter} / 33</strong>
                 </small>
               </div>
-              <button
-                type="button"
-                onClick={handleDhikrTap}
-                className={stylesMap.primaryCta}
-              >
+              <button type="button" onClick={handleDhikrTap} className={stylesMap.primaryCta}>
                 <Droplets size={16} /> Tap Dhikr
               </button>
             </div>
@@ -190,7 +246,7 @@ export default function SafhOasisView({
                 <Droplets size={16} color="var(--accent-gold)" />
                 <div>
                   <strong>Sunnah Dhikr in Oasis</strong>
-                  <small>Every 33× tasbih round plants golden blossoms (+1 Drop anytime).</small>
+                  <small>Every 33× tasbih round blooms golden fruits (+1 Drop anytime).</small>
                 </div>
               </li>
               <li>
@@ -202,6 +258,27 @@ export default function SafhOasisView({
               </li>
             </ul>
           </div>
+
+          {posterPreviewUrl ? (
+            <div className={stylesMap.controlDeck}>
+              <div className={stylesMap.sectionHeaderRow}>
+                <span className={stylesMap.controlLabel}>SHAREABLE POSTER PREVIEW (1080×1350)</span>
+                <button
+                  type="button"
+                  onClick={() => setPosterPreviewUrl(null)}
+                  className={stylesMap.tinyPill}
+                >
+                  Close Preview
+                </button>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={posterPreviewUrl}
+                alt="Jannah Oasis Shareable Milestone Poster"
+                className={stylesMap.posterPreviewImg}
+              />
+            </div>
+          ) : null}
         </div>
       </section>
     </div>

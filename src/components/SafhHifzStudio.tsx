@@ -4,7 +4,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Bookmark,
+  BookOpenText,
   CheckCircle2,
+  Clock,
   Eye,
   EyeOff,
   Flame,
@@ -18,15 +20,23 @@ import {
 import useSWR from "swr";
 
 import {
+  isVerseDueForReview,
   maskArabicForRecall,
   RAMADAN_HIFZ_PRESETS,
   RECITER_OPTIONS,
+  TRANSLATION_OPTIONS,
   type RecallLevel,
   type ReviewRating,
   type ScriptVariant,
   type VerseReviewRecord,
 } from "@/lib/hifz-engine";
-import type { ChapterSummary, HifzChapterPayload, HifzVerseItem } from "@/lib/hifz-data";
+import type {
+  ChapterSummary,
+  HifzChapterPayload,
+  HifzVerseItem,
+  HifzWordItem,
+  TafsirPayload,
+} from "@/lib/hifz-data";
 
 import styles from "./starter-shell.module.css";
 
@@ -65,20 +75,33 @@ export default function SafhHifzStudio({
   onNotice,
   stylesMap,
 }: SafhHifzStudioProps) {
-  const [recallLevel, setRecallLevel] = useState<RecallLevel>("first-words");
+  // Default to crystal-clear Study View so Quran typography & translation shine immediately
+  const [recallLevel, setRecallLevel] = useState<RecallLevel>("visible");
   const [scriptVariant, setScriptVariant] = useState<ScriptVariant>("uthmani");
   const [showTranslation, setShowTranslation] = useState(true);
+  const [translationId, setTranslationId] = useState(20);
   const [reciterId, setReciterId] = useState("7");
   const [loopTarget, setLoopTarget] = useState(3);
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
   const [activeVerseIndex, setActiveVerseIndex] = useState(0);
+  const [activeWordPosition, setActiveWordPosition] = useState<number | null>(null);
+  const [inspectedWord, setInspectedWord] = useState<{
+    verseKey: string;
+    word: HifzWordItem;
+  } | null>(null);
+  const [openTafsirKey, setOpenTafsirKey] = useState<string | null>(null);
+  const [tafsirCache, setTafsirCache] = useState<Record<string, TafsirPayload>>({});
+  const [tafsirLoadingKey, setTafsirLoadingKey] = useState<string | null>(null);
+  const [filterDueOnly, setFilterDueOnly] = useState(false);
+
   const [rangeStart, setRangeStart] = useState(1);
   const [rangeEnd, setRangeEnd] = useState(7);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentLoopCount, setCurrentLoopCount] = useState(1);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const wbwAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const { data: chaptersData } = useSWR<{ chapters: ChapterSummary[]; source: string }>(
     "/api/chapters",
@@ -89,8 +112,11 @@ export default function SafhHifzStudio({
   const {
     data: hifzData,
     isLoading: isHifzLoading,
+    isValidating: isHifzValidating,
   } = useSWR<HifzChapterPayload>(
-    `/api/hifz/${activeChapterId}?reciter=${encodeURIComponent(reciterId)}`,
+    `/api/hifz/${activeChapterId}?reciter=${encodeURIComponent(
+      reciterId,
+    )}&translation=${translationId}`,
     fetchJson,
     { keepPreviousData: true, revalidateOnFocus: false },
   );
@@ -98,9 +124,23 @@ export default function SafhHifzStudio({
   const verses = useMemo(() => hifzData?.verses ?? [], [hifzData?.verses]);
   const chapters = useMemo(() => chaptersData?.chapters ?? [], [chaptersData?.chapters]);
 
+  const dueVerseCount = useMemo(
+    () => verses.filter((v) => isVerseDueForReview(reviews[v.verseKey])).length,
+    [verses, reviews],
+  );
+
+  const displayedVerses = useMemo(() => {
+    if (!filterDueOnly || dueVerseCount === 0) return verses;
+    return verses.filter((v) => isVerseDueForReview(reviews[v.verseKey]));
+  }, [verses, filterDueOnly, dueVerseCount, reviews]);
+
   useEffect(() => {
     setRevealedKeys({});
     setActiveVerseIndex(0);
+    setActiveWordPosition(null);
+    setInspectedWord(null);
+    setOpenTafsirKey(null);
+    setFilterDueOnly(false);
     setRangeStart(1);
     setRangeEnd(Math.min(7, verses.length || 7));
     setIsPlaying(false);
@@ -112,9 +152,10 @@ export default function SafhHifzStudio({
 
   const activeVerse: HifzVerseItem | undefined = verses[activeVerseIndex] ?? verses[0];
 
-  const masteredInChapter = useMemo(() => {
-    return verses.filter((v) => (reviews[v.verseKey]?.masteryPercent ?? 0) >= 80).length;
-  }, [verses, reviews]);
+  const masteredInChapter = useMemo(
+    () => verses.filter((v) => (reviews[v.verseKey]?.masteryPercent ?? 0) >= 80).length,
+    [verses, reviews],
+  );
 
   const chapterMasteryPercent = verses.length
     ? Math.round((masteredInChapter / verses.length) * 100)
@@ -129,6 +170,7 @@ export default function SafhHifzStudio({
     }
 
     setActiveVerseIndex(clamped);
+    setActiveWordPosition(null);
     if (resetLoop) {
       setCurrentLoopCount(1);
     }
@@ -140,7 +182,13 @@ export default function SafhHifzStudio({
     audio
       .play()
       .then(() => setIsPlaying(true))
-      .catch(() => setIsPlaying(false));
+      .catch((err) => {
+        setIsPlaying(false);
+        onNotice(
+          `Audio playback blocked or unavailable (${(err as Error).message || "tap Play again"}).`,
+          "error",
+        );
+      });
   };
 
   useEffect(() => {
@@ -149,7 +197,15 @@ export default function SafhHifzStudio({
     }
   }, [playbackSpeed]);
 
+  const handleTimeUpdate = () => {
+    if (!audioRef.current || !activeVerse?.segments?.length) return;
+    const ms = audioRef.current.currentTime * 1000;
+    const seg = activeVerse.segments.find(([, start, end]) => ms >= start && ms <= end);
+    setActiveWordPosition(seg ? seg[0] : null);
+  };
+
   const handleAudioEnded = () => {
+    setActiveWordPosition(null);
     if (currentLoopCount < loopTarget) {
       setCurrentLoopCount((prev) => prev + 1);
       if (audioRef.current) {
@@ -177,15 +233,45 @@ export default function SafhHifzStudio({
   };
 
   const togglePlayActive = () => {
-    if (!audioRef.current) {
-      return;
-    }
+    if (!audioRef.current) return;
     if (isPlaying) {
       audioRef.current.pause();
       setIsPlaying(false);
       return;
     }
     playVerseAtIndex(activeVerseIndex, false);
+  };
+
+  const handleWordClick = (verseKey: string, word: HifzWordItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setInspectedWord({ verseKey, word });
+    if (word.audioUrl && wbwAudioRef.current) {
+      wbwAudioRef.current.src = word.audioUrl;
+      wbwAudioRef.current.play().catch(() => {
+        // Optional silent ignore for single word tap
+      });
+    }
+  };
+
+  const toggleTafsir = async (verseKey: string) => {
+    if (openTafsirKey === verseKey) {
+      setOpenTafsirKey(null);
+      return;
+    }
+    setOpenTafsirKey(verseKey);
+    if (tafsirCache[verseKey]) return;
+
+    setTafsirLoadingKey(verseKey);
+    try {
+      const payload = await fetchJson<TafsirPayload>(
+        `/api/tafsir/${encodeURIComponent(verseKey)}`,
+      );
+      setTafsirCache((prev) => ({ ...prev, [verseKey]: payload }));
+    } catch {
+      onNotice(`Could not load Tafsir for ${verseKey}.`, "error");
+    } finally {
+      setTafsirLoadingKey(null);
+    }
   };
 
   const toggleRevealVerse = (verseKey: string) => {
@@ -203,19 +289,27 @@ export default function SafhHifzStudio({
     setRevealedKeys(next);
   };
 
+  const sourceBadgeText = isHifzLoading || isHifzValidating
+    ? "Syncing with Quran Foundation..."
+    : hifzData?.source === "quran-foundation-live"
+      ? "Live Quran Foundation API"
+      : "Demo Offline Pack";
+
   return (
     <div className={stylesMap.studioStack}>
       <audio
         ref={audioRef}
+        onTimeUpdate={handleTimeUpdate}
         onEnded={handleAudioEnded}
         onPause={() => setIsPlaying(false)}
         onPlay={() => setIsPlaying(true)}
       />
+      <audio ref={wbwAudioRef} />
 
       {/* Flagship Hero Summary */}
       <section className={stylesMap.heroCard}>
-        <div className={stylesMap.heroTopRow}>
-          <div>
+        <div className={stylesMap.heroTopGrid}>
+          <div className={stylesMap.heroTitleCol}>
             <span className={stylesMap.eyebrowPill}>
               <Sparkles size={13} /> Active-Recall Hifz Sanctuary · Powered by Quran Foundation
             </span>
@@ -228,11 +322,7 @@ export default function SafhHifzStudio({
             <p className={stylesMap.heroSubtitle}>
               {hifzData?.chapter.translatedName ?? "The Sovereignty"} ·{" "}
               {verses.length || hifzData?.chapter.versesCount || 30} ayahs ·{" "}
-              <strong style={{ color: "var(--accent-emerald)" }}>
-                {hifzData?.source === "quran-foundation-live"
-                  ? "Live Quran Foundation API"
-                  : "Demo Offline Pack"}
-              </strong>
+              <strong style={{ color: "var(--accent-emerald)" }}>{sourceBadgeText}</strong>
             </p>
             {hifzData?.sourceNotice ? (
               <p className={stylesMap.microNotice}>{hifzData.sourceNotice}</p>
@@ -244,7 +334,7 @@ export default function SafhHifzStudio({
               <span className={stylesMap.metricLabel}>SURAH MASTERY</span>
               <strong className={stylesMap.metricValue}>{chapterMasteryPercent}%</strong>
               <small>
-                {masteredInChapter}/{verses.length} mastered
+                {masteredInChapter}/{verses.length || 30} mastered
               </small>
             </div>
             <div className={stylesMap.metricTile}>
@@ -253,12 +343,15 @@ export default function SafhHifzStudio({
               <small>{totalDrops % 10}/10 drops to next</small>
             </div>
             <div className={stylesMap.metricTile}>
-              <span className={stylesMap.metricLabel}>CONSISTENCY</span>
+              <span className={stylesMap.metricLabel}>STREAK & DUE</span>
               <strong className={stylesMap.metricValue}>
-                <Flame size={16} style={{ verticalAlign: "text-bottom", color: "var(--accent-gold)" }} />{" "}
+                <Flame
+                  size={16}
+                  style={{ verticalAlign: "text-bottom", color: "var(--accent-gold)" }}
+                />{" "}
                 {streakDays}d
               </strong>
-              <small>SM-2 active recall</small>
+              <small>{dueVerseCount} due to review</small>
             </div>
           </div>
         </div>
@@ -296,88 +389,115 @@ export default function SafhHifzStudio({
         </div>
       </section>
 
-      {/* Studio Control Bar: Recall Depth + Audio Loop + Script */}
+      {/* Studio Control Bar: Recall Depth + Translation/Script + Audio Loop */}
       <section className={stylesMap.controlDeck}>
-        <div className={stylesMap.controlGroup}>
-          <span className={stylesMap.controlLabel}>BLINDFOLD RECALL DEPTH</span>
-          <div className={stylesMap.segmentedRow}>
-            {(
-              [
-                ["visible", "Visible"],
-                ["first-words", "First Words"],
-                ["blur", "Recall Blur"],
-                ["blindfold", "Blindfold Exam"],
-              ] as Array<[RecallLevel, string]>
-            ).map(([key, label]) => (
+        <div className={stylesMap.controlSplitRow}>
+          <div className={stylesMap.controlGroup}>
+            <span className={stylesMap.controlLabel}>MEMORIZATION MODE</span>
+            <div className={stylesMap.segmentedRow}>
+              {(
+                [
+                  ["visible", "Study (Full)"],
+                  ["first-words", "First Words"],
+                  ["blur", "Masked Recall"],
+                  ["blindfold", "Blindfold Exam"],
+                ] as Array<[RecallLevel, string]>
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setRecallLevel(key);
+                    setRevealedKeys({});
+                  }}
+                  className={`${stylesMap.segBtn} ${
+                    recallLevel === key ? stylesMap.segBtnActive : ""
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={stylesMap.controlGroup}>
+            <span className={stylesMap.controlLabel}>SCRIPT & TRANSLATION</span>
+            <div className={stylesMap.segmentedRow}>
               <button
-                key={key}
                 type="button"
-                onClick={() => {
-                  setRecallLevel(key);
-                  setRevealedKeys({});
-                }}
+                onClick={() => setScriptVariant("uthmani")}
                 className={`${stylesMap.segBtn} ${
-                  recallLevel === key ? stylesMap.segBtnActive : ""
+                  scriptVariant === "uthmani" ? stylesMap.segBtnActive : ""
                 }`}
               >
-                {label}
+                Uthmani
               </button>
-            ))}
-          </div>
-        </div>
-
-        <div className={stylesMap.controlGroup}>
-          <span className={stylesMap.controlLabel}>SCRIPT & TRANSLATION</span>
-          <div className={stylesMap.segmentedRow}>
-            <button
-              type="button"
-              onClick={() => setScriptVariant("uthmani")}
-              className={`${stylesMap.segBtn} ${
-                scriptVariant === "uthmani" ? stylesMap.segBtnActive : ""
-              }`}
-            >
-              Uthmani
-            </button>
-            <button
-              type="button"
-              onClick={() => setScriptVariant("indopak")}
-              className={`${stylesMap.segBtn} ${
-                scriptVariant === "indopak" ? stylesMap.segBtnActive : ""
-              }`}
-            >
-              IndoPak / Simple
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowTranslation((prev) => !prev)}
-              className={`${stylesMap.segBtn} ${showTranslation ? stylesMap.segBtnActive : ""}`}
-            >
-              {showTranslation ? <Eye size={14} /> : <EyeOff size={14} />} Meaning
-            </button>
-            <button
-              type="button"
-              onClick={revealAll}
-              className={stylesMap.segBtn}
-              title="Temporarily peek all ayahs"
-            >
-              Peek All
-            </button>
-            <button
-              type="button"
-              onClick={() => setRevealedKeys({})}
-              className={stylesMap.segBtn}
-              title="Re-mask all ayahs"
-            >
-              <RotateCcw size={14} /> Re-mask
-            </button>
+              <button
+                type="button"
+                onClick={() => setScriptVariant("indopak")}
+                className={`${stylesMap.segBtn} ${
+                  scriptVariant === "indopak" ? stylesMap.segBtnActive : ""
+                }`}
+              >
+                Simple Script
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowTranslation((prev) => !prev)}
+                className={`${stylesMap.segBtn} ${showTranslation ? stylesMap.segBtnActive : ""}`}
+              >
+                {showTranslation ? <Eye size={14} /> : <EyeOff size={14} />} Translation
+              </button>
+              <select
+                aria-label="Choose translation"
+                className={stylesMap.selectControl}
+                value={translationId}
+                onChange={(e) => setTranslationId(Number(e.target.value))}
+              >
+                {TRANSLATION_OPTIONS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+              {recallLevel !== "visible" ? (
+                <>
+                  <button type="button" onClick={revealAll} className={stylesMap.segBtn}>
+                    Reveal All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRevealedKeys({})}
+                    className={stylesMap.segBtn}
+                  >
+                    <RotateCcw size={14} /> Hide Again
+                  </button>
+                </>
+              ) : null}
+            </div>
           </div>
         </div>
 
         <div className={stylesMap.controlGroupWide}>
-          <span className={stylesMap.controlLabel}>
-            QARI HIFZ AUDIO LOOP · {activeVerse?.verseKey ?? `${activeChapterId}:1`} (Loop{" "}
-            {currentLoopCount}/{loopTarget})
-          </span>
+          <div className={stylesMap.audioHeaderRow}>
+            <span className={stylesMap.controlLabel}>
+              QARI HIFZ AUDIO LOOP · {activeVerse?.verseKey ?? `${activeChapterId}:1`} (Loop{" "}
+              {currentLoopCount}/{loopTarget}) {isPlaying ? "· Playing Live" : ""}
+            </span>
+            {dueVerseCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => setFilterDueOnly((prev) => !prev)}
+                className={`${stylesMap.tinyPill} ${
+                  filterDueOnly ? stylesMap.tinyPillActive : ""
+                }`}
+              >
+                <Clock size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
+                {filterDueOnly ? "Showing Due Only" : `Review ${dueVerseCount} Due`}
+              </button>
+            ) : null}
+          </div>
+
           <div className={stylesMap.audioToolbar}>
             <button
               type="button"
@@ -385,7 +505,7 @@ export default function SafhHifzStudio({
               className={stylesMap.primaryCta}
             >
               {isPlaying ? <Pause size={16} /> : <Play size={16} />}
-              {isPlaying ? "Pause Recitation" : "Play & Loop"}
+              {isPlaying ? "Pause" : "Play & Loop"}
             </button>
 
             <select
@@ -434,7 +554,7 @@ export default function SafhHifzStudio({
             </div>
 
             <div className={stylesMap.inlineBadgeGroup}>
-              <span>Range:</span>
+              <span>Range</span>
               <input
                 aria-label="Range start ayah"
                 className={stylesMap.rangeInput}
@@ -444,7 +564,7 @@ export default function SafhHifzStudio({
                 value={rangeStart}
                 onChange={(e) => setRangeStart(Math.max(1, Number(e.target.value) || 1))}
               />
-              <span>→</span>
+              <span>–</span>
               <input
                 aria-label="Range end ayah"
                 className={stylesMap.rangeInput}
@@ -464,15 +584,20 @@ export default function SafhHifzStudio({
       {/* Active Verse Cards */}
       <section className={stylesMap.verseList}>
         {isHifzLoading && verses.length === 0 ? (
-          <div className={stylesMap.emptyCard}>Loading Surah ayahs from Quran Foundation...</div>
+          <div className={stylesMap.emptyCard}>Syncing Surah with Quran Foundation...</div>
         ) : (
-          verses.map((verse, idx) => {
+          displayedVerses.map((verse) => {
+            const actualIndex = verses.findIndex((v) => v.verseKey === verse.verseKey);
             const arabicRaw =
               scriptVariant === "indopak" ? verse.textIndopak : verse.textUthmani;
             const revealed = Boolean(revealedKeys[verse.verseKey]);
             const masked = maskArabicForRecall(arabicRaw, recallLevel, revealed);
             const review = reviews[verse.verseKey];
-            const isCurrent = idx === activeVerseIndex;
+            const isCurrent = actualIndex === activeVerseIndex;
+            const showWbwWords =
+              (recallLevel === "visible" || revealed) && verse.words && verse.words.length > 0;
+            const tafsir = tafsirCache[verse.verseKey];
+            const isTafsirOpen = openTafsirKey === verse.verseKey;
 
             return (
               <article
@@ -502,10 +627,19 @@ export default function SafhHifzStudio({
                     <button
                       type="button"
                       className={stylesMap.iconBtn}
-                      onClick={() => playVerseAtIndex(idx, true)}
+                      onClick={() => playVerseAtIndex(actualIndex, true)}
                       title="Play & loop this ayah"
                     >
                       <Play size={14} /> Listen
+                    </button>
+                    <button
+                      type="button"
+                      className={`${stylesMap.iconBtn} ${
+                        isTafsirOpen ? stylesMap.iconBtnActive : ""
+                      }`}
+                      onClick={() => void toggleTafsir(verse.verseKey)}
+                    >
+                      <BookOpenText size={14} /> Tafsir
                     </button>
                     {recallLevel !== "visible" ? (
                       <button
@@ -514,19 +648,17 @@ export default function SafhHifzStudio({
                         onClick={() => toggleRevealVerse(verse.verseKey)}
                       >
                         {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
-                        {revealed ? "Hide" : "Tap to Peek"}
+                        {revealed ? "Hide" : "Reveal"}
                       </button>
                     ) : null}
                     <button
                       type="button"
                       className={stylesMap.iconBtn}
-                      onClick={() =>
-                        onSaveBookmark(activeChapterId, verse.verseNumber)
-                      }
+                      onClick={() => onSaveBookmark(activeChapterId, verse.verseNumber)}
                       title={
                         isLoggedIn
                           ? "Bookmark in Quran Foundation"
-                          : "Save bookmark locally (or sign in with Quran ID to sync)"
+                          : "Save bookmark locally"
                       }
                     >
                       <Bookmark size={14} /> Save
@@ -534,7 +666,7 @@ export default function SafhHifzStudio({
                   </div>
                 </div>
 
-                {/* Arabic Quran Text Canvas with Recall Veil */}
+                {/* Arabic Quran Stage: Interactive Words when visible, Crisp Mask Pills when recalling */}
                 <div
                   className={stylesMap.arabicStage}
                   onClick={() => {
@@ -551,34 +683,111 @@ export default function SafhHifzStudio({
                     }
                   }}
                 >
-                  <p className={`arabic-script ${stylesMap.arabicVerseText}`}>
-                    {masked.visiblePrefix ? (
-                      <span>{masked.visiblePrefix} </span>
-                    ) : null}
-                    {masked.isHidden ? (
-                      <span
-                        className={
-                          recallLevel === "blindfold"
-                            ? stylesMap.blindfoldText
-                            : stylesMap.blurredText
-                        }
-                      >
-                        {masked.maskedRemainder}
-                      </span>
-                    ) : null}
-                  </p>
-                  {masked.isHidden ? (
-                    <span className={stylesMap.peekHint}>
-                      Tap ayah to reveal & check your recall
-                    </span>
-                  ) : null}
+                  {showWbwWords ? (
+                    <div className={stylesMap.wordFlowRtl}>
+                      {verse.words.map((word) => {
+                        const isWordHighlighted =
+                          isCurrent && isPlaying && activeWordPosition === word.position;
+                        const isInspected =
+                          inspectedWord?.verseKey === verse.verseKey &&
+                          inspectedWord.word.position === word.position;
+                        return (
+                          <button
+                            key={word.position}
+                            type="button"
+                            onClick={(e) => handleWordClick(verse.verseKey, word, e)}
+                            className={`arabic-script ${stylesMap.wordToken} ${
+                              isWordHighlighted ? stylesMap.wordTokenActive : ""
+                            } ${isInspected ? stylesMap.wordTokenSelected : ""}`}
+                            title={
+                              word.translation
+                                ? `${word.transliteration} — ${word.translation} (Tap to hear)`
+                                : "Tap to hear word"
+                            }
+                          >
+                            {scriptVariant === "indopak"
+                              ? word.textIndopak
+                              : word.textUthmani}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className={stylesMap.maskedVerseLayout}>
+                      <p className={`arabic-script ${stylesMap.arabicVerseText}`}>
+                        {masked.visiblePrefix ? <span>{masked.visiblePrefix} </span> : null}
+                      </p>
+                      {masked.isHidden ? (
+                        <div className={stylesMap.cleanMaskPlaceholder}>
+                          <span>
+                            {recallLevel === "first-words"
+                              ? "Recite the rest of this ayah from memory..."
+                              : recallLevel === "blur"
+                                ? "Ayah hidden for recall test..."
+                                : "Blindfold Exam — recite aloud"}
+                          </span>
+                          <strong>Tap to reveal & verify</strong>
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
 
-                {showTranslation && verse.translationText ? (
-                  <p className={stylesMap.translationText}>{verse.translationText}</p>
+                {/* Word-by-Word Pronunciation Tooltip Bar when a word is tapped */}
+                {inspectedWord?.verseKey === verse.verseKey ? (
+                  <div className={stylesMap.wbwBar}>
+                    <span className={`arabic-script ${stylesMap.wbwArabic}`}>
+                      {inspectedWord.word.textUthmani}
+                    </span>
+                    <div>
+                      <strong>{inspectedWord.word.translation || "Word insight"}</strong>
+                      {inspectedWord.word.transliteration ? (
+                        <span className={stylesMap.wbwTranslit}>
+                          {" "}
+                          · <em>{inspectedWord.word.transliteration}</em>
+                        </span>
+                      ) : null}
+                    </div>
+                    <small className={stylesMap.muted}>Tap any word to hear pronunciation</small>
+                  </div>
                 ) : null}
 
-                {/* Mutashabihat (Similar Verse Trap Warning) */}
+                {showTranslation ? (
+                  <p className={stylesMap.translationText}>
+                    {verse.translationText ||
+                      "Loading translation from Quran Foundation..."}
+                  </p>
+                ) : null}
+
+                {/* Expandable Tafsir Drawer */}
+                {isTafsirOpen ? (
+                  <div className={stylesMap.tafsirDrawer}>
+                    <div className={stylesMap.tafsirHeader}>
+                      <strong>
+                        <BookOpenText size={14} style={{ verticalAlign: "middle", marginRight: 6 }} />
+                        {tafsir?.tafsirName ?? "Tafsir Ibn Kathir"}
+                      </strong>
+                      <button
+                        type="button"
+                        onClick={() => setOpenTafsirKey(null)}
+                        className={stylesMap.tinyPill}
+                      >
+                        Close
+                      </button>
+                    </div>
+                    {tafsirLoadingKey === verse.verseKey ? (
+                      <p className={stylesMap.muted}>Loading authentic Tafsir...</p>
+                    ) : (
+                      (tafsir?.paragraphs ?? []).map((p, pIdx) => (
+                        <p key={pIdx} className={stylesMap.tafsirParagraph}>
+                          {p}
+                        </p>
+                      ))
+                    )}
+                  </div>
+                ) : null}
+
+                {/* Mutashabihat Warning */}
                 {verse.mutashabihat ? (
                   <div className={stylesMap.mutashabihatBox}>
                     <div className={stylesMap.mutashabihatTitle}>

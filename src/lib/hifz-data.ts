@@ -14,6 +14,15 @@ export interface ChapterSummary {
   revelationPlace: string;
 }
 
+export interface HifzWordItem {
+  position: number;
+  textUthmani: string;
+  textIndopak: string;
+  translation: string;
+  transliteration: string;
+  audioUrl: string | null;
+}
+
 export interface HifzVerseItem {
   id: string;
   verseKey: string;
@@ -22,6 +31,8 @@ export interface HifzVerseItem {
   textIndopak: string;
   translationText: string;
   audioUrl: string | null;
+  segments: Array<[number, number, number]>; // [wordPosition, startMs, endMs]
+  words: HifzWordItem[];
   pageNumber: number | null;
   juzNumber: number | null;
   mutashabihat: MutashabihatHint | null;
@@ -30,12 +41,29 @@ export interface HifzVerseItem {
 export interface HifzChapterPayload {
   chapter: ChapterSummary;
   recitationId: string;
+  translationId: number;
   source: "quran-foundation-live" | "demo-offline-pack";
   sourceNotice: string | null;
   verses: HifzVerseItem[];
 }
 
+export interface TafsirPayload {
+  verseKey: string;
+  tafsirName: string;
+  paragraphs: string[];
+  source: "quran-foundation-live" | "fallback";
+}
+
 const AUDIO_BASE_URL = "https://verses.quran.com/";
+const WBW_AUDIO_BASE_URL = "https://audio.qurancdn.com/";
+
+const RECITER_FOLDER_FALLBACK: Record<string, string> = {
+  "2": "AbdulSamad/mp3/",
+  "5": "Rifai/mp3/",
+  "7": "Alafasy/mp3/",
+  "9": "Minshawi/Murattal/mp3/",
+  "12": "Husary/Muallim/mp3/",
+};
 
 const FALLBACK_CHAPTERS: ChapterSummary[] = [
   { id: 1, nameSimple: "Al-Fatihah", nameArabic: "الفاتحة", translatedName: "The Opener", versesCount: 7, revelationPlace: "makkah" },
@@ -53,41 +81,26 @@ const FALLBACK_CHAPTERS: ChapterSummary[] = [
 
 const FALLBACK_VERSES: Record<number, HifzVerseItem[]> = {
   1: [
-    { id: "1:1", verseKey: "1:1", verseNumber: 1, textUthmani: "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ", textIndopak: "بسم الله الرحمن الرحيم", translationText: "In the name of Allah, the Entirely Merciful, the Especially Merciful.", audioUrl: "https://verses.quran.com/Alafasy/mp3/001001.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: null },
-    { id: "1:2", verseKey: "1:2", verseNumber: 2, textUthmani: "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ", textIndopak: "الحمد لله رب العالمين", translationText: "[All] praise is [due] to Allah, Lord of the worlds -", audioUrl: "https://verses.quran.com/Alafasy/mp3/001002.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: null },
-    { id: "1:3", verseKey: "1:3", verseNumber: 3, textUthmani: "ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ", textIndopak: "الرحمن الرحيم", translationText: "The Entirely Merciful, the Especially Merciful,", audioUrl: "https://verses.quran.com/Alafasy/mp3/001003.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: null },
-    { id: "1:4", verseKey: "1:4", verseNumber: 4, textUthmani: "مَـٰلِكِ يَوْمِ ٱلدِّينِ", textIndopak: "مالك يوم الدين", translationText: "Sovereign of the Day of Recompense.", audioUrl: "https://verses.quran.com/Alafasy/mp3/001004.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: null },
-    { id: "1:5", verseKey: "1:5", verseNumber: 5, textUthmani: "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ", textIndopak: "إياك نعبد وإياك نستعين", translationText: "It is You we worship and You we ask for help.", audioUrl: "https://verses.quran.com/Alafasy/mp3/001005.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: null },
-    { id: "1:6", verseKey: "1:6", verseNumber: 6, textUthmani: "ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ", textIndopak: "اهدنا الصراط المستقيم", translationText: "Guide us to the straight path -", audioUrl: "https://verses.quran.com/Alafasy/mp3/001006.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: MUTASHABIHAT_HINTS["1:6"] },
-    { id: "1:7", verseKey: "1:7", verseNumber: 7, textUthmani: "صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ", textIndopak: "صراط الذين أنعمت عليهم غير المغضوب عليهم ولا الضالين", translationText: "The path of those upon whom You have bestowed favor, not of those who have evoked [Your] anger or of those who are astray.", audioUrl: "https://verses.quran.com/Alafasy/mp3/001007.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: null },
+    { id: "1:1", verseKey: "1:1", verseNumber: 1, textUthmani: "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ", textIndopak: "بسم الله الرحمن الرحيم", translationText: "In the name of Allah, the Entirely Merciful, the Especially Merciful.", audioUrl: "https://verses.quran.com/Alafasy/mp3/001001.mp3", segments: [], words: [], pageNumber: 1, juzNumber: 1, mutashabihat: null },
+    { id: "1:2", verseKey: "1:2", verseNumber: 2, textUthmani: "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ", textIndopak: "الحمد لله رب العالمين", translationText: "[All] praise is [due] to Allah, Lord of the worlds -", audioUrl: "https://verses.quran.com/Alafasy/mp3/001002.mp3", segments: [], words: [], pageNumber: 1, juzNumber: 1, mutashabihat: null },
+    { id: "1:3", verseKey: "1:3", verseNumber: 3, textUthmani: "ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ", textIndopak: "الرحمن الرحيم", translationText: "The Entirely Merciful, the Especially Merciful,", audioUrl: "https://verses.quran.com/Alafasy/mp3/001003.mp3", segments: [], words: [], pageNumber: 1, juzNumber: 1, mutashabihat: null },
+    { id: "1:4", verseKey: "1:4", verseNumber: 4, textUthmani: "مَـٰلِكِ يَوْمِ ٱلدِّينِ", textIndopak: "مالك يوم الدين", translationText: "Sovereign of the Day of Recompense.", audioUrl: "https://verses.quran.com/Alafasy/mp3/001004.mp3", segments: [], words: [], pageNumber: 1, juzNumber: 1, mutashabihat: null },
+    { id: "1:5", verseKey: "1:5", verseNumber: 5, textUthmani: "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ", textIndopak: "إياك نعبد وإياك نستعين", translationText: "It is You we worship and You we ask for help.", audioUrl: "https://verses.quran.com/Alafasy/mp3/001005.mp3", segments: [], words: [], pageNumber: 1, juzNumber: 1, mutashabihat: null },
+    { id: "1:6", verseKey: "1:6", verseNumber: 6, textUthmani: "ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ", textIndopak: "اهدنا الصراط المستقيم", translationText: "Guide us to the straight path -", audioUrl: "https://verses.quran.com/Alafasy/mp3/001006.mp3", segments: [], words: [], pageNumber: 1, juzNumber: 1, mutashabihat: MUTASHABIHAT_HINTS["1:6"] },
+    { id: "1:7", verseKey: "1:7", verseNumber: 7, textUthmani: "صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ", textIndopak: "صراط الذين أنعمت عليهم غير المغضوب عليهم ولا الضالين", translationText: "The path of those upon whom You have bestowed favor, not of those who have evoked [Your] anger or of those who are astray.", audioUrl: "https://verses.quran.com/Alafasy/mp3/001007.mp3", segments: [], words: [], pageNumber: 1, juzNumber: 1, mutashabihat: null },
   ],
   67: [
-    { id: "67:1", verseKey: "67:1", verseNumber: 1, textUthmani: "تَبَـٰرَكَ ٱلَّذِى بِيَدِهِ ٱلْمُلْكُ وَهُوَ عَلَىٰ كُلِّ شَىْءٍ قَدِيرٌ", textIndopak: "تبارك الذي بيده الملك وهو على كل شيء قدير", translationText: "Blessed is He in whose hand is dominion, and He is over all things competent -", audioUrl: "https://verses.quran.com/Alafasy/mp3/067001.mp3", pageNumber: 562, juzNumber: 29, mutashabihat: MUTASHABIHAT_HINTS["67:1"] },
-    { id: "67:2", verseKey: "67:2", verseNumber: 2, textUthmani: "ٱلَّذِى خَلَقَ ٱلْمَوْتَ وَٱلْحَيَوٰةَ لِيَبْلُوَكُمْ أَيُّكُمْ أَحْسَنُ عَمَلًا ۚ وَهُوَ ٱلْعَزِيزُ ٱلْغَفُورُ", textIndopak: "الذي خلق الموت والحياة ليبلوكم أيكم أحسن عملا وهو العزيز الغفور", translationText: "[He] who created death and life to test you [as to] which of you is best in deed - and He is the Exalted in Might, the Forgiving -", audioUrl: "https://verses.quran.com/Alafasy/mp3/067002.mp3", pageNumber: 562, juzNumber: 29, mutashabihat: null },
-    { id: "67:3", verseKey: "67:3", verseNumber: 3, textUthmani: "ٱلَّذِى خَلَقَ سَبْعَ سَمَـٰوَٰتٍ طِبَاقًا ۖ مَّا تَرَىٰ فِى خَلْقِ ٱلرَّحْمَـٰنِ مِن تَفَـٰوُتٍ", textIndopak: "الذي خلق سبع سماوات طباقا ما ترى في خلق الرحمن من تفاوت", translationText: "[And] who created seven heavens in layers. You do not see in the creation of the Most Merciful any inconsistency.", audioUrl: "https://verses.quran.com/Alafasy/mp3/067003.mp3", pageNumber: 562, juzNumber: 29, mutashabihat: null },
-    { id: "67:4", verseKey: "67:4", verseNumber: 4, textUthmani: "ثُمَّ ٱرْجِعِ ٱلْبَصَرَ كَرَّتَيْنِ يَنقَلِبْ إِلَيْكَ ٱلْبَصَرُ خَاسِئًا وَهُوَ حَسِيرٌ", textIndopak: "ثم ارجع البصر كرتين ينقلب إليك البصر خاسئا وهو حسير", translationText: "Then return [your] vision twice again. [Your] vision will return to you humbled while it is fatigued.", audioUrl: "https://verses.quran.com/Alafasy/mp3/067004.mp3", pageNumber: 562, juzNumber: 29, mutashabihat: null },
-    { id: "67:5", verseKey: "67:5", verseNumber: 5, textUthmani: "وَلَقَدْ زَيَّنَّا ٱلسَّمَآءَ ٱلدُّنْيَا بِمَصَـٰبِيحَ وَجَعَلْنَـٰهَا رُجُومًا لِّلشَّيَـٰطِينِ", textIndopak: "ولقد زينا السماء الدنيا بمصابيح وجعلناها رجوما للشياطين", translationText: "And We have certainly beautified the nearest heaven with lamps and have made [from] them what is thrown at the devils.", audioUrl: "https://verses.quran.com/Alafasy/mp3/067005.mp3", pageNumber: 562, juzNumber: 29, mutashabihat: null },
+    { id: "67:1", verseKey: "67:1", verseNumber: 1, textUthmani: "تَبَـٰرَكَ ٱلَّذِى بِيَدِهِ ٱلْمُلْكُ وَهُوَ عَلَىٰ كُلِّ شَىْءٍ قَدِيرٌ", textIndopak: "تبارك الذي بيده الملك وهو على كل شيء قدير", translationText: "Blessed is He in whose hand is dominion, and He is over all things competent -", audioUrl: "https://verses.quran.com/Alafasy/mp3/067001.mp3", segments: [], words: [], pageNumber: 562, juzNumber: 29, mutashabihat: MUTASHABIHAT_HINTS["67:1"] },
+    { id: "67:2", verseKey: "67:2", verseNumber: 2, textUthmani: "ٱلَّذِى خَلَقَ ٱلْمَوْتَ وَٱلْحَيَوٰةَ لِيَبْلُوَكُمْ أَيُّكُمْ أَحْسَنُ عَمَلًا ۚ وَهُوَ ٱلْعَزِيزُ ٱلْغَفُورُ", textIndopak: "الذي خلق الموت والحياة ليبلوكم أيكم أحسن عملا وهو العزيز الغفور", translationText: "[He] who created death and life to test you [as to] which of you is best in deed - and He is the Exalted in Might, the Forgiving -", audioUrl: "https://verses.quran.com/Alafasy/mp3/067002.mp3", segments: [], words: [], pageNumber: 562, juzNumber: 29, mutashabihat: null },
+    { id: "67:3", verseKey: "67:3", verseNumber: 3, textUthmani: "ٱلَّذِى خَلَقَ سَبْعَ سَمَـٰوَٰتٍ طِبَاقًا ۖ مَّا تَرَىٰ فِى خَلْقِ ٱلرَّحْمَـٰنِ مِن تَفَـٰوُتٍ", textIndopak: "الذي خلق سبع سماوات طباقا ما ترى في خلق الرحمن من تفاوت", translationText: "[And] who created seven heavens in layers. You do not see in the creation of the Most Merciful any inconsistency.", audioUrl: "https://verses.quran.com/Alafasy/mp3/067003.mp3", segments: [], words: [], pageNumber: 562, juzNumber: 29, mutashabihat: null },
+    { id: "67:4", verseKey: "67:4", verseNumber: 4, textUthmani: "ثُمَّ ٱرْجِعِ ٱلْبَصَرَ كَرَّتَيْنِ يَنقَلِبْ إِلَيْكَ ٱلْبَصَرُ خَاسِئًا وَهُوَ حَسِيرٌ", textIndopak: "ثم ارجع البصر كرتين ينقلب إليك البصر خاسئا وهو حسير", translationText: "Then return [your] vision twice again. [Your] vision will return to you humbled while it is fatigued.", audioUrl: "https://verses.quran.com/Alafasy/mp3/067004.mp3", segments: [], words: [], pageNumber: 562, juzNumber: 29, mutashabihat: null },
+    { id: "67:5", verseKey: "67:5", verseNumber: 5, textUthmani: "وَلَقَدْ زَيَّنَّا ٱلسَّمَآءَ ٱلدُّنْيَا بِمَصَـٰبِيحَ وَجَعَلْنَـٰهَا رُجُومًا لِّلشَّيَـٰطِينِ", textIndopak: "ولقد زينا السماء الدنيا بمصابيح وجعلناها رجوما للشياطين", translationText: "And We have certainly beautified the nearest heaven with lamps and have made [from] them what is thrown at the devils.", audioUrl: "https://verses.quran.com/Alafasy/mp3/067005.mp3", segments: [], words: [], pageNumber: 562, juzNumber: 29, mutashabihat: null },
   ],
   112: [
-    { id: "112:1", verseKey: "112:1", verseNumber: 1, textUthmani: "قُلْ هُوَ ٱللَّهُ أَحَدٌ", textIndopak: "قل هو الله أحد", translationText: "Say, \"He is Allah, [who is] One,", audioUrl: "https://verses.quran.com/Alafasy/mp3/112001.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
-    { id: "112:2", verseKey: "112:2", verseNumber: 2, textUthmani: "ٱللَّهُ ٱلصَّمَدُ", textIndopak: "الله الصمد", translationText: "Allah, the Eternal Refuge.", audioUrl: "https://verses.quran.com/Alafasy/mp3/112002.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
-    { id: "112:3", verseKey: "112:3", verseNumber: 3, textUthmani: "لَمْ يَلِدْ وَلَمْ يُولَدْ", textIndopak: "لم يلد ولم يولد", translationText: "He neither begets nor is born,", audioUrl: "https://verses.quran.com/Alafasy/mp3/112003.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: MUTASHABIHAT_HINTS["112:3"] },
-    { id: "112:4", verseKey: "112:4", verseNumber: 4, textUthmani: "وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ", textIndopak: "ولم يكن له كفوا أحد", translationText: "Nor is there to Him any equivalent.\"", audioUrl: "https://verses.quran.com/Alafasy/mp3/112004.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
-  ],
-  113: [
-    { id: "113:1", verseKey: "113:1", verseNumber: 1, textUthmani: "قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ", textIndopak: "قل أعوذ برب الفلق", translationText: "Say, \"I seek refuge in the Lord of daybreak", audioUrl: "https://verses.quran.com/Alafasy/mp3/113001.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
-    { id: "113:2", verseKey: "113:2", verseNumber: 2, textUthmani: "مِن شَرِّ مَا خَلَقَ", textIndopak: "من شر ما خلق", translationText: "From the evil of that which He created", audioUrl: "https://verses.quran.com/Alafasy/mp3/113002.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
-    { id: "113:3", verseKey: "113:3", verseNumber: 3, textUthmani: "وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ", textIndopak: "ومن شر غاسق إذا وقب", translationText: "And from the evil of darkness when it settles", audioUrl: "https://verses.quran.com/Alafasy/mp3/113003.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
-    { id: "113:4", verseKey: "113:4", verseNumber: 4, textUthmani: "وَمِن شَرِّ ٱلنَّفَّـٰثَـٰتِ فِى ٱلْعُقَدِ", textIndopak: "ومن شر النفاثات في العقد", translationText: "And from the evil of the blowers in knots", audioUrl: "https://verses.quran.com/Alafasy/mp3/113004.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
-    { id: "113:5", verseKey: "113:5", verseNumber: 5, textUthmani: "وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ", textIndopak: "ومن شر حاسد إذا حسد", translationText: "And from the evil of an envier when he envies.\"", audioUrl: "https://verses.quran.com/Alafasy/mp3/113005.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
-  ],
-  114: [
-    { id: "114:1", verseKey: "114:1", verseNumber: 1, textUthmani: "قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ", textIndopak: "قل أعوذ برب الناس", translationText: "Say, \"I seek refuge in the Lord of mankind,", audioUrl: "https://verses.quran.com/Alafasy/mp3/114001.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
-    { id: "114:2", verseKey: "114:2", verseNumber: 2, textUthmani: "مَلِكِ ٱلنَّاسِ", textIndopak: "ملك الناس", translationText: "The Sovereign of mankind.", audioUrl: "https://verses.quran.com/Alafasy/mp3/114002.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
-    { id: "114:3", verseKey: "114:3", verseNumber: 3, textUthmani: "إِلَـٰهِ ٱلنَّاسِ", textIndopak: "إله الناس", translationText: "The God of mankind,", audioUrl: "https://verses.quran.com/Alafasy/mp3/114003.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
-    { id: "114:4", verseKey: "114:4", verseNumber: 4, textUthmani: "مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ", textIndopak: "من شر الوسواس الخناس", translationText: "From the evil of the retreating whisperer -", audioUrl: "https://verses.quran.com/Alafasy/mp3/114004.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
-    { id: "114:5", verseKey: "114:5", verseNumber: 5, textUthmani: "ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ", textIndopak: "الذي يوسوس في صدور الناس", translationText: "Who whispers [evil] into the breasts of mankind -", audioUrl: "https://verses.quran.com/Alafasy/mp3/114005.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
-    { id: "114:6", verseKey: "114:6", verseNumber: 6, textUthmani: "مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ", textIndopak: "من الجنة والناس", translationText: "From among the jinn and mankind.\"", audioUrl: "https://verses.quran.com/Alafasy/mp3/114006.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "112:1", verseKey: "112:1", verseNumber: 1, textUthmani: "قُلْ هُوَ ٱللَّهُ أَحَدٌ", textIndopak: "قل هو الله أحد", translationText: "Say, \"He is Allah, [who is] One,", audioUrl: "https://verses.quran.com/Alafasy/mp3/112001.mp3", segments: [], words: [], pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "112:2", verseKey: "112:2", verseNumber: 2, textUthmani: "ٱللَّهُ ٱلصَّمَدُ", textIndopak: "الله الصمد", translationText: "Allah, the Eternal Refuge.", audioUrl: "https://verses.quran.com/Alafasy/mp3/112002.mp3", segments: [], words: [], pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "112:3", verseKey: "112:3", verseNumber: 3, textUthmani: "لَمْ يَلِدْ وَلَمْ يُولَدْ", textIndopak: "لم يلد ولم يولد", translationText: "He neither begets nor is born,", audioUrl: "https://verses.quran.com/Alafasy/mp3/112003.mp3", segments: [], words: [], pageNumber: 604, juzNumber: 30, mutashabihat: MUTASHABIHAT_HINTS["112:3"] },
+    { id: "112:4", verseKey: "112:4", verseNumber: 4, textUthmani: "وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ", textIndopak: "ولم يكن له كفوا أحد", translationText: "Nor is there to Him any equivalent.\"", audioUrl: "https://verses.quran.com/Alafasy/mp3/112004.mp3", segments: [], words: [], pageNumber: 604, juzNumber: 30, mutashabihat: null },
   ],
 };
 
@@ -95,10 +108,18 @@ let cachedChapters: ChapterSummary[] | null = null;
 
 const stripHtml = (input: unknown): string =>
   typeof input === "string"
-    ? input.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim()
+    ? input
+        .replace(/<sup[^>]*>.*?<\/sup>/gi, "")
+        .replace(/<[^>]*>/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
     : "";
 
-const normalizeAudioUrl = (rawUrl: unknown, verseKey: string): string | null => {
+const normalizeAudioUrl = (
+  rawUrl: unknown,
+  verseKey: string,
+  recitationId = "7",
+): string | null => {
   if (typeof rawUrl === "string" && rawUrl.trim()) {
     const trimmed = rawUrl.trim();
     if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
@@ -111,9 +132,17 @@ const normalizeAudioUrl = (rawUrl: unknown, verseKey: string): string | null => 
   }
   const [ch, v] = verseKey.split(":");
   if (ch && v) {
-    return `${AUDIO_BASE_URL}Alafasy/mp3/${ch.padStart(3, "0")}${v.padStart(3, "0")}.mp3`;
+    const folder = RECITER_FOLDER_FALLBACK[recitationId] ?? "Alafasy/mp3/";
+    return `${AUDIO_BASE_URL}${folder}${ch.padStart(3, "0")}${v.padStart(3, "0")}.mp3`;
   }
   return null;
+};
+
+const normalizeWbwAudioUrl = (rawUrl: unknown): string | null => {
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return null;
+  const trimmed = rawUrl.trim();
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
+  return `${WBW_AUDIO_BASE_URL}${trimmed.replace(/^\/+/, "")}`;
 };
 
 const hasConfiguredLiveCredentials = (): boolean => {
@@ -170,7 +199,7 @@ export async function loadChaptersDirectory(
       return { chapters: mapped, source: "quran-foundation-live" };
     }
   } catch {
-    // Fall back gracefully if network/scope unavailable
+    // Fall back gracefully
   }
 
   return { chapters: FALLBACK_CHAPTERS, source: "demo-offline-pack" };
@@ -180,8 +209,12 @@ export async function loadHifzChapterData(
   session: StoredSession,
   chapterId: number,
   recitationId = "7",
+  translationId = 20,
 ): Promise<HifzChapterPayload> {
   const safeChapterId = Math.max(1, Math.min(114, Math.floor(chapterId)));
+  const safeTranslationId = [20, 84, 85, 19, 22].includes(translationId)
+    ? translationId
+    : 20;
 
   if (!hasConfiguredLiveCredentials()) {
     const chapter =
@@ -190,6 +223,7 @@ export async function loadHifzChapterData(
     return {
       chapter,
       recitationId,
+      translationId: safeTranslationId,
       source: "demo-offline-pack",
       sourceNotice:
         "Guest Demo Pack active (add your CLIENT_ID & CLIENT_SECRET to .env.local to unlock all 114 live Surahs).",
@@ -198,7 +232,6 @@ export async function loadHifzChapterData(
   }
 
   try {
-    const config = getConfig();
     const { serverClient } = await createClients(session);
 
     const chapterRaw = (await serverClient.content.v4.chapters.get(
@@ -225,18 +258,30 @@ export async function loadHifzChapterData(
 
     const [verseResponses, audioResponse] = await Promise.all([
       Promise.all(
-        pageIndexes.map((page) =>
-          serverClient.content.v4.verses.byChapter(String(safeChapterId), {
+        pageIndexes.map((page) => {
+          const queryOptions = {
+            audio: recitationId,
             fields: {
-              textUthmani: true,
               textImlaei: true,
+              textUthmani: true,
             },
             page,
             perPage,
-            translations: config.translationIds,
-            words: false,
-          }),
-        ),
+            translationFields: {
+              resourceId: true,
+              text: true,
+            },
+            translations: [safeTranslationId],
+            wordFields: {
+              textImlaei: true,
+              textUthmani: true,
+            },
+            words: true,
+          };
+          return serverClient.verses
+            ? serverClient.verses.findByChapter(String(safeChapterId), queryOptions)
+            : serverClient.content.v4.verses.byChapter(String(safeChapterId), queryOptions);
+        }),
       ),
       serverClient.content.v4.audio.verseRecitation
         .byChapter(safeChapterId, recitationId, { perPage: 300 })
@@ -244,14 +289,16 @@ export async function loadHifzChapterData(
     ]);
 
     const audioMap = new Map<string, string>();
-    const rawAudioFiles = Array.isArray((audioResponse as { audioFiles?: unknown[] } | null)?.audioFiles)
-      ? ((audioResponse as { audioFiles: Array<Record<string, unknown>> }).audioFiles)
+    const rawAudioFiles = Array.isArray(
+      (audioResponse as { audioFiles?: unknown[] } | null)?.audioFiles,
+    )
+      ? (audioResponse as { audioFiles: Array<Record<string, unknown>> }).audioFiles
       : [];
     for (const file of rawAudioFiles) {
       const key = String(file.verseKey ?? file.verse_key ?? "");
-      const url = file.url;
+      const url = file.audioUrl ?? file.url;
       if (key && typeof url === "string") {
-        const normalized = normalizeAudioUrl(url, key);
+        const normalized = normalizeAudioUrl(url, key, recitationId);
         if (normalized) {
           audioMap.set(key, normalized);
         }
@@ -275,7 +322,48 @@ export async function loadHifzChapterData(
         const translations = Array.isArray(verse.translations)
           ? (verse.translations as Array<Record<string, unknown>>)
           : [];
-        const rawText = stripHtml(translations[0]?.text ?? "");
+        const matchedTranslation =
+          translations.find((t) => Number(t.resourceId) === safeTranslationId) ??
+          translations[0];
+        const rawText = stripHtml(matchedTranslation?.text ?? "");
+
+        const rawAudioObj = verse.audio as
+          | { url?: unknown; segments?: unknown[] }
+          | undefined;
+        const segments: Array<[number, number, number]> = Array.isArray(rawAudioObj?.segments)
+          ? (rawAudioObj.segments as unknown[])
+              .map((seg): [number, number, number] | null => {
+                if (!Array.isArray(seg)) return null;
+                if (seg.length >= 4) {
+                  return [Number(seg[1]), Number(seg[2]), Number(seg[3])];
+                }
+                if (seg.length >= 3) {
+                  return [Number(seg[0]), Number(seg[1]), Number(seg[2])];
+                }
+                return null;
+              })
+              .filter((item): item is [number, number, number] => Boolean(item))
+          : [];
+
+        const rawWords = Array.isArray(verse.words)
+          ? (verse.words as Array<Record<string, unknown>>)
+          : [];
+        const words: HifzWordItem[] = rawWords
+          .filter((w) => String(w.charTypeName ?? "word") !== "end")
+          .map((w) => ({
+            audioUrl: normalizeWbwAudioUrl(w.audioUrl ?? w.audio_url),
+            position: Number(w.position ?? 0),
+            textIndopak: String(w.textImlaei ?? w.textUthmani ?? ""),
+            textUthmani: String(w.textUthmani ?? w.textImlaei ?? ""),
+            translation: String(
+              (w.translation as { text?: string } | undefined)?.text ?? "",
+            ),
+            transliteration: String(
+              (w.transliteration as { text?: string } | undefined)?.text ?? "",
+            ),
+          }))
+          .filter((w) => Boolean(w.textUthmani));
+
         const textUthmani = String(verse.textUthmani ?? verse.text_uthmani ?? "");
         const textIndopak = String(
           verse.textImlaei ?? verse.text_imlaei ?? verse.textUthmaniSimple ?? textUthmani,
@@ -288,7 +376,11 @@ export async function loadHifzChapterData(
           textUthmani,
           textIndopak,
           translationText: rawText,
-          audioUrl: audioMap.get(verseKey) ?? normalizeAudioUrl(null, verseKey),
+          audioUrl:
+            audioMap.get(verseKey) ??
+            normalizeAudioUrl(rawAudioObj?.url, verseKey, recitationId),
+          segments,
+          words,
           pageNumber: Number(verse.pageNumber ?? verse.page_number ?? 0) || null,
           juzNumber: Number(verse.juzNumber ?? verse.juz_number ?? 0) || null,
           mutashabihat: MUTASHABIHAT_HINTS[verseKey] ?? null,
@@ -299,6 +391,7 @@ export async function loadHifzChapterData(
       return {
         chapter,
         recitationId,
+        translationId: safeTranslationId,
         source: "quran-foundation-live",
         sourceNotice: null,
         verses,
@@ -311,8 +404,9 @@ export async function loadHifzChapterData(
     return {
       chapter,
       recitationId,
+      translationId: safeTranslationId,
       source: "demo-offline-pack",
-      sourceNotice: `Using resilient demo pack (${(err as Error).message || "API unavailable"}).`,
+      sourceNotice: `Resilient demo pack (${(err as Error).message || "API unavailable"}).`,
       verses,
     };
   }
@@ -322,8 +416,65 @@ export async function loadHifzChapterData(
   return {
     chapter: fallbackChapter,
     recitationId,
+    translationId: safeTranslationId,
     source: "demo-offline-pack",
-    sourceNotice: "Using starter demo Surah pack.",
+    sourceNotice: "Starter demo Surah pack.",
     verses: FALLBACK_VERSES[fallbackChapter.id] ?? FALLBACK_VERSES[67],
+  };
+}
+
+export async function loadVerseTafsir(
+  session: StoredSession,
+  verseKey: string,
+  tafsirId = 169,
+): Promise<TafsirPayload> {
+  if (!hasConfiguredLiveCredentials()) {
+    return {
+      verseKey,
+      tafsirName: "Tafsir Ibn Kathir (Preview)",
+      paragraphs: [
+        "Connect your Quran Foundation Production credentials to stream full Tafsir Ibn Kathir commentary for all 6,236 ayahs.",
+      ],
+      source: "fallback",
+    };
+  }
+
+  try {
+    const { serverClient } = await createClients(session);
+    const verseRaw = (await (serverClient.verses
+      ? serverClient.verses.findByKey(verseKey, { tafsirs: [tafsirId] })
+      : serverClient.content.v4.verses.byKey(verseKey, {
+          tafsirs: [tafsirId],
+        }))) as Record<string, unknown>;
+
+    const verseObj = (verseRaw.verse as Record<string, unknown> | undefined) ?? verseRaw;
+    const tafsirs = Array.isArray(verseObj.tafsirs)
+      ? (verseObj.tafsirs as Array<Record<string, unknown>>)
+      : [];
+    const rawHtml = String(tafsirs[0]?.text ?? "");
+
+    const chunks = rawHtml
+      .split(/<\/p>|<\/h[1-6]>/i)
+      .map((chunk) => stripHtml(chunk))
+      .filter((p) => p.length > 0)
+      .slice(0, 8);
+
+    if (chunks.length > 0) {
+      return {
+        verseKey,
+        tafsirName: "Tafsir Ibn Kathir (Abridged · Quran Foundation)",
+        paragraphs: chunks,
+        source: "quran-foundation-live",
+      };
+    }
+  } catch {
+    // Graceful fallback below
+  }
+
+  return {
+    verseKey,
+    tafsirName: "Tafsir Ibn Kathir",
+    paragraphs: [`No tafsir excerpt returned for ${verseKey}.`],
+    source: "fallback",
   };
 }

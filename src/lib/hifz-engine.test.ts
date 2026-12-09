@@ -5,6 +5,7 @@ import {
   computeNextSm2Review,
   createSeededKhatamCircle,
   getCircleStats,
+  isVerseDueForReview,
   maskArabicForRecall,
 } from "@/lib/hifz-engine";
 
@@ -66,6 +67,8 @@ describe("computeNextSm2Review", () => {
     expect(again.dropsEarned).toBe(0);
     expect(again.record.intervalDays).toBe(1);
     expect(again.record.repetitions).toBe(0);
+    expect(isVerseDueForReview(again.record, now)).toBe(true);
+    expect(isVerseDueForReview(undefined, now)).toBe(false);
   });
 });
 

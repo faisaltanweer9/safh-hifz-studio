@@ -51,10 +51,17 @@ export interface KhatamCircleState {
 export const DROPS_PER_TREE = 10;
 
 export const RECITER_OPTIONS = [
-  { id: "7", name: "Mishary Rashid Alafasy", style: "Murattal · Clear Hifz Pace" },
-  { id: "1", name: "AbdulBaset AbdulSamad", style: "Murattal · Classic Precision" },
-  { id: "6", name: "Mahmoud Khalil Al-Husary", style: "Muallim · Tajweed Standard" },
-  { id: "5", name: "Hani ar-Rifai", style: "Warm · Reflective Pace" },
+  { id: "7", name: "Mishary Rashid Alafasy", style: "Clear Hifz Pace" },
+  { id: "12", name: "Al-Husary (Muallim)", style: "Teacher Pace · Kids & Hifz" },
+  { id: "2", name: "AbdulBaset AbdulSamad", style: "Murattal · Precision" },
+  { id: "9", name: "Al-Minshawi", style: "Murattal · Classic" },
+  { id: "5", name: "Hani ar-Rifai", style: "Warm · Reflective" },
+] as const;
+
+export const TRANSLATION_OPTIONS = [
+  { id: 20, name: "Saheeh International" },
+  { id: 85, name: "M.A.S. Abdel Haleem" },
+  { id: 84, name: "Mufti Taqi Usmani" },
 ] as const;
 
 export const RAMADAN_HIFZ_PRESETS = [
@@ -211,6 +218,17 @@ export function computeNextSm2Review(
       dueAt: dueDate.toISOString(),
     },
   };
+}
+
+export function isVerseDueForReview(
+  record: VerseReviewRecord | undefined,
+  now = new Date(),
+): boolean {
+  if (!record) return false;
+  if (record.repetitions === 0 || record.masteryPercent < 60) return true;
+  const dueMs = Date.parse(record.dueAt);
+  if (Number.isNaN(dueMs)) return false;
+  return dueMs <= now.getTime();
 }
 
 export function calculateOasisProgress(totalDrops: number): OasisProgress {

@@ -35,7 +35,7 @@ export default function SafhCirclesView({
     const shareUrl = `${window.location.origin}/circles?circle=${encodeURIComponent(
       circle.id,
     )}&name=${encodeURIComponent(circle.name)}`;
-    const inviteText = `Join our "${circle.name}" on Safh Hifz Studio (${stats.completed}/30 Juz completed, ${stats.open} Juz still open to claim!): ${shareUrl}`;
+    const inviteText = `Join "${circle.name}" on Safh Hifz Studio (${stats.completed}/30 Juz completed, ${stats.open} Juz open!): ${shareUrl}`;
     try {
       await navigator.clipboard.writeText(inviteText);
       onNotice("Copied Circle invite link to clipboard!", "success");
@@ -48,7 +48,7 @@ export default function SafhCirclesView({
     e.preventDefault();
     const cleaned = newCircleTitle.trim();
     if (!cleaned) {
-      onNotice("Enter a Circle name (e.g., Family Ramadan Khatam).", "error");
+      onNotice("Enter a Circle name (e.g. Family Khatam).", "error");
       return;
     }
     onCreateNewCircle(cleaned);
@@ -59,10 +59,10 @@ export default function SafhCirclesView({
   return (
     <div className={stylesMap.studioStack}>
       <section className={stylesMap.heroCard}>
-        <div className={stylesMap.heroTopRow}>
-          <div>
+        <div className={stylesMap.heroTopGrid}>
+          <div className={stylesMap.heroTitleCol}>
             <span className={stylesMap.eyebrowPill}>
-              <Users size={13} /> Community Ramadan Khatam & Hifz Circles · Built on Quran Foundation
+              <Users size={13} /> Community Ramadan Khatam Circles · Quran Foundation
             </span>
             <h1 className={stylesMap.heroTitle}>{circle.name}</h1>
             <p className={stylesMap.heroSubtitle}>{circle.subtitle}</p>
@@ -75,14 +75,14 @@ export default function SafhCirclesView({
               <small>Juz finished</small>
             </div>
             <div className={stylesMap.metricTile}>
-              <span className={stylesMap.metricLabel}>IN PROGRESS</span>
+              <span className={stylesMap.metricLabel}>ACTIVE</span>
               <strong className={stylesMap.metricValue}>{stats.claimed}</strong>
-              <small>Currently reciting</small>
+              <small>Claimed now</small>
             </div>
             <div className={stylesMap.metricTile}>
-              <span className={stylesMap.metricLabel}>OPEN TO CLAIM</span>
+              <span className={stylesMap.metricLabel}>OPEN</span>
               <strong className={stylesMap.metricValue}>{stats.open}</strong>
-              <small>{stats.completionPercent}% total khatam</small>
+              <small>{stats.completionPercent}% khatam</small>
             </div>
           </div>
         </div>
@@ -96,38 +96,38 @@ export default function SafhCirclesView({
           </div>
         </div>
 
-        <div className={stylesMap.circleActionBar}>
-          <div className={stylesMap.inlineBadgeGroup}>
-            <span>Your Name:</span>
+        <div className={stylesMap.circleToolbarGrid}>
+          <label className={stylesMap.circleFieldGroup}>
+            <span>Your Name</span>
             <input
               aria-label="Your name for Juz claims"
-              className={stylesMap.textInput}
+              className={stylesMap.textInputWide}
               value={participantName}
               onChange={(e) => onChangeParticipantName(e.target.value)}
               placeholder="e.g. Faisal T."
             />
-          </div>
+          </label>
+
+          <form onSubmit={handleCreateCircle} className={stylesMap.circleCreateForm}>
+            <input
+              aria-label="New Circle name"
+              className={stylesMap.textInputWide}
+              value={newCircleTitle}
+              onChange={(e) => setNewCircleTitle(e.target.value)}
+              placeholder="New circle (e.g. Family Khatam)..."
+            />
+            <button type="submit" className={stylesMap.secondaryCta}>
+              <Plus size={15} /> Create Circle
+            </button>
+          </form>
 
           <button
             type="button"
             onClick={handleCopyInviteLink}
             className={stylesMap.primaryCta}
           >
-            <Copy size={15} /> Copy Circle Invite Link
+            <Copy size={15} /> Copy Invite Link
           </button>
-
-          <form onSubmit={handleCreateCircle} className={stylesMap.inlineForm}>
-            <input
-              aria-label="New Circle name"
-              className={stylesMap.textInput}
-              value={newCircleTitle}
-              onChange={(e) => setNewCircleTitle(e.target.value)}
-              placeholder="Start new family/masjid circle..."
-            />
-            <button type="submit" className={stylesMap.secondaryCta}>
-              <Plus size={15} /> New Circle
-            </button>
-          </form>
         </div>
       </section>
 
@@ -147,9 +147,9 @@ export default function SafhCirclesView({
               <span className={stylesMap.verseKeyBadge}>Juz {slice.juz}</span>
               <span className={stylesMap.statusChip}>
                 {slice.status === "completed"
-                  ? "Completed"
+                  ? "Done"
                   : slice.status === "claimed"
-                    ? "Claimed"
+                    ? "Active"
                     : "Open"}
               </span>
             </div>
@@ -159,7 +159,7 @@ export default function SafhCirclesView({
 
             <div className={stylesMap.juzFooter}>
               <span className={stylesMap.claimerLabel}>
-                {slice.claimedBy ? `Reciter: ${slice.claimedBy}` : "Available for anyone"}
+                {slice.claimedBy ? slice.claimedBy : "Open slot"}
               </span>
 
               {slice.status === "open" ? (
@@ -176,10 +176,10 @@ export default function SafhCirclesView({
                   onClick={() => onCompleteJuz(slice.juz)}
                   className={stylesMap.tinySuccessBtn}
                 >
-                  <Check size={13} /> Mark Done (+3 Drops)
+                  <Check size={13} /> Done (+3)
                 </button>
               ) : (
-                <span className={stylesMap.doneTag}>Masha&apos;Allah ✓</span>
+                <span className={stylesMap.doneTag}>Completed ✓</span>
               )}
             </div>
           </div>

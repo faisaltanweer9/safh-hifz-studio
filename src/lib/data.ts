@@ -506,6 +506,10 @@ export const loadReaderData = async (
         },
         page: index + 1,
         perPage: READER_PAGE_SIZE,
+        translationFields: {
+          resourceId: true,
+          text: true,
+        },
         translations: config.translationIds,
         words: false,
       }),

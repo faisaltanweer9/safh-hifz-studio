@@ -1,0 +1,329 @@
+import "server-only";
+
+import { getConfig } from "@/lib/env";
+import { MUTASHABIHAT_HINTS, type MutashabihatHint } from "@/lib/hifz-engine";
+import { createClients } from "@/lib/sdk";
+import type { StoredSession } from "@/lib/session/store";
+
+export interface ChapterSummary {
+  id: number;
+  nameSimple: string;
+  nameArabic: string;
+  translatedName: string;
+  versesCount: number;
+  revelationPlace: string;
+}
+
+export interface HifzVerseItem {
+  id: string;
+  verseKey: string;
+  verseNumber: number;
+  textUthmani: string;
+  textIndopak: string;
+  translationText: string;
+  audioUrl: string | null;
+  pageNumber: number | null;
+  juzNumber: number | null;
+  mutashabihat: MutashabihatHint | null;
+}
+
+export interface HifzChapterPayload {
+  chapter: ChapterSummary;
+  recitationId: string;
+  source: "quran-foundation-live" | "demo-offline-pack";
+  sourceNotice: string | null;
+  verses: HifzVerseItem[];
+}
+
+const AUDIO_BASE_URL = "https://verses.quran.com/";
+
+const FALLBACK_CHAPTERS: ChapterSummary[] = [
+  { id: 1, nameSimple: "Al-Fatihah", nameArabic: "الفاتحة", translatedName: "The Opener", versesCount: 7, revelationPlace: "makkah" },
+  { id: 2, nameSimple: "Al-Baqarah", nameArabic: "البقرة", translatedName: "The Cow", versesCount: 286, revelationPlace: "madinah" },
+  { id: 18, nameSimple: "Al-Kahf", nameArabic: "الكهف", translatedName: "The Cave", versesCount: 110, revelationPlace: "makkah" },
+  { id: 36, nameSimple: "Ya-Sin", nameArabic: "يس", translatedName: "Ya Sin", versesCount: 83, revelationPlace: "makkah" },
+  { id: 55, nameSimple: "Ar-Rahman", nameArabic: "الرحمن", translatedName: "The Beneficent", versesCount: 78, revelationPlace: "madinah" },
+  { id: 67, nameSimple: "Al-Mulk", nameArabic: "الملك", translatedName: "The Sovereignty", versesCount: 30, revelationPlace: "makkah" },
+  { id: 78, nameSimple: "An-Naba", nameArabic: "النبإ", translatedName: "The Tidings", versesCount: 40, revelationPlace: "makkah" },
+  { id: 109, nameSimple: "Al-Kafirun", nameArabic: "الكافرون", translatedName: "The Disbelievers", versesCount: 6, revelationPlace: "makkah" },
+  { id: 112, nameSimple: "Al-Ikhlas", nameArabic: "الإخلاص", translatedName: "The Sincerity", versesCount: 4, revelationPlace: "makkah" },
+  { id: 113, nameSimple: "Al-Falaq", nameArabic: "الفلق", translatedName: "The Daybreak", versesCount: 5, revelationPlace: "makkah" },
+  { id: 114, nameSimple: "An-Nas", nameArabic: "الناس", translatedName: "Mankind", versesCount: 6, revelationPlace: "makkah" },
+];
+
+const FALLBACK_VERSES: Record<number, HifzVerseItem[]> = {
+  1: [
+    { id: "1:1", verseKey: "1:1", verseNumber: 1, textUthmani: "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ", textIndopak: "بسم الله الرحمن الرحيم", translationText: "In the name of Allah, the Entirely Merciful, the Especially Merciful.", audioUrl: "https://verses.quran.com/Alafasy/mp3/001001.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: null },
+    { id: "1:2", verseKey: "1:2", verseNumber: 2, textUthmani: "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ", textIndopak: "الحمد لله رب العالمين", translationText: "[All] praise is [due] to Allah, Lord of the worlds -", audioUrl: "https://verses.quran.com/Alafasy/mp3/001002.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: null },
+    { id: "1:3", verseKey: "1:3", verseNumber: 3, textUthmani: "ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ", textIndopak: "الرحمن الرحيم", translationText: "The Entirely Merciful, the Especially Merciful,", audioUrl: "https://verses.quran.com/Alafasy/mp3/001003.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: null },
+    { id: "1:4", verseKey: "1:4", verseNumber: 4, textUthmani: "مَـٰلِكِ يَوْمِ ٱلدِّينِ", textIndopak: "مالك يوم الدين", translationText: "Sovereign of the Day of Recompense.", audioUrl: "https://verses.quran.com/Alafasy/mp3/001004.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: null },
+    { id: "1:5", verseKey: "1:5", verseNumber: 5, textUthmani: "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ", textIndopak: "إياك نعبد وإياك نستعين", translationText: "It is You we worship and You we ask for help.", audioUrl: "https://verses.quran.com/Alafasy/mp3/001005.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: null },
+    { id: "1:6", verseKey: "1:6", verseNumber: 6, textUthmani: "ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ", textIndopak: "اهدنا الصراط المستقيم", translationText: "Guide us to the straight path -", audioUrl: "https://verses.quran.com/Alafasy/mp3/001006.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: MUTASHABIHAT_HINTS["1:6"] },
+    { id: "1:7", verseKey: "1:7", verseNumber: 7, textUthmani: "صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ", textIndopak: "صراط الذين أنعمت عليهم غير المغضوب عليهم ولا الضالين", translationText: "The path of those upon whom You have bestowed favor, not of those who have evoked [Your] anger or of those who are astray.", audioUrl: "https://verses.quran.com/Alafasy/mp3/001007.mp3", pageNumber: 1, juzNumber: 1, mutashabihat: null },
+  ],
+  67: [
+    { id: "67:1", verseKey: "67:1", verseNumber: 1, textUthmani: "تَبَـٰرَكَ ٱلَّذِى بِيَدِهِ ٱلْمُلْكُ وَهُوَ عَلَىٰ كُلِّ شَىْءٍ قَدِيرٌ", textIndopak: "تبارك الذي بيده الملك وهو على كل شيء قدير", translationText: "Blessed is He in whose hand is dominion, and He is over all things competent -", audioUrl: "https://verses.quran.com/Alafasy/mp3/067001.mp3", pageNumber: 562, juzNumber: 29, mutashabihat: MUTASHABIHAT_HINTS["67:1"] },
+    { id: "67:2", verseKey: "67:2", verseNumber: 2, textUthmani: "ٱلَّذِى خَلَقَ ٱلْمَوْتَ وَٱلْحَيَوٰةَ لِيَبْلُوَكُمْ أَيُّكُمْ أَحْسَنُ عَمَلًا ۚ وَهُوَ ٱلْعَزِيزُ ٱلْغَفُورُ", textIndopak: "الذي خلق الموت والحياة ليبلوكم أيكم أحسن عملا وهو العزيز الغفور", translationText: "[He] who created death and life to test you [as to] which of you is best in deed - and He is the Exalted in Might, the Forgiving -", audioUrl: "https://verses.quran.com/Alafasy/mp3/067002.mp3", pageNumber: 562, juzNumber: 29, mutashabihat: null },
+    { id: "67:3", verseKey: "67:3", verseNumber: 3, textUthmani: "ٱلَّذِى خَلَقَ سَبْعَ سَمَـٰوَٰتٍ طِبَاقًا ۖ مَّا تَرَىٰ فِى خَلْقِ ٱلرَّحْمَـٰنِ مِن تَفَـٰوُتٍ", textIndopak: "الذي خلق سبع سماوات طباقا ما ترى في خلق الرحمن من تفاوت", translationText: "[And] who created seven heavens in layers. You do not see in the creation of the Most Merciful any inconsistency.", audioUrl: "https://verses.quran.com/Alafasy/mp3/067003.mp3", pageNumber: 562, juzNumber: 29, mutashabihat: null },
+    { id: "67:4", verseKey: "67:4", verseNumber: 4, textUthmani: "ثُمَّ ٱرْجِعِ ٱلْبَصَرَ كَرَّتَيْنِ يَنقَلِبْ إِلَيْكَ ٱلْبَصَرُ خَاسِئًا وَهُوَ حَسِيرٌ", textIndopak: "ثم ارجع البصر كرتين ينقلب إليك البصر خاسئا وهو حسير", translationText: "Then return [your] vision twice again. [Your] vision will return to you humbled while it is fatigued.", audioUrl: "https://verses.quran.com/Alafasy/mp3/067004.mp3", pageNumber: 562, juzNumber: 29, mutashabihat: null },
+    { id: "67:5", verseKey: "67:5", verseNumber: 5, textUthmani: "وَلَقَدْ زَيَّنَّا ٱلسَّمَآءَ ٱلدُّنْيَا بِمَصَـٰبِيحَ وَجَعَلْنَـٰهَا رُجُومًا لِّلشَّيَـٰطِينِ", textIndopak: "ولقد زينا السماء الدنيا بمصابيح وجعلناها رجوما للشياطين", translationText: "And We have certainly beautified the nearest heaven with lamps and have made [from] them what is thrown at the devils.", audioUrl: "https://verses.quran.com/Alafasy/mp3/067005.mp3", pageNumber: 562, juzNumber: 29, mutashabihat: null },
+  ],
+  112: [
+    { id: "112:1", verseKey: "112:1", verseNumber: 1, textUthmani: "قُلْ هُوَ ٱللَّهُ أَحَدٌ", textIndopak: "قل هو الله أحد", translationText: "Say, \"He is Allah, [who is] One,", audioUrl: "https://verses.quran.com/Alafasy/mp3/112001.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "112:2", verseKey: "112:2", verseNumber: 2, textUthmani: "ٱللَّهُ ٱلصَّمَدُ", textIndopak: "الله الصمد", translationText: "Allah, the Eternal Refuge.", audioUrl: "https://verses.quran.com/Alafasy/mp3/112002.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "112:3", verseKey: "112:3", verseNumber: 3, textUthmani: "لَمْ يَلِدْ وَلَمْ يُولَدْ", textIndopak: "لم يلد ولم يولد", translationText: "He neither begets nor is born,", audioUrl: "https://verses.quran.com/Alafasy/mp3/112003.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: MUTASHABIHAT_HINTS["112:3"] },
+    { id: "112:4", verseKey: "112:4", verseNumber: 4, textUthmani: "وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ", textIndopak: "ولم يكن له كفوا أحد", translationText: "Nor is there to Him any equivalent.\"", audioUrl: "https://verses.quran.com/Alafasy/mp3/112004.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+  ],
+  113: [
+    { id: "113:1", verseKey: "113:1", verseNumber: 1, textUthmani: "قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ", textIndopak: "قل أعوذ برب الفلق", translationText: "Say, \"I seek refuge in the Lord of daybreak", audioUrl: "https://verses.quran.com/Alafasy/mp3/113001.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "113:2", verseKey: "113:2", verseNumber: 2, textUthmani: "مِن شَرِّ مَا خَلَقَ", textIndopak: "من شر ما خلق", translationText: "From the evil of that which He created", audioUrl: "https://verses.quran.com/Alafasy/mp3/113002.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "113:3", verseKey: "113:3", verseNumber: 3, textUthmani: "وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ", textIndopak: "ومن شر غاسق إذا وقب", translationText: "And from the evil of darkness when it settles", audioUrl: "https://verses.quran.com/Alafasy/mp3/113003.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "113:4", verseKey: "113:4", verseNumber: 4, textUthmani: "وَمِن شَرِّ ٱلنَّفَّـٰثَـٰتِ فِى ٱلْعُقَدِ", textIndopak: "ومن شر النفاثات في العقد", translationText: "And from the evil of the blowers in knots", audioUrl: "https://verses.quran.com/Alafasy/mp3/113004.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "113:5", verseKey: "113:5", verseNumber: 5, textUthmani: "وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ", textIndopak: "ومن شر حاسد إذا حسد", translationText: "And from the evil of an envier when he envies.\"", audioUrl: "https://verses.quran.com/Alafasy/mp3/113005.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+  ],
+  114: [
+    { id: "114:1", verseKey: "114:1", verseNumber: 1, textUthmani: "قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ", textIndopak: "قل أعوذ برب الناس", translationText: "Say, \"I seek refuge in the Lord of mankind,", audioUrl: "https://verses.quran.com/Alafasy/mp3/114001.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "114:2", verseKey: "114:2", verseNumber: 2, textUthmani: "مَلِكِ ٱلنَّاسِ", textIndopak: "ملك الناس", translationText: "The Sovereign of mankind.", audioUrl: "https://verses.quran.com/Alafasy/mp3/114002.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "114:3", verseKey: "114:3", verseNumber: 3, textUthmani: "إِلَـٰهِ ٱلنَّاسِ", textIndopak: "إله الناس", translationText: "The God of mankind,", audioUrl: "https://verses.quran.com/Alafasy/mp3/114003.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "114:4", verseKey: "114:4", verseNumber: 4, textUthmani: "مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ", textIndopak: "من شر الوسواس الخناس", translationText: "From the evil of the retreating whisperer -", audioUrl: "https://verses.quran.com/Alafasy/mp3/114004.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "114:5", verseKey: "114:5", verseNumber: 5, textUthmani: "ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ", textIndopak: "الذي يوسوس في صدور الناس", translationText: "Who whispers [evil] into the breasts of mankind -", audioUrl: "https://verses.quran.com/Alafasy/mp3/114005.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+    { id: "114:6", verseKey: "114:6", verseNumber: 6, textUthmani: "مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ", textIndopak: "من الجنة والناس", translationText: "From among the jinn and mankind.\"", audioUrl: "https://verses.quran.com/Alafasy/mp3/114006.mp3", pageNumber: 604, juzNumber: 30, mutashabihat: null },
+  ],
+};
+
+let cachedChapters: ChapterSummary[] | null = null;
+
+const stripHtml = (input: unknown): string =>
+  typeof input === "string"
+    ? input.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim()
+    : "";
+
+const normalizeAudioUrl = (rawUrl: unknown, verseKey: string): string | null => {
+  if (typeof rawUrl === "string" && rawUrl.trim()) {
+    const trimmed = rawUrl.trim();
+    if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+      return trimmed;
+    }
+    if (trimmed.startsWith("//")) {
+      return `https:${trimmed}`;
+    }
+    return `${AUDIO_BASE_URL}${trimmed.replace(/^\/+/, "")}`;
+  }
+  const [ch, v] = verseKey.split(":");
+  if (ch && v) {
+    return `${AUDIO_BASE_URL}Alafasy/mp3/${ch.padStart(3, "0")}${v.padStart(3, "0")}.mp3`;
+  }
+  return null;
+};
+
+const hasConfiguredLiveCredentials = (): boolean => {
+  try {
+    const config = getConfig();
+    return (
+      Boolean(config.clientId) &&
+      Boolean(config.clientSecret) &&
+      !config.clientId.startsWith("local_confidential") &&
+      !config.clientId.startsWith("your_")
+    );
+  } catch {
+    return false;
+  }
+};
+
+export async function loadChaptersDirectory(
+  session: StoredSession,
+): Promise<{ chapters: ChapterSummary[]; source: "quran-foundation-live" | "demo-offline-pack" }> {
+  if (cachedChapters && cachedChapters.length === 114) {
+    return { chapters: cachedChapters, source: "quran-foundation-live" };
+  }
+
+  if (!hasConfiguredLiveCredentials()) {
+    return { chapters: FALLBACK_CHAPTERS, source: "demo-offline-pack" };
+  }
+
+  try {
+    const { serverClient } = await createClients(session);
+    const raw = await serverClient.content.v4.chapters.list();
+    const list = Array.isArray(raw)
+      ? raw
+      : ((raw as { chapters?: unknown[]; data?: unknown[] })?.chapters ??
+          (raw as { data?: unknown[] })?.data ??
+          []);
+
+    const mapped = (list as Array<Record<string, unknown>>)
+      .map((ch) => ({
+        id: Number(ch.id ?? 0),
+        nameSimple: String(ch.nameSimple ?? ch.name_simple ?? `Surah ${ch.id}`),
+        nameArabic: String(ch.nameArabic ?? ch.name_arabic ?? ""),
+        translatedName: String(
+          (ch.translatedName as { name?: string } | undefined)?.name ??
+            (ch.translated_name as { name?: string } | undefined)?.name ??
+            "",
+        ),
+        versesCount: Number(ch.versesCount ?? ch.verses_count ?? 0),
+        revelationPlace: String(ch.revelationPlace ?? ch.revelation_place ?? "makkah"),
+      }))
+      .filter((ch) => ch.id >= 1 && ch.id <= 114);
+
+    if (mapped.length > 0) {
+      cachedChapters = mapped;
+      return { chapters: mapped, source: "quran-foundation-live" };
+    }
+  } catch {
+    // Fall back gracefully if network/scope unavailable
+  }
+
+  return { chapters: FALLBACK_CHAPTERS, source: "demo-offline-pack" };
+}
+
+export async function loadHifzChapterData(
+  session: StoredSession,
+  chapterId: number,
+  recitationId = "7",
+): Promise<HifzChapterPayload> {
+  const safeChapterId = Math.max(1, Math.min(114, Math.floor(chapterId)));
+
+  if (!hasConfiguredLiveCredentials()) {
+    const chapter =
+      FALLBACK_CHAPTERS.find((c) => c.id === safeChapterId) ?? FALLBACK_CHAPTERS[0];
+    const verses = FALLBACK_VERSES[chapter.id] ?? FALLBACK_VERSES[67];
+    return {
+      chapter,
+      recitationId,
+      source: "demo-offline-pack",
+      sourceNotice:
+        "Guest Demo Pack active (add your CLIENT_ID & CLIENT_SECRET to .env.local to unlock all 114 live Surahs).",
+      verses,
+    };
+  }
+
+  try {
+    const config = getConfig();
+    const { serverClient } = await createClients(session);
+
+    const chapterRaw = (await serverClient.content.v4.chapters.get(
+      String(safeChapterId),
+    )) as Record<string, unknown>;
+    const chObj = (chapterRaw.chapter as Record<string, unknown> | undefined) ?? chapterRaw;
+
+    const chapter: ChapterSummary = {
+      id: Number(chObj.id ?? safeChapterId),
+      nameSimple: String(chObj.nameSimple ?? chObj.name_simple ?? `Surah ${safeChapterId}`),
+      nameArabic: String(chObj.nameArabic ?? chObj.name_arabic ?? ""),
+      translatedName: String(
+        (chObj.translatedName as { name?: string } | undefined)?.name ??
+          (chObj.translated_name as { name?: string } | undefined)?.name ??
+          "",
+      ),
+      versesCount: Number(chObj.versesCount ?? chObj.verses_count ?? 0),
+      revelationPlace: String(chObj.revelationPlace ?? chObj.revelation_place ?? "makkah"),
+    };
+
+    const perPage = 50;
+    const totalPages = Math.max(1, Math.min(6, Math.ceil((chapter.versesCount || 30) / perPage)));
+    const pageIndexes = Array.from({ length: totalPages }, (_, i) => i + 1);
+
+    const [verseResponses, audioResponse] = await Promise.all([
+      Promise.all(
+        pageIndexes.map((page) =>
+          serverClient.content.v4.verses.byChapter(String(safeChapterId), {
+            fields: {
+              textUthmani: true,
+              textImlaei: true,
+            },
+            page,
+            perPage,
+            translations: config.translationIds,
+            words: false,
+          }),
+        ),
+      ),
+      serverClient.content.v4.audio.verseRecitation
+        .byChapter(safeChapterId, recitationId, { perPage: 300 })
+        .catch(() => null),
+    ]);
+
+    const audioMap = new Map<string, string>();
+    const rawAudioFiles = Array.isArray((audioResponse as { audioFiles?: unknown[] } | null)?.audioFiles)
+      ? ((audioResponse as { audioFiles: Array<Record<string, unknown>> }).audioFiles)
+      : [];
+    for (const file of rawAudioFiles) {
+      const key = String(file.verseKey ?? file.verse_key ?? "");
+      const url = file.url;
+      if (key && typeof url === "string") {
+        const normalized = normalizeAudioUrl(url, key);
+        if (normalized) {
+          audioMap.set(key, normalized);
+        }
+      }
+    }
+
+    const verses: HifzVerseItem[] = verseResponses
+      .flatMap((res) =>
+        Array.isArray(res)
+          ? res
+          : ((res as { verses?: unknown[]; data?: unknown[] })?.verses ??
+              (res as { data?: unknown[] })?.data ??
+              []),
+      )
+      .map((v) => {
+        const verse = v as Record<string, unknown>;
+        const verseNumber = Number(verse.verseNumber ?? verse.verse_number ?? 1);
+        const verseKey = String(
+          verse.verseKey ?? verse.verse_key ?? `${safeChapterId}:${verseNumber}`,
+        );
+        const translations = Array.isArray(verse.translations)
+          ? (verse.translations as Array<Record<string, unknown>>)
+          : [];
+        const rawText = stripHtml(translations[0]?.text ?? "");
+        const textUthmani = String(verse.textUthmani ?? verse.text_uthmani ?? "");
+        const textIndopak = String(
+          verse.textImlaei ?? verse.text_imlaei ?? verse.textUthmaniSimple ?? textUthmani,
+        );
+
+        return {
+          id: String(verse.id ?? verseKey),
+          verseKey,
+          verseNumber,
+          textUthmani,
+          textIndopak,
+          translationText: rawText,
+          audioUrl: audioMap.get(verseKey) ?? normalizeAudioUrl(null, verseKey),
+          pageNumber: Number(verse.pageNumber ?? verse.page_number ?? 0) || null,
+          juzNumber: Number(verse.juzNumber ?? verse.juz_number ?? 0) || null,
+          mutashabihat: MUTASHABIHAT_HINTS[verseKey] ?? null,
+        };
+      });
+
+    if (verses.length > 0) {
+      return {
+        chapter,
+        recitationId,
+        source: "quran-foundation-live",
+        sourceNotice: null,
+        verses,
+      };
+    }
+  } catch (err) {
+    const chapter =
+      FALLBACK_CHAPTERS.find((c) => c.id === safeChapterId) ?? FALLBACK_CHAPTERS[0];
+    const verses = FALLBACK_VERSES[chapter.id] ?? FALLBACK_VERSES[67];
+    return {
+      chapter,
+      recitationId,
+      source: "demo-offline-pack",
+      sourceNotice: `Using resilient demo pack (${(err as Error).message || "API unavailable"}).`,
+      verses,
+    };
+  }
+
+  const fallbackChapter =
+    FALLBACK_CHAPTERS.find((c) => c.id === safeChapterId) ?? FALLBACK_CHAPTERS[0];
+  return {
+    chapter: fallbackChapter,
+    recitationId,
+    source: "demo-offline-pack",
+    sourceNotice: "Using starter demo Surah pack.",
+    verses: FALLBACK_VERSES[fallbackChapter.id] ?? FALLBACK_VERSES[67],
+  };
+}

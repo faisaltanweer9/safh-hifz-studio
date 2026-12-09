@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  calculateOasisProgress,
+  computeNextSm2Review,
+  createSeededKhatamCircle,
+  getCircleStats,
+  maskArabicForRecall,
+} from "@/lib/hifz-engine";
+
+describe("maskArabicForRecall", () => {
+  const sample = "تَبَـٰرَكَ ٱلَّذِى بِيَدِهِ ٱلْمُلْكُ";
+
+  it("shows complete ayah in visible mode or when revealed", () => {
+    expect(maskArabicForRecall(sample, "visible", false)).toEqual({
+      isHidden: false,
+      maskedRemainder: "",
+      visiblePrefix: sample,
+    });
+    expect(maskArabicForRecall(sample, "blindfold", true).isHidden).toBe(false);
+  });
+
+  it("keeps opening two words in first-words mode", () => {
+    const res = maskArabicForRecall(sample, "first-words", false);
+    expect(res.visiblePrefix).toBe("تَبَـٰرَكَ ٱلَّذِى");
+    expect(res.maskedRemainder).toBe("بِيَدِهِ ٱلْمُلْكُ");
+    expect(res.isHidden).toBe(true);
+  });
+
+  it("masks all words in blindfold mode", () => {
+    const res = maskArabicForRecall(sample, "blindfold", false);
+    expect(res.visiblePrefix).toBe("");
+    expect(res.maskedRemainder).toBe("••• ••• ••• •••");
+    expect(res.isHidden).toBe(true);
+  });
+});
+
+describe("computeNextSm2Review", () => {
+  it("increases interval and mastery on good and mastered ratings", () => {
+    const now = new Date("2026-12-09T12:00:00Z");
+    const good = computeNextSm2Review(undefined, "good", now);
+    expect(good.dropsEarned).toBe(1);
+    expect(good.record.intervalDays).toBe(1);
+
+    const mastered = computeNextSm2Review(good.record, "mastered", now);
+    expect(mastered.dropsEarned).toBe(2);
+    expect(mastered.record.masteryPercent).toBe(100);
+    expect(mastered.record.intervalDays).toBeGreaterThanOrEqual(3);
+  });
+
+  it("resets repetition and awards 0 drops on again", () => {
+    const now = new Date("2026-12-09T12:00:00Z");
+    const again = computeNextSm2Review(
+      {
+        dueAt: now.toISOString(),
+        easeFactor: 2.5,
+        intervalDays: 6,
+        lastRatedAt: now.toISOString(),
+        masteryPercent: 90,
+        repetitions: 3,
+        verseKey: "67:1",
+      },
+      "again",
+      now,
+    );
+    expect(again.dropsEarned).toBe(0);
+    expect(again.record.intervalDays).toBe(1);
+    expect(again.record.repetitions).toBe(0);
+  });
+});
+
+describe("calculateOasisProgress & circles", () => {
+  it("computes trees planted and stage progression cleanly", () => {
+    const oasis = calculateOasisProgress(25);
+    expect(oasis.treesPlanted).toBe(2);
+    expect(oasis.currentTreeDrops).toBe(5);
+    expect(oasis.dropsToNextTree).toBe(5);
+    expect(oasis.stageIndex).toBe(2);
+  });
+
+  it("computes seeded khatam circle counts accurately", () => {
+    const circle = createSeededKhatamCircle();
+    const stats = getCircleStats(circle);
+    expect(stats.total).toBe(30);
+    expect(stats.completed).toBe(11);
+    expect(stats.claimed).toBe(3);
+    expect(stats.open).toBe(16);
+  });
+});

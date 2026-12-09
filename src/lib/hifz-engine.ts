@@ -1,0 +1,336 @@
+export type RecallLevel = "visible" | "first-words" | "blur" | "blindfold";
+export type ScriptVariant = "uthmani" | "indopak";
+export type ReviewRating = "again" | "hard" | "good" | "mastered";
+
+export interface VerseReviewRecord {
+  verseKey: string;
+  intervalDays: number;
+  easeFactor: number;
+  repetitions: number;
+  masteryPercent: number;
+  lastRatedAt: string;
+  dueAt: string;
+}
+
+export interface MutashabihatHint {
+  verseKey: string;
+  similarVerseKey: string;
+  note: string;
+  focusDifference: string;
+}
+
+export interface OasisProgress {
+  totalDrops: number;
+  treesPlanted: number;
+  currentTreeDrops: number;
+  dropsPerTree: number;
+  progressPercent: number;
+  dropsToNextTree: number;
+  stageIndex: number;
+  stageTitle: string;
+  hadithCue: string;
+}
+
+export interface JuzSlice {
+  juz: number;
+  label: string;
+  range: string;
+  claimedBy: string | null;
+  status: "open" | "claimed" | "completed";
+  updatedAt?: string;
+}
+
+export interface KhatamCircleState {
+  id: string;
+  name: string;
+  organizer: string;
+  subtitle: string;
+  slices: JuzSlice[];
+}
+
+export const DROPS_PER_TREE = 10;
+
+export const RECITER_OPTIONS = [
+  { id: "7", name: "Mishary Rashid Alafasy", style: "Murattal · Clear Hifz Pace" },
+  { id: "1", name: "AbdulBaset AbdulSamad", style: "Murattal · Classic Precision" },
+  { id: "6", name: "Mahmoud Khalil Al-Husary", style: "Muallim · Tajweed Standard" },
+  { id: "5", name: "Hani ar-Rifai", style: "Warm · Reflective Pace" },
+] as const;
+
+export const RAMADAN_HIFZ_PRESETS = [
+  { chapterId: 67, title: "Al-Mulk", subtitle: "30 ayahs · Nightly Sunnah", tag: "Most Popular" },
+  { chapterId: 18, title: "Al-Kahf", subtitle: "First 10 ayahs · Friday Shield", tag: "Ramadan Goal" },
+  { chapterId: 36, title: "Ya-Sin", subtitle: "83 ayahs · Heart of Quran", tag: "Heart" },
+  { chapterId: 55, title: "Ar-Rahman", subtitle: "78 ayahs · Mutashabihat Guard", tag: "Rhythm" },
+  { chapterId: 78, title: "An-Naba", subtitle: "40 ayahs · Juz 'Amma Opener", tag: "Juz 30" },
+  { chapterId: 1, title: "Al-Fatihah", subtitle: "7 ayahs · Pillar of Salah", tag: "Foundation" },
+  { chapterId: 112, title: "Al-Ikhlas", subtitle: "4 ayahs · One-third of Quran", tag: "Quick Win" },
+] as const;
+
+export const MUTASHABIHAT_HINTS: Record<string, MutashabihatHint> = {
+  "1:6": {
+    verseKey: "1:6",
+    similarVerseKey: "1:7",
+    note: "Distinguish 'ihdina' (direct petition) before 'sirat alladhina an'amta alayhim'.",
+    focusDifference: "اِهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ vs صِرَاطَ الَّذِينَ أَنْعَمْتَ",
+  },
+  "2:35": {
+    verseKey: "2:35",
+    similarVerseKey: "7:19",
+    note: "In Al-Baqarah 2:35 it uses 'wa kula minha raghadan haythu shi'tuma' (with raghadan); Al-A'raf 7:19 omits 'raghadan'.",
+    focusDifference: "رَغَدًا حَيْثُ شِئْتُمَا (2:35) vs فَكُلَا مِنْ حَيْثُ شِئْتُمَا (7:19)",
+  },
+  "2:255": {
+    verseKey: "2:255",
+    similarVerseKey: "3:2",
+    note: "Ayat al-Kursi begins with 'Allahu la ilaha illa huwa al-Hayyul-Qayyum', followed immediately by 'la ta'khudhuhu sinatun wa la nawm'.",
+    focusDifference: "لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ",
+  },
+  "55:13": {
+    verseKey: "55:13",
+    similarVerseKey: "55:16",
+    note: "Ar-Rahman repeats 'Fabi-ayyi ala-i Rabbikuma tukadhdhiban' 31 times — anchor the exact preceding blessing each time.",
+    focusDifference: "Anchor the ayah right before each refrain to stay on count.",
+  },
+  "67:1": {
+    verseKey: "67:1",
+    similarVerseKey: "67:2",
+    note: "Keep the ending sequence crisp: 'wa Huwa 'ala kulli shay'in Qadir' precedes 'Alladhi khalaqa al-mawta wal-hayah'.",
+    focusDifference: "عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ → الَّذِي خَلَقَ الْمَوْتَ",
+  },
+  "67:14": {
+    verseKey: "67:14",
+    similarVerseKey: "67:13",
+    note: "Notice the transition from 'Alimun bidhatis-sudur' (67:13) to 'Ala ya'lamu man khalaq, wa Huwal-Latiful-Khabir' (67:14).",
+    focusDifference: "عَلِيمٌ بِذَاتِ الصُّدُورِ → أَلَا يَعْلَمُ مَنْ خَلَقَ",
+  },
+  "109:3": {
+    verseKey: "109:3",
+    similarVerseKey: "109:5",
+    note: "Al-Kafirun echoes 109:3 and 109:5 with identical wording: 'Wa la antum 'abiduna ma a'bud', while 109:4 uses 'ana 'abidun ma 'abadtum'.",
+    focusDifference: "109:3 & 109:5 identical vs 109:4",
+  },
+  "112:3": {
+    verseKey: "112:3",
+    similarVerseKey: "112:4",
+    note: "Crisp ending distinction: 'Lam yalid wa lam yulad' leads into 'wa lam yakun lahu kufuwan ahad'.",
+    focusDifference: "لَمْ يَلِدْ وَلَمْ يُولَدْ → كُفُوًا أَحَدٌ",
+  },
+};
+
+export function maskArabicForRecall(
+  arabicText: string,
+  level: RecallLevel,
+  revealed: boolean,
+): { visiblePrefix: string; maskedRemainder: string; isHidden: boolean } {
+  const trimmed = arabicText.trim();
+  if (!trimmed || level === "visible" || revealed) {
+    return { visiblePrefix: trimmed, maskedRemainder: "", isHidden: false };
+  }
+
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (level === "first-words") {
+    const prefixCount = Math.min(2, Math.max(1, words.length));
+    return {
+      visiblePrefix: words.slice(0, prefixCount).join(" "),
+      maskedRemainder: words.slice(prefixCount).join(" "),
+      isHidden: words.length > prefixCount,
+    };
+  }
+
+  if (level === "blur") {
+    return {
+      visiblePrefix: "",
+      maskedRemainder: trimmed,
+      isHidden: true,
+    };
+  }
+
+  return {
+    visiblePrefix: "",
+    maskedRemainder: words.map(() => "•••").join(" "),
+    isHidden: true,
+  };
+}
+
+export function computeNextSm2Review(
+  prev: VerseReviewRecord | undefined,
+  rating: ReviewRating,
+  now = new Date(),
+): { record: VerseReviewRecord; dropsEarned: number } {
+  const prevEase = prev?.easeFactor ?? 2.5;
+  const prevInterval = prev?.intervalDays ?? 0;
+  const prevReps = prev?.repetitions ?? 0;
+  const prevMastery = prev?.masteryPercent ?? 20;
+
+  let easeFactor = prevEase;
+  let intervalDays = 1;
+  let repetitions = prevReps;
+  let masteryPercent = prevMastery;
+  let dropsEarned = 1;
+
+  if (rating === "again") {
+    easeFactor = Math.max(1.3, Number((prevEase - 0.2).toFixed(2)));
+    intervalDays = 1;
+    repetitions = 0;
+    masteryPercent = Math.max(15, prevMastery - 10);
+    dropsEarned = 0;
+  } else if (rating === "hard") {
+    easeFactor = Math.max(1.4, Number((prevEase - 0.1).toFixed(2)));
+    intervalDays = prevReps === 0 ? 1 : Math.max(1, Math.round(prevInterval * 1.2));
+    repetitions = prevReps + 1;
+    masteryPercent = Math.min(85, prevMastery + 12);
+    dropsEarned = 1;
+  } else if (rating === "good") {
+    easeFactor = Number(Math.min(2.8, prevEase + 0.04).toFixed(2));
+    intervalDays =
+      prevReps === 0 ? 1 : prevReps === 1 ? 3 : Math.round(Math.max(1, prevInterval) * easeFactor);
+    repetitions = prevReps + 1;
+    masteryPercent = Math.min(95, prevMastery + 22);
+    dropsEarned = 1;
+  } else {
+    easeFactor = Number(Math.min(3.0, prevEase + 0.12).toFixed(2));
+    intervalDays =
+      prevReps === 0 ? 4 : Math.round(Math.max(2, prevInterval) * easeFactor * 1.25);
+    repetitions = prevReps + 1;
+    masteryPercent = 100;
+    dropsEarned = 2;
+  }
+
+  const dueDate = new Date(now.getTime() + intervalDays * 24 * 60 * 60 * 1000);
+
+  return {
+    dropsEarned,
+    record: {
+      verseKey: prev?.verseKey ?? "",
+      intervalDays,
+      easeFactor,
+      repetitions,
+      masteryPercent,
+      lastRatedAt: now.toISOString(),
+      dueAt: dueDate.toISOString(),
+    },
+  };
+}
+
+export function calculateOasisProgress(totalDrops: number): OasisProgress {
+  const safeDrops = Math.max(0, Math.floor(totalDrops));
+  const treesPlanted = Math.floor(safeDrops / DROPS_PER_TREE);
+  const currentTreeDrops = safeDrops % DROPS_PER_TREE;
+  const progressPercent = Math.round((currentTreeDrops / DROPS_PER_TREE) * 100);
+  const dropsToNextTree = DROPS_PER_TREE - currentTreeDrops;
+
+  let stageIndex = 0;
+  let stageTitle = "Sacred Seed";
+  if (currentTreeDrops >= 8) {
+    stageIndex = 3;
+    stageTitle = "Flowering Date Palm";
+  } else if (currentTreeDrops >= 5) {
+    stageIndex = 2;
+    stageTitle = "Young Oasis Sapling";
+  } else if (currentTreeDrops >= 2) {
+    stageIndex = 1;
+    stageTitle = "Nurtured Sprout";
+  }
+
+  return {
+    totalDrops: safeDrops,
+    treesPlanted,
+    currentTreeDrops,
+    dropsPerTree: DROPS_PER_TREE,
+    progressPercent,
+    dropsToNextTree,
+    stageIndex,
+    stageTitle,
+    hadithCue:
+      "Every sincere dhikr, recitation, and memorized ayah nurtures a living tree in your Jannah Oasis.",
+  };
+}
+
+const JUZ_SUMMARY_RANGES: Array<[string, string]> = [
+  ["Al-Fatihah 1 — Al-Baqarah 141", "Alif Lam Meem"],
+  ["Al-Baqarah 142 — 252", "Sayaqool"],
+  ["Al-Baqarah 253 — Ali 'Imran 92", "Tilkar-Rusul"],
+  ["Ali 'Imran 93 — An-Nisa 23", "Lan Tanaalu"],
+  ["An-Nisa 24 — 147", "Wal-Muhsanat"],
+  ["An-Nisa 148 — Al-Ma'idah 81", "La Yuhibbullah"],
+  ["Al-Ma'idah 82 — Al-An'am 110", "Wa Idha Sami'u"],
+  ["Al-An'am 111 — Al-A'raf 87", "Wa Law Annana"],
+  ["Al-A'raf 88 — Al-Anfal 40", "Qalal-Mala'u"],
+  ["Al-Anfal 41 — At-Tawbah 92", "Wa'lamu"],
+  ["At-Tawbah 93 — Hud 5", "Ya'tadhiruna"],
+  ["Hud 6 — Yusuf 52", "Wa Ma Min Dabbah"],
+  ["Yusuf 53 — Ibrahim 52", "Wa Ma Ubarri'u"],
+  ["Al-Hijr 1 — An-Nahl 128", "Rubama"],
+  ["Al-Isra 1 — Al-Kahf 74", "Subhanalladhi"],
+  ["Al-Kahf 75 — Ta-Ha 135", "Qala Alam"],
+  ["Al-Anbiya 1 — Al-Hajj 78", "Iqtaraba"],
+  ["Al-Mu'minun 1 — Al-Furqan 20", "Qad Aflaha"],
+  ["Al-Furqan 21 — An-Naml 55", "Wa Qalalladhina"],
+  ["An-Naml 56 — Al-'Ankabut 45", "Amman Khalaqa"],
+  ["Al-'Ankabut 46 — Al-Ahzab 30", "Utlu Ma Uhiya"],
+  ["Al-Ahzab 31 — Ya-Sin 27", "Wa Man Yaqnut"],
+  ["Ya-Sin 28 — Az-Zumar 31", "Wa Ma Liya"],
+  ["Az-Zumar 32 — Fussilat 46", "Fa Man Azlamu"],
+  ["Fussilat 47 — Al-Jathiyah 37", "Ilayhi Yuraddu"],
+  ["Al-Ahqaf 1 — Adh-Dhariyat 30", "Ha-Meem"],
+  ["Adh-Dhariyat 31 — Al-Hadid 29", "Qala Fa Ma Khatbukum"],
+  ["Al-Mujadila 1 — At-Tahrim 12", "Qad Sami'allahu"],
+  ["Al-Mulk 1 — Al-Mursalat 50", "Tabarakalladhi"],
+  ["An-Naba 1 — An-Nas 6", "'Amma Yatasa'alun"],
+];
+
+export function createSeededKhatamCircle(
+  id = "ramadan-global-1447",
+  name = "Ramadan Global Hifz & Khatam Circle",
+): KhatamCircleState {
+  const preclaimedNames: Record<number, { who: string; done: boolean }> = {
+    1: { who: "Faisal T.", done: true },
+    2: { who: "Amina K.", done: true },
+    3: { who: "Bilal S.", done: true },
+    4: { who: "Maryam H.", done: true },
+    5: { who: "Omar Z.", done: true },
+    6: { who: "Zainab R.", done: true },
+    7: { who: "Tariq N.", done: true },
+    8: { who: "Hana M.", done: true },
+    9: { who: "Yusuf A.", done: false },
+    10: { who: "Khadija B.", done: true },
+    11: { who: "Ibrahim D.", done: false },
+    18: { who: "Sara W.", done: true },
+    29: { who: "Faisal T.", done: false },
+    30: { who: "Safh Youth Halaqah", done: true },
+  };
+
+  return {
+    id,
+    name,
+    organizer: "Safh Community · Buildathon Showcase",
+    subtitle: "Claim 1 Juz this week so we finish a complete collective Khatam together before Eid.",
+    slices: JUZ_SUMMARY_RANGES.map(([range, label], idx) => {
+      const juz = idx + 1;
+      const preset = preclaimedNames[juz];
+      return {
+        juz,
+        label,
+        range,
+        claimedBy: preset ? preset.who : null,
+        status: preset ? (preset.done ? "completed" : "claimed") : "open",
+      };
+    }),
+  };
+}
+
+export function getCircleStats(circle: KhatamCircleState) {
+  const total = circle.slices.length;
+  const completed = circle.slices.filter((s) => s.status === "completed").length;
+  const claimed = circle.slices.filter((s) => s.status === "claimed").length;
+  const open = total - completed - claimed;
+  const completionPercent = Math.round(((completed + claimed * 0.5) / total) * 100);
+  return {
+    total,
+    completed,
+    claimed,
+    open,
+    completionPercent,
+  };
+}

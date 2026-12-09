@@ -1,0 +1,180 @@
+export interface MilestonePosterInput {
+  treesPlanted: number;
+  currentDrops: number;
+  dropsPerTree: number;
+  masteredAyahs: number;
+  streakDays: number;
+  activeSurahTitle: string;
+  circleJuzCompleted: number;
+}
+
+export async function renderMilestonePosterPng(
+  input: MilestonePosterInput,
+): Promise<Blob | null> {
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  const width = 1080;
+  const height = 1350;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    return null;
+  }
+
+  // Deep Rawdah Sanctuary gradient background
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, "#05140e");
+  bg.addColorStop(0.5, "#0b281d");
+  bg.addColorStop(1, "#06150f");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  // Radial emerald aura
+  const glow = ctx.createRadialGradient(width * 0.5, height * 0.36, 40, width * 0.5, height * 0.36, 480);
+  glow.addColorStop(0, "rgba(20, 184, 130, 0.24)");
+  glow.addColorStop(0.6, "rgba(230, 172, 62, 0.08)");
+  glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle geometric lattice
+  ctx.strokeStyle = "rgba(230, 172, 62, 0.09)";
+  ctx.lineWidth = 2;
+  for (let x = -60; x < width + 120; x += 140) {
+    for (let y = -60; y < height + 120; y += 140) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - 48);
+      ctx.lineTo(x + 48, y);
+      ctx.lineTo(x, y + 48);
+      ctx.lineTo(x - 48, y);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+
+  // Outer gilded frame
+  ctx.strokeStyle = "rgba(230, 172, 62, 0.45)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(48, 48, width - 96, height - 96);
+
+  // Top eyebrow
+  ctx.fillStyle = "#e6ac3e";
+  ctx.font = "700 26px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("RAMADAN HIFZ & JANNAH OASIS MILESTONE", width / 2, 138);
+
+  // Arabic calligraphy centerpiece
+  ctx.fillStyle = "#f7efe0";
+  ctx.font = "700 72px serif";
+  ctx.fillText("صَفْح · بَرَكَةُ الْقُرْآن", width / 2, 232);
+
+  // Stylized geometric Jannah Tree emblem
+  ctx.save();
+  ctx.translate(width / 2, 470);
+  ctx.fillStyle = "rgba(20, 184, 130, 0.16)";
+  ctx.beginPath();
+  ctx.arc(0, 0, 165, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(230, 172, 62, 0.5)";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Trunk & canopy shapes
+  ctx.fillStyle = "#b7793c";
+  ctx.fillRect(-14, 10, 28, 105);
+
+  const canopyCircles = [
+    { x: 0, y: -55, r: 74, color: "#159a6e" },
+    { x: -58, y: -15, r: 54, color: "#117a56" },
+    { x: 58, y: -15, r: 54, color: "#117a56" },
+    { x: 0, y: -95, r: 48, color: "#1fd094" },
+  ];
+  for (const c of canopyCircles) {
+    ctx.fillStyle = c.color;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Golden fruit sparks
+  ctx.fillStyle = "#f2c15a";
+  for (const [fx, fy] of [[-46, -24], [42, -32], [-14, -84], [24, -64], [0, -14]]) {
+    ctx.beginPath();
+    ctx.arc(fx, fy, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Headline milestone
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 76px system-ui, -apple-system, sans-serif";
+  ctx.fillText(
+    `${input.treesPlanted} ${input.treesPlanted === 1 ? "Tree" : "Trees"} Planted`,
+    width / 2,
+    728,
+  );
+
+  ctx.fillStyle = "#9de7cb";
+  ctx.font = "600 32px system-ui, -apple-system, sans-serif";
+  ctx.fillText(
+    `Active Surah: ${input.activeSurahTitle} · ${input.currentDrops}/${input.dropsPerTree} drops to next tree`,
+    width / 2,
+    785,
+  );
+
+  // 3 Stat Tiles
+  const stats = [
+    { label: "AYAHS MASTERED", value: `${input.masteredAyahs}` },
+    { label: "CONSISTENCY", value: `${input.streakDays}d Streak` },
+    { label: "CIRCLE KHATAM", value: `${input.circleJuzCompleted}/30 Juz` },
+  ];
+  const cardWidth = 280;
+  const cardGap = 32;
+  const startX = (width - (cardWidth * 3 + cardGap * 2)) / 2;
+
+  stats.forEach((stat, idx) => {
+    const x = startX + idx * (cardWidth + cardGap);
+    const y = 860;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+    ctx.strokeStyle = "rgba(230, 172, 62, 0.32)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, cardWidth, 185, 24);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#e6ac3e";
+    ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+    ctx.fillText(stat.label, x + cardWidth / 2, y + 66);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 46px system-ui, -apple-system, sans-serif";
+    ctx.fillText(stat.value, x + cardWidth / 2, y + 132);
+  });
+
+  // Hadith inspiration line
+  ctx.fillStyle = "rgba(247, 239, 224, 0.86)";
+  ctx.font = "500 27px Georgia, serif";
+  ctx.fillText(
+    "“Read, ascend, and recite with care as you used to recite in the world.”",
+    width / 2,
+    1140,
+  );
+
+  // Official Safh + Quran Foundation Footer
+  ctx.fillStyle = "#e6ac3e";
+  ctx.font = "700 30px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Safh · Hifz & Quran Companion", width / 2, 1234);
+
+  ctx.fillStyle = "rgba(247, 239, 224, 0.65)";
+  ctx.font = "500 23px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Powered by Quran Foundation APIs · Ramadan Buildathon 2026", width / 2, 1274);
+
+  return await new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), "image/png");
+  });
+}

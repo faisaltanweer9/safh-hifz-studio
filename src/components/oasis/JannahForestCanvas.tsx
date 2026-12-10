@@ -1,0 +1,435 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import {
+  computeCameraBounds,
+  filterVisibleTreeSlots,
+  ForestViewportController,
+  getCenteredCameraForSlot,
+  hitTestTreeSlot,
+} from "@/lib/oasis/forest-controller";
+import { drawAnimatedRiver } from "@/lib/oasis/river-painter";
+import {
+  createBackdropCache,
+  drawAmbientMotes,
+  drawCachedStaticSky,
+  drawParallaxTerrain,
+  ENVIRONMENT_PALETTES,
+  sampleMeadowGroundY,
+} from "@/lib/oasis/terrain";
+import {
+  paintPositionedForestTree,
+  paintWaterDropletSplash,
+} from "@/lib/oasis/tree-painter";
+import type {
+  CanvasPerfTelemetry,
+  OasisEnvironmentMode,
+  OasisTreeSlot,
+} from "@/lib/oasis/types";
+
+interface JannahForestCanvasProps {
+  slots: OasisTreeSlot[];
+  selectedSlotIndex: number;
+  environment: OasisEnvironmentMode;
+  waterSignal?: { key: number; slotIndex: number; growMorph: boolean } | null;
+  focusRequest?: { key: number; slotIndex: number } | null;
+  onSelectTree: (slotIndex: number) => void;
+  onTelemetrySample?: (sample: CanvasPerfTelemetry) => void;
+  ariaLabel: string;
+  className?: string;
+}
+
+export default function JannahForestCanvas({
+  slots,
+  selectedSlotIndex,
+  environment,
+  waterSignal = null,
+  focusRequest = null,
+  onSelectTree,
+  onTelemetrySample,
+  ariaLabel,
+  className,
+}: JannahForestCanvasProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const controllerRef = useRef<ForestViewportController>(new ForestViewportController());
+  const backdropCacheRef = useRef(createBackdropCache());
+  const sizeRef = useRef({ width: 800, height: 420, dpr: 1 });
+  const initialFramedRef = useRef(false);
+  const [canvasFailed, setCanvasFailed] = useState(false);
+
+  // Refs holding latest React props so requestAnimationFrame reads them without React setState
+  const propsRef = useRef({
+    slots,
+    selectedSlotIndex,
+    environment,
+    onSelectTree,
+    onTelemetrySample,
+  });
+
+  useEffect(() => {
+    propsRef.current = {
+      slots,
+      selectedSlotIndex,
+      environment,
+      onSelectTree,
+      onTelemetrySample,
+    };
+  }, [slots, selectedSlotIndex, environment, onSelectTree, onTelemetrySample]);
+
+  // Focus selected tree smoothly when requested externally
+  useEffect(() => {
+    if (!focusRequest) return;
+    const slot = slots.find((s) => s.slotIndex === focusRequest.slotIndex);
+    const { width } = sizeRef.current;
+    const bounds = computeCameraBounds(slots, width);
+    const targetX = getCenteredCameraForSlot(slot, width, bounds);
+    controllerRef.current.animateTo(targetX, bounds);
+  }, [focusRequest, slots]);
+
+  // Trigger droplet & optional growth animation when caller triggers water/step
+  useEffect(() => {
+    if (!waterSignal) return;
+    const slot = slots.find((s) => s.slotIndex === waterSignal.slotIndex);
+    if (!slot) return;
+    const { width } = sizeRef.current;
+    const bounds = computeCameraBounds(slots, width);
+    const targetX = getCenteredCameraForSlot(slot, width, bounds);
+    controllerRef.current.animateTo(targetX, bounds);
+    controllerRef.current.triggerSplash(
+      slot.worldX,
+      slot.groundYRatio,
+      waterSignal.growMorph,
+    );
+  }, [waterSignal, slots]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      setCanvasFailed(true);
+      return;
+    }
+
+    const ctrl = controllerRef.current;
+    let rafId: number | null = null;
+    let telemetryTick = 0;
+
+    const syncCanvasDimensions = () => {
+      const rect = container.getBoundingClientRect();
+      const width = Math.max(260, Math.round(rect.width));
+      const height = Math.max(240, Math.round(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.round(width * dpr);
+      const targetH = Math.round(height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      sizeRef.current = { width, height, dpr };
+
+      if (!initialFramedRef.current) {
+        initialFramedRef.current = true;
+        const { slots: curSlots, selectedSlotIndex: sel } = propsRef.current;
+        const bounds = computeCameraBounds(curSlots, width);
+        const startSlot = curSlots.find((s) => s.slotIndex === sel) ?? curSlots[curSlots.length - 1];
+        ctrl.snapTo(getCenteredCameraForSlot(startSlot, width, bounds), bounds);
+      }
+    };
+
+    syncCanvasDimensions();
+
+    const resizeObserver = new ResizeObserver(() => {
+      syncCanvasDimensions();
+    });
+    resizeObserver.observe(container);
+
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const drawScene = (nowMs: number) => {
+      const { slots: curSlots, selectedSlotIndex: curSelected, environment: curEnv, onTelemetrySample: emitTelemetry } =
+        propsRef.current;
+      const { width, height, dpr } = sizeRef.current;
+      const palette = ENVIRONMENT_PALETTES[curEnv];
+      const bounds = computeCameraBounds(curSlots, width);
+      const reducedMotion = motionQuery.matches;
+
+      const { riverPhase, splashProgress, growthPulse } = reducedMotion
+        ? { riverPhase: 0.15, splashProgress: 0, growthPulse: 0 }
+        : ctrl.step(nowMs, bounds);
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // 1. Static cached backdrop (sky + celestial halo/moon + distant stars)
+      drawCachedStaticSky(ctx, width, height, dpr, palette, backdropCacheRef.current);
+
+      // 2. Ambient twilight nur motes
+      if (!reducedMotion) {
+        drawAmbientMotes(ctx, width, height, riverPhase, palette);
+      }
+
+      // 3. Layered parallax terrain & meadow grass
+      drawParallaxTerrain(ctx, width, height, ctrl.cameraX, palette);
+
+      // 4. Viewport culling: determine visible trees before river reflections & foreground draw
+      const visibleSlots = filterVisibleTreeSlots(curSlots, ctrl.cameraX, width, 150);
+
+      // 5. Animated river with reflections
+      drawAnimatedRiver(
+        ctx,
+        width,
+        height,
+        ctrl.cameraX,
+        riverPhase,
+        palette,
+        visibleSlots,
+      );
+
+      // 6. Depth-sorted visible trees (back-to-front by groundYRatio)
+      const sortedVisible = [...visibleSlots].sort(
+        (a, b) => a.groundYRatio - b.groundYRatio,
+      );
+
+      for (const slot of sortedVisible) {
+        const sx = slot.worldX - ctrl.cameraX;
+        const gy = sampleMeadowGroundY(slot.worldX, height, slot.groundYRatio);
+        const swayOffset = reducedMotion
+          ? 0
+          : Math.sin(riverPhase * Math.PI * 2 + slot.seed) * 1.45;
+        const isActiveGrowTarget =
+          ctrl.splashTargetWorldX !== null &&
+          Math.abs(slot.worldX - ctrl.splashTargetWorldX) < 1;
+
+        paintPositionedForestTree(
+          ctx,
+          sx,
+          gy,
+          slot.scale,
+          slot.status,
+          slot.stage,
+          slot.species.id,
+          {
+            environment: palette,
+            riverPhase,
+            swayOffset,
+            isSelected: slot.slotIndex === curSelected,
+            growthPulse: isActiveGrowTarget ? growthPulse : 0,
+            treeSeed: slot.seed,
+          },
+        );
+      }
+
+      // 7. Interactive falling droplet & soil ripple
+      if (splashProgress > 0 && ctrl.splashTargetWorldX !== null) {
+        const sx = ctrl.splashTargetWorldX - ctrl.cameraX;
+        const gy = sampleMeadowGroundY(
+          ctrl.splashTargetWorldX,
+          height,
+          ctrl.splashTargetGroundRatio,
+        );
+        paintWaterDropletSplash(ctx, sx, gy, height, splashProgress);
+      }
+
+      // Sample telemetry infrequently (~every 30 frames) without overloading React
+      telemetryTick += 1;
+      if (emitTelemetry && telemetryTick % 30 === 0) {
+        const { fps, avgFrameMs } = ctrl.getMeasuredFps();
+        emitTelemetry({
+          fps,
+          avgFrameMs,
+          visibleTreesDrawn: visibleSlots.length,
+          totalWorldTrees: curSlots.length,
+          dpr,
+          reducedMotion,
+        });
+      }
+    };
+
+    const tick = (nowMs: number) => {
+      if (document.hidden) {
+        rafId = null;
+        return;
+      }
+      drawScene(nowMs);
+      if (!motionQuery.matches) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoopIfVisible = () => {
+      if (document.hidden) return;
+      ctrl.resetFrameTiming();
+      if (motionQuery.matches) {
+        drawScene(performance.now());
+      } else if (rafId === null) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      } else {
+        startLoopIfVisible();
+      }
+    };
+
+    const handleMotionChange = () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      startLoopIfVisible();
+    };
+
+    startLoopIfVisible();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    motionQuery.addEventListener("change", handleMotionChange);
+
+    return () => {
+      resizeObserver.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      motionQuery.removeEventListener("change", handleMotionChange);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  // Re-render single frame immediately if reduced-motion is enabled and state changes
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const { width, height, dpr } = sizeRef.current;
+    const ctrl = controllerRef.current;
+    const palette = ENVIRONMENT_PALETTES[environment];
+    const bounds = computeCameraBounds(slots, width);
+    ctrl.snapTo(ctrl.targetCameraX, bounds);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawCachedStaticSky(ctx, width, height, dpr, palette, backdropCacheRef.current);
+    drawParallaxTerrain(ctx, width, height, ctrl.cameraX, palette);
+    const visibleSlots = filterVisibleTreeSlots(slots, ctrl.cameraX, width, 150);
+    drawAnimatedRiver(ctx, width, height, ctrl.cameraX, 0.15, palette, visibleSlots);
+    for (const slot of [...visibleSlots].sort((a, b) => a.groundYRatio - b.groundYRatio)) {
+      const sx = slot.worldX - ctrl.cameraX;
+      const gy = sampleMeadowGroundY(slot.worldX, height, slot.groundYRatio);
+      paintPositionedForestTree(ctx, sx, gy, slot.scale, slot.status, slot.stage, slot.species.id, {
+        environment: palette,
+        riverPhase: 0.15,
+        swayOffset: 0,
+        isSelected: slot.slotIndex === selectedSlotIndex,
+        growthPulse: 0,
+        treeSeed: slot.seed,
+      });
+    }
+  }, [slots, selectedSlotIndex, environment]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    controllerRef.current.beginDrag(e.clientX);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const bounds = computeCameraBounds(slots, sizeRef.current.width);
+    controllerRef.current.moveDrag(e.clientX, bounds);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const ctrl = controllerRef.current;
+    const bounds = computeCameraBounds(slots, sizeRef.current.width);
+    const wasClick = ctrl.endDrag(bounds);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (wasClick) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const localX = e.clientX - rect.left;
+      const localY = e.clientY - rect.top;
+      const visible = filterVisibleTreeSlots(slots, ctrl.cameraX, sizeRef.current.width, 150);
+      const hit = hitTestTreeSlot(visible, localX, localY, ctrl.cameraX, sizeRef.current.height);
+      if (hit) {
+        onSelectTree(hit.slotIndex);
+      }
+    }
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) {
+      e.preventDefault();
+      const delta = Math.abs(e.deltaX) > 0 ? e.deltaX : e.deltaY;
+      const bounds = computeCameraBounds(slots, sizeRef.current.width);
+      controllerRef.current.panBy(delta, bounds);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    const bounds = computeCameraBounds(slots, sizeRef.current.width);
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      controllerRef.current.panBy(-150, bounds);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      controllerRef.current.panBy(150, bounds);
+    }
+  };
+
+  if (canvasFailed) {
+    const active = slots.find((s) => s.slotIndex === selectedSlotIndex) ?? slots[0];
+    return (
+      <div
+        ref={containerRef}
+        className={className}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          alignItems: "center",
+          padding: 24,
+          textAlign: "center",
+          background: "var(--bg-surface)",
+          color: "var(--text-primary)",
+        }}
+      >
+        <p>
+          Botanical sanctuary view (static fallback) —{" "}
+          <strong>{active?.species.nameEn ?? "Growing Sanctuary Tree"}</strong>
+        </p>
+        <small style={{ color: "var(--text-muted)" }}>
+          {slots.filter((s) => s.status === "rooted").length} completed trees ·{" "}
+          {active?.dropsInTree ?? 0}/10 growth progress
+        </small>
+      </div>
+    );
+  }
+
+  return (
+    <div ref={containerRef} className={className} style={{ position: "relative", overflow: "hidden" }}>
+      <canvas
+        ref={canvasRef}
+        tabIndex={0}
+        role="img"
+        aria-label={ariaLabel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onWheel={handleWheel}
+        onKeyDown={handleKeyDown}
+        style={{
+          width: "100%",
+          height: "100%",
+          display: "block",
+          touchAction: "pan-y",
+          cursor: "grab",
+        }}
+      />
+    </div>
+  );
+}

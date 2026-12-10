@@ -13,6 +13,7 @@ import SafhCirclesView from "@/components/SafhCirclesView";
 import SafhExamView from "@/components/SafhExamView";
 import SafhHifzStudio from "@/components/SafhHifzStudio";
 import SafhOasisView from "@/components/SafhOasisView";
+import OasisPoCView from "@/components/oasis/OasisPoCView";
 import SafhRoomsView from "@/components/SafhRoomsView";
 import { normalizeRoomId } from "@/lib/hifz-rooms";
 import { getLocalDateKey } from "@/lib/hifz-analytics";
@@ -161,6 +162,7 @@ export default function StarterShell() {
   const [reviews, setReviews] = useState<Record<string, VerseReviewRecord>>({});
   const [shellFocusMode, setShellFocusMode] = useState(false);
   const [totalDrops, setTotalDrops] = useState(0);
+  const [earnedBufferDrops, setEarnedBufferDrops] = useState(0);
   const [streakDays, setStreakDays] = useState(0);
   const [streakCompletedToday, setStreakCompletedToday] = useState(false);
   const [khatamTargetDays, setKhatamTargetDays] = useState(10);
@@ -210,6 +212,11 @@ export default function StarterShell() {
       const savedDrops = localStorage.getItem(STORAGE_KEYS.drops);
       if (savedDrops && Number.isFinite(Number(savedDrops))) {
         setTotalDrops(Math.max(0, Math.floor(Number(savedDrops))));
+      }
+
+      const savedReserve = localStorage.getItem("safh_oasis_earned_buffer_v1");
+      if (savedReserve && Number.isFinite(Number(savedReserve))) {
+        setEarnedBufferDrops(Math.max(0, Math.floor(Number(savedReserve))));
       }
 
       const savedStreak = localStorage.getItem(STORAGE_KEYS.streak);
@@ -304,6 +311,9 @@ export default function StarterShell() {
     if (route === "oasis" && typeof window !== "undefined") {
       const tabParam = new URLSearchParams(window.location.search).get("tab");
       setOasisTab(tabParam === "analytics" ? "analytics" : "sanctuary");
+    }
+    if (!pathname.startsWith("/oasis/poc") && route !== "exam" && route !== "home") {
+      setShellFocusMode(false);
     }
   }, [route, pathname]);
 
@@ -428,6 +438,20 @@ export default function StarterShell() {
     if (drops > 0) {
       markDailyStreakActive();
       recordDailyActivity(1);
+      const isDhikrSource =
+        label.toLowerCase().includes("dhikr") ||
+        label.toLowerCase().includes("subhanallahi");
+      if (!isDhikrSource) {
+        setEarnedBufferDrops((prev) => {
+          const next = prev + drops;
+          try {
+            localStorage.setItem("safh_oasis_earned_buffer_v1", String(next));
+          } catch {
+            // Ignore
+          }
+          return next;
+        });
+      }
     }
     pushNotice(label, "success");
   };
@@ -1249,6 +1273,41 @@ export default function StarterShell() {
       );
     }
 
+    const handleConsumeEarnedWaterDrop = () => {
+      if (earnedBufferDrops <= 0) return;
+      setEarnedBufferDrops((prev) => {
+        const next = Math.max(0, prev - 1);
+        try {
+          localStorage.setItem("safh_oasis_earned_buffer_v1", String(next));
+        } catch {
+          // Ignore
+        }
+        return next;
+      });
+      setTotalDrops((prev) => {
+        const next = prev + 1;
+        try {
+          localStorage.setItem(STORAGE_KEYS.drops, String(next));
+        } catch {
+          // Ignore
+        }
+        return next;
+      });
+      pushNotice("Watered your Sanctuary tree with 1 earned drop.", "success");
+    };
+
+    if (route === "oasis" && pathname.startsWith("/oasis/poc")) {
+      return (
+        <OasisPoCView
+          totalDrops={totalDrops}
+          streakDays={streakDays}
+          earnedBufferDrops={earnedBufferDrops}
+          onConsumeEarnedDrop={handleConsumeEarnedWaterDrop}
+          onToggleFullscreen={setShellFocusMode}
+        />
+      );
+    }
+
     if (route === "oasis") {
       return (
         <div className={styles.studioStack}>
@@ -1271,6 +1330,9 @@ export default function StarterShell() {
             >
               Quran &amp; 30-Juz Heatmap
             </button>
+            <Link href="/oasis/poc" className={styles.segBtn}>
+              Botanical PoC (v4)
+            </Link>
           </div>
 
           {oasisTab === "sanctuary" ? (

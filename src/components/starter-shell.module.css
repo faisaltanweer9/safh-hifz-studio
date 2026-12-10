@@ -181,20 +181,28 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--accent-emerald);
-  color: #fff;
-  font-weight: 700;
+  min-height: var(--control-height-sm);
+  padding: 8px 14px;
+  border-radius: var(--radius-button);
+  background: var(--accent-primary);
+  color: var(--accent-ink);
+  font-weight: 600;
   font-size: 0.86rem;
   border: none;
   cursor: pointer;
 }
 
+.primary-action:hover:not(:disabled),
+.primary-button:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
 .primary-action:disabled,
 .primary-button:disabled {
-  opacity: 0.55;
-  filter: grayscale(0.5);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  border: 1px solid var(--border-interactive);
+  opacity: 0.68;
   cursor: not-allowed;
 }
 
@@ -203,10 +211,11 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-height: var(--control-height-sm);
   padding: 8px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-button);
   background: var(--surface-soft);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-interactive);
   color: var(--text-primary);
   font-weight: 600;
   font-size: 0.84rem;
@@ -307,9 +316,9 @@
 }
 
 .quietChipActive {
-  background: var(--accent-emerald-soft);
-  color: var(--accent-emerald);
-  border-color: rgba(16, 185, 129, 0.3);
+  background: var(--bg-selected);
+  color: var(--text-primary);
+  border-color: var(--border-accent);
 }
 
 .calmToolbar {
@@ -394,28 +403,28 @@
 }
 
 .calmGradeAgain:hover {
-  background: var(--accent-ruby-soft);
-  color: var(--accent-ruby);
-  border-color: rgba(248, 113, 113, 0.35);
+  background: var(--status-mistake-soft);
+  color: var(--status-mistake);
+  border-color: var(--border-mistake);
 }
 
 .calmGradeGood:hover {
-  background: var(--accent-emerald-soft);
-  color: var(--accent-emerald);
-  border-color: rgba(16, 185, 129, 0.35);
+  background: var(--status-success-soft);
+  color: var(--status-success);
+  border-color: var(--border-success);
 }
 
 .calmGradeMastered:hover,
 .calmGradeMasteredActive {
-  background: var(--accent-gold-soft);
-  color: var(--accent-gold);
-  border-color: var(--border-gold);
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+  border-color: var(--border-accent);
 }
 
 .calmGradeAgainActive {
-  background: var(--accent-ruby-soft);
-  color: var(--accent-ruby);
-  border-color: rgba(248, 113, 113, 0.45);
+  background: var(--status-mistake-soft);
+  color: var(--status-mistake);
+  border-color: var(--border-mistake);
 }
 
 .calmGradeNeutralActive {
@@ -425,9 +434,9 @@
 }
 
 .calmGradeGoodActive {
-  background: var(--accent-emerald-soft);
-  color: var(--accent-emerald);
-  border-color: rgba(16, 185, 129, 0.45);
+  background: var(--status-success-soft);
+  color: var(--status-success);
+  border-color: var(--border-success);
 }
 
 .heroCard,
@@ -437,7 +446,7 @@
   background: var(--surface-card);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
-  border-radius: 22px;
+  border-radius: var(--radius-panel);
   padding: 20px 24px;
   box-shadow: var(--shadow-card);
 }
@@ -448,7 +457,7 @@
   background: var(--surface-card);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  border-radius: var(--radius-panel);
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
@@ -459,14 +468,13 @@
   min-width: 0;
   max-width: 100%;
   position: sticky;
-  top: 14px;
+  top: 64px;
   z-index: 15;
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: 18px;
+  border-radius: var(--radius-panel);
   padding: 12px 16px;
   box-shadow: var(--shadow-card);
-  backdrop-filter: blur(18px);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -653,9 +661,9 @@
 }
 
 .scrubberDotActive {
-  background: var(--accent-emerald);
-  border-color: var(--accent-emerald);
-  color: #fff;
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-ink);
 }
 
 .scrubberDotMastered {
@@ -807,9 +815,10 @@
 .textInput,
 .textInputWide,
 .rangeInput {
+  min-height: var(--control-height-md);
   padding: 8px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-interactive);
   background: var(--surface-elevated);
   font-size: 0.85rem;
 }
@@ -874,9 +883,10 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: var(--control-height-sm);
   padding: 7px 12px;
-  border-radius: 11px;
-  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-interactive);
   background: var(--surface-soft);
   color: var(--text-primary);
   font-size: 0.82rem;
@@ -885,9 +895,9 @@
 }
 
 .segBtnActive {
-  background: var(--accent-emerald);
-  border-color: var(--accent-emerald);
-  color: #fff;
+  background: var(--bg-selected);
+  border-color: var(--border-accent);
+  color: var(--text-primary);
 }
 
 .primaryCta {
@@ -895,23 +905,30 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 9px 15px;
-  border-radius: 12px;
+  min-height: var(--control-height-sm);
+  padding: 8px 15px;
+  border-radius: var(--radius-button);
   border: none;
-  background: var(--accent-emerald);
-  color: #fff;
-  font-weight: 700;
+  background: var(--accent-primary);
+  color: var(--accent-ink);
+  font-weight: 600;
   font-size: 0.86rem;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.primaryCta:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 
 .primaryCta:disabled,
 .secondaryCta:disabled,
 .segBtn:disabled,
 .secondary-action:disabled {
-  opacity: 0.55;
-  filter: grayscale(0.5);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  border: 1px solid var(--border-interactive);
+  opacity: 0.68;
   cursor: not-allowed;
 }
 
@@ -920,12 +937,13 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 9px 15px;
-  border-radius: 12px;
-  border: 1px solid var(--border-gold);
-  background: var(--accent-gold-soft);
-  color: var(--accent-gold);
-  font-weight: 700;
+  min-height: var(--control-height-sm);
+  padding: 8px 15px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-interactive);
+  background: transparent;
+  color: var(--text-primary);
+  font-weight: 600;
   font-size: 0.86rem;
   cursor: pointer;
   white-space: nowrap;
@@ -978,17 +996,17 @@
   background: var(--surface-card);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  border-radius: var(--radius-panel);
   padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  transition: border-color 0.2s ease;
+  transition: border-color var(--motion-standard) var(--ease-standard);
 }
 
 .ayahCardActive {
-  border-color: var(--accent-emerald);
-  box-shadow: 0 0 0 1px rgba(20, 184, 130, 0.35), var(--shadow-card);
+  border-color: var(--border-accent);
+  box-shadow: 0 0 0 1px var(--border-accent);
 }
 
 .ayahCardHeader {
@@ -1087,8 +1105,8 @@
 }
 
 .wordTokenBtn:hover {
-  background: var(--accent-emerald-soft);
-  border-color: rgba(16, 185, 129, 0.28);
+  background: var(--accent-soft);
+  border-color: var(--border-accent);
 }
 
 .wordArabicSpan {
@@ -1120,14 +1138,14 @@
 }
 
 .wordToken:hover {
-  background: var(--accent-emerald-soft);
-  border-color: rgba(20, 184, 130, 0.35);
+  background: var(--accent-soft);
+  border-color: var(--border-accent);
 }
 
 .wordTokenActive {
-  background: var(--accent-emerald-soft);
-  border-color: var(--accent-emerald);
-  color: var(--accent-emerald);
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
 }
 
 .wordTokenSelected {
@@ -1302,9 +1320,9 @@
 }
 
 .gradeAgain {
-  background: var(--accent-ruby-soft);
-  color: var(--accent-ruby);
-  border-color: rgba(224, 108, 117, 0.35);
+  background: var(--status-mistake-soft);
+  color: var(--status-mistake);
+  border-color: var(--border-mistake);
 }
 
 .gradeHard {
@@ -1313,9 +1331,9 @@
 }
 
 .gradeGood {
-  background: var(--accent-emerald-soft);
-  color: var(--accent-emerald);
-  border-color: rgba(20, 184, 130, 0.35);
+  background: var(--status-success-soft);
+  color: var(--status-success);
+  border-color: var(--border-success);
 }
 
 .gradeMastered {
@@ -1402,10 +1420,7 @@
   width: 220px;
   height: 220px;
   border-radius: 999px;
-  border: 2.5px solid var(--accent-gold);
-  box-shadow:
-    0 0 28px rgba(230, 172, 62, 0.42),
-    inset 0 0 18px rgba(20, 184, 130, 0.28);
+  border: 2px solid var(--accent-primary);
   pointer-events: none;
 }
 
@@ -1470,7 +1485,7 @@
 }
 
 .oasisLevelUnlocked {
-  border-color: rgba(20, 184, 130, 0.3);
+  border-color: var(--border-success);
 }
 
 .oasisLevelCurrent {
@@ -1646,10 +1661,10 @@
   align-items: center;
   gap: 4px;
   padding: 5px 10px;
-  border-radius: 9px;
+  border-radius: var(--radius-button);
   border: none;
-  background: var(--accent-emerald);
-  color: #fff;
+  background: var(--status-success);
+  color: var(--status-success-ink);
   font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
@@ -1692,9 +1707,10 @@
 .tool-panel select,
 .tool-panel textarea,
 .inline-form input {
+  min-height: var(--control-height-md);
   padding: 9px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-interactive);
   background: var(--surface-elevated);
 }
 
@@ -1978,11 +1994,12 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 10px 16px;
-  border-radius: 12px;
+  min-height: var(--control-height-sm);
+  padding: 8px 16px;
+  border-radius: var(--radius-button);
   border: none;
-  background: var(--accent-ruby);
-  color: #fff;
+  background: var(--status-mistake);
+  color: var(--status-mistake-ink);
   font-weight: 700;
   font-size: 0.88rem;
   cursor: pointer;
@@ -2074,8 +2091,8 @@
 }
 
 .roomMemberMe {
-  border-color: rgba(16, 185, 129, 0.4);
-  background: var(--accent-emerald-soft);
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
 }
 
 .nudgeComposer {
@@ -2116,9 +2133,9 @@
 }
 
 .rankSilver {
-  background: var(--accent-emerald-soft);
-  color: var(--accent-emerald);
-  border-color: rgba(16, 185, 129, 0.35);
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+  border-color: var(--border-accent);
 }
 
 .rankBronze {
@@ -2363,28 +2380,29 @@
 }
 
 .heatLevel1 {
-  background: rgba(16, 185, 129, 0.14);
-  border-color: rgba(16, 185, 129, 0.25);
+  background: rgba(167, 181, 245, 0.14);
+  border-color: rgba(167, 181, 245, 0.25);
 }
 
 .heatLevel2 {
-  background: rgba(16, 185, 129, 0.32);
-  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(167, 181, 245, 0.3);
+  border-color: rgba(167, 181, 245, 0.45);
 }
 
 .heatLevel3 {
-  background: rgba(16, 185, 129, 0.56);
-  border-color: rgba(16, 185, 129, 0.7);
+  background: rgba(167, 181, 245, 0.56);
+  border-color: rgba(167, 181, 245, 0.72);
 }
 
 .heatLevel4 {
-  background: var(--accent-emerald);
-  border-color: var(--accent-emerald);
-  color: #ffffff;
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-ink);
 }
 
 .heatLevel4 .muted {
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--accent-ink);
+  opacity: 0.82;
 }
 
 .activityCalendar {
@@ -2457,16 +2475,16 @@
   width: 38px;
   height: 22px;
   border-radius: 999px;
-  background: var(--border-subtle);
-  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-interactive);
   cursor: pointer;
   flex-shrink: 0;
   transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
 .toggleSwitchOn {
-  background: var(--accent-emerald);
-  border-color: var(--accent-emerald);
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
 }
 
 .toggleThumb {
@@ -2476,13 +2494,14 @@
   width: 16px;
   height: 16px;
   border-radius: 999px;
-  background: #ffffff;
+  background: var(--text-primary);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  transition: transform 0.18s ease;
+  transition: transform 0.18s ease, background-color 0.18s ease;
 }
 
 .toggleSwitchOn .toggleThumb {
   transform: translateX(16px);
+  background: var(--accent-ink);
 }
 
 .fontSliderRow {

@@ -1,0 +1,173 @@
+/*
+ * Safh Master Design System v1.0 — Midnight Sanctuary (Dark Default) & Parchment Daylight
+ * Three complementary visual languages:
+ *   - Obsidian: structural navigation & controls (#0D0F15)
+ *   - Midnight Sanctuary: Quran reading & active learning (#10121C / #181B28 / #A7B5F5)
+ *   - Celestial: artistic Oasis & milestones (#343D70 / #839BA9 / #D8DDF4)
+ */
+
+:root,
+html[data-theme="dark"] {
+  /* Obsidian & Midnight Surfaces */
+  --bg-navigation: #0D0F15;
+  --bg-canvas: #10121C;
+  --bg-surface: #181B28;
+  --bg-elevated: #222636;
+  --bg-selected: #343B50;
+  --bg-soft: rgba(229, 231, 240, 0.045);
+  --bg-hover: rgba(229, 231, 240, 0.075);
+  --bg-backdrop: rgba(8, 10, 16, 0.74);
+
+  /* Decorative Hairlines & Contrast-Tested Control Boundaries */
+  --border-subtle: rgba(229, 231, 240, 0.09);
+  --border-interactive: rgba(229, 231, 240, 0.24);
+  --border-accent: rgba(167, 181, 245, 0.38);
+
+  /* Ink */
+  --text-primary: #E5E7F0;
+  --text-secondary: #C2C7D6;
+  --text-muted: #A3A9BC;
+
+  /* Brand & Semantic Status (Dark) */
+  --accent-primary: #A7B5F5;
+  --accent-hover: #BCC7FF;
+  --accent-ink: #10121C;
+  --accent-soft: rgba(167, 181, 245, 0.13);
+
+  --status-success: #7CD4B2;
+  --status-success-ink: #10121C;
+  --status-success-soft: rgba(124, 212, 178, 0.13);
+  --border-success: rgba(124, 212, 178, 0.38);
+
+  --status-review: #E9BA72;
+  --status-review-ink: #10121C;
+  --status-review-soft: rgba(233, 186, 114, 0.13);
+  --border-review: rgba(233, 186, 114, 0.36);
+
+  --status-mistake: #EE8B8B;
+  --status-mistake-ink: #10121C;
+  --status-mistake-soft: rgba(238, 139, 139, 0.13);
+  --border-mistake: rgba(238, 139, 139, 0.38);
+
+  /* Floating-Only Shadows & Accessible Focus Ring */
+  --shadow-card: none;
+  --shadow-floating: 0 12px 32px rgba(0, 0, 0, 0.48);
+  --focus-ring: 0 0 0 2px #10121C, 0 0 0 4px #A7B5F5;
+
+  /* Compatibility Aliases for Existing Interiors */
+  --surface-card: var(--bg-surface);
+  --surface-elevated: var(--bg-elevated);
+  --surface-soft: var(--bg-soft);
+  --border-gold: var(--border-review);
+  --accent-emerald: var(--accent-primary);
+  --accent-emerald-soft: var(--accent-soft);
+  --accent-gold: var(--status-review);
+  --accent-gold-soft: var(--status-review-soft);
+  --accent-ruby: var(--status-mistake);
+  --accent-ruby-soft: var(--status-mistake-soft);
+}
+
+html[data-theme="light"] {
+  /* Parchment Daylight Palette + Derived Contrast-Tested Tokens */
+  --bg-navigation: #F1EDE5;
+  --bg-canvas: #FAF7F2;
+  --bg-surface: #FFFCF7;
+  --bg-elevated: #EAE6DE;
+  --bg-selected: #DED9CE;
+  --bg-soft: rgba(36, 38, 51, 0.04);
+  --bg-hover: rgba(36, 38, 51, 0.075);
+  --bg-backdrop: rgba(24, 26, 36, 0.45);
+
+  --border-subtle: rgba(36, 38, 51, 0.12);
+  --border-interactive: rgba(36, 38, 51, 0.34);
+  --border-accent: rgba(67, 81, 158, 0.36);
+
+  --text-primary: #242633;
+  --text-secondary: #434656;
+  --text-muted: #626574;
+
+  --accent-primary: #43519E;
+  --accent-hover: #354285;
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(67, 81, 158, 0.10);
+
+  /* Contrast-tested Light Status Colors (>= 4.5:1 AA against all Light surfaces & #FFFFFF ink) */
+  --status-success: #1B684A;
+  --status-success-ink: #FFFFFF;
+  --status-success-soft: rgba(27, 104, 74, 0.10);
+  --border-success: rgba(27, 104, 74, 0.34);
+
+  --status-review: #855209;
+  --status-review-ink: #FFFFFF;
+  --status-review-soft: rgba(133, 82, 9, 0.10);
+  --border-review: rgba(133, 82, 9, 0.32);
+
+  --status-mistake: #B02F3B;
+  --status-mistake-ink: #FFFFFF;
+  --status-mistake-soft: rgba(176, 47, 59, 0.10);
+  --border-mistake: rgba(176, 47, 59, 0.34);
+
+  --shadow-card: none;
+  --shadow-floating: 0 10px 28px rgba(36, 38, 51, 0.12);
+  --focus-ring: 0 0 0 2px #FAF7F2, 0 0 0 4px #43519E;
+
+  --surface-card: var(--bg-surface);
+  --surface-elevated: var(--bg-elevated);
+  --surface-soft: var(--bg-soft);
+  --border-gold: var(--border-review);
+  --accent-emerald: var(--accent-primary);
+  --accent-emerald-soft: var(--accent-soft);
+  --accent-gold: var(--status-review);
+  --accent-gold-soft: var(--status-review-soft);
+  --accent-ruby: var(--status-mistake);
+  --accent-ruby-soft: var(--status-mistake-soft);
+}
+
+:root {
+  /* Celestial Artwork Tokens (reserved strictly for artistic experiences) */
+  --celestial-twilight: #343D70;
+  --celestial-foliage: #839BA9;
+  --celestial-moonlight: #D8DDF4;
+
+  /* Spacing Scale (4, 8, 12, 16, 24, 32, 48, 64px) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Component Dimensions & Radii */
+  --control-height-sm: 36px;
+  --control-height-md: 40px;
+  --control-height-lg: 44px;
+  --touch-target-min: 44px;
+
+  --radius-tooltip: 6px;
+  --radius-button: 8px;
+  --radius-menu: 10px;
+  --radius-panel: 12px;
+  --radius-dialog: 16px;
+  --radius-pill: 999px;
+
+  /* Adaptive Shell Metrics */
+  --sidebar-width-expanded: 232px;
+  --sidebar-width-collapsed: 64px;
+  --header-height: 56px;
+  --bottom-nav-height: 64px;
+  --content-max-width: 1200px;
+  --reading-canvas-max-width: 800px;
+
+  /* Motion Durations & Easing */
+  --motion-instant: 100ms;
+  --motion-micro: 150ms;
+  --motion-standard: 220ms;
+  --motion-layout: 280ms;
+  --motion-overlay: 320ms;
+  --motion-progress: 650ms;
+  --motion-organic: 1400ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}

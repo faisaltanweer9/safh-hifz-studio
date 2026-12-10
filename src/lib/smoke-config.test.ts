@@ -7,9 +7,11 @@ describe("test/smoke-config.cjs", () => {
   it("works with starter defaults when env vars are absent", () => {
     const scriptPath = resolve(process.cwd(), "test/smoke-config.cjs");
 
+    const minimalEnv: NodeJS.ProcessEnv = { NODE_ENV: "test" };
+
     expect(() =>
       execFileSync(process.execPath, [scriptPath], {
-        env: {},
+        env: minimalEnv,
         stdio: "pipe",
       }),
     ).not.toThrow();

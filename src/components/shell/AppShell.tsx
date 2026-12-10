@@ -1,0 +1,226 @@
+"use client";
+
+import Image from "next/image";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { MotionConfig } from "framer-motion";
+import { Minimize2 } from "lucide-react";
+
+import type { StarterRoute } from "@/lib/page-model";
+import AppHeader from "./AppHeader";
+import DesktopSidebar from "./DesktopSidebar";
+import MobileNavigation from "./MobileNavigation";
+import type { AccountPanelState } from "./nav-types";
+import shellStyles from "./shell.module.css";
+
+interface AppShellProps {
+  route: StarterRoute;
+  oasisTab: "sanctuary" | "analytics";
+  currentSectionLabel: string;
+  account: AccountPanelState;
+  theme: "dark" | "light";
+  onToggleTheme: () => void;
+  onSyncProgress: () => void;
+  onRefreshSession: () => void;
+  onOpenProgress: () => void;
+  onOpenSearch: (query: string) => void;
+  noticeBanner?: React.ReactNode;
+  children: React.ReactNode;
+}
+
+const SIDEBAR_COLLAPSE_STORAGE_KEY = "safh_sidebar_collapsed_v1";
+
+export default function AppShell({
+  route,
+  oasisTab,
+  currentSectionLabel,
+  account,
+  theme,
+  onToggleTheme,
+  onSyncProgress,
+  onRefreshSession,
+  onOpenProgress,
+  onOpenSearch,
+  noticeBanner,
+  children,
+}: AppShellProps) {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const focusTriggerRef = useRef<HTMLButtonElement>(null);
+  const wasFocusedModeRef = useRef(false);
+
+  // Restore sidebar collapse state safely after hydration
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(SIDEBAR_COLLAPSE_STORAGE_KEY);
+      if (saved === "true") {
+        setSidebarCollapsed(true);
+      }
+    } catch {
+      // Ignore storage access failures
+    }
+  }, []);
+
+  const handleToggleCollapse = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSE_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  }, []);
+
+  // Recede fixed mobile bottom navigation while typing on narrow viewports
+  useEffect(() => {
+    const handleFocusIn = (event: FocusEvent) => {
+      if (window.innerWidth >= 768) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        setKeyboardOpen(true);
+      }
+    };
+    const handleFocusOut = () => {
+      window.setTimeout(() => {
+        const active = document.activeElement as HTMLElement | null;
+        if (!active || (active.tagName !== "INPUT" && active.tagName !== "TEXTAREA")) {
+          setKeyboardOpen(false);
+        }
+      }, 80);
+    };
+    document.addEventListener("focusin", handleFocusIn);
+    document.addEventListener("focusout", handleFocusOut);
+    return () => {
+      document.removeEventListener("focusin", handleFocusIn);
+      document.removeEventListener("focusout", handleFocusOut);
+    };
+  }, []);
+
+  // Shell-level Focus Mode Escape handling & focus restoration
+  useEffect(() => {
+    if (focusMode) {
+      wasFocusedModeRef.current = true;
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key !== "Escape") return;
+        if (drawerOpen) return;
+        const openDialog = document.querySelector('[role="dialog"]');
+        if (openDialog) return;
+        event.preventDefault();
+        setFocusMode(false);
+      };
+      window.addEventListener("keydown", handleKeyDown);
+      return () => window.removeEventListener("keydown", handleKeyDown);
+    }
+
+    if (wasFocusedModeRef.current) {
+      wasFocusedModeRef.current = false;
+      focusTriggerRef.current?.focus();
+    }
+  }, [focusMode, drawerOpen]);
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className={`${shellStyles.shellRoot} ${focusMode ? shellStyles.shellRootFocus : ""}`}>
+        {!focusMode ? (
+          <DesktopSidebar
+            route={route}
+            oasisTab={oasisTab}
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={handleToggleCollapse}
+            onOpenProgress={onOpenProgress}
+            onOpenSearch={onOpenSearch}
+            onOpenAccountMenu={() => setDrawerOpen(true)}
+            account={account}
+            theme={theme}
+            onToggleTheme={onToggleTheme}
+            onSyncProgress={onSyncProgress}
+            onRefreshSession={onRefreshSession}
+          />
+        ) : null}
+
+        <div className={shellStyles.shellMainColumn}>
+          {!focusMode ? (
+            <AppHeader
+              ref={focusTriggerRef}
+              menuTriggerRef={menuTriggerRef}
+              currentSectionLabel={currentSectionLabel}
+              account={account}
+              theme={theme}
+              onToggleTheme={onToggleTheme}
+              onEnterFocusMode={() => setFocusMode(true)}
+              onOpenDrawer={() => setDrawerOpen(true)}
+              onOpenSearch={onOpenSearch}
+            />
+          ) : null}
+
+          <main
+            className={`${shellStyles.mainContainer} ${
+              focusMode ? shellStyles.mainContainerFocus : ""
+            }`}
+          >
+            {/* Single persistent inner wrapper preserves learning/audio state across Focus toggles */}
+            <div className={focusMode ? shellStyles.focusCanvas : shellStyles.contentFrame}>
+              {focusMode ? (
+                <div className={shellStyles.focusTopBar}>
+                  <span className={shellStyles.focusStatusHint}>
+                    Focus Mode · {currentSectionLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setFocusMode(false)}
+                    className={shellStyles.focusExitBtn}
+                    aria-label="Exit focus mode (Escape)"
+                  >
+                    <Minimize2 size={16} strokeWidth={1.75} />
+                    <span>Exit Focus (Esc)</span>
+                  </button>
+                </div>
+              ) : null}
+
+              {noticeBanner}
+              {children}
+
+              {!focusMode ? (
+                <footer className={shellStyles.shellFooter}>
+                  <span className={shellStyles.shellFooterBrand}>
+                    <Image
+                      unoptimized
+                      src="/safh-logo.png"
+                      alt="Safh"
+                      width={18}
+                      height={18}
+                      style={{ borderRadius: 4, objectFit: "cover" }}
+                    />
+                    <strong>Safh · Hifz Studio</strong>
+                  </span>
+                  <span>Powered by Quran Foundation APIs</span>
+                </footer>
+              ) : null}
+            </div>
+          </main>
+        </div>
+
+        <MobileNavigation
+          route={route}
+          oasisTab={oasisTab}
+          drawerOpen={drawerOpen}
+          onCloseDrawer={() => setDrawerOpen(false)}
+          returnFocusRef={menuTriggerRef}
+          keyboardOpen={keyboardOpen}
+          focusMode={focusMode}
+          onOpenProgress={onOpenProgress}
+          account={account}
+          theme={theme}
+          onToggleTheme={onToggleTheme}
+          onSyncProgress={onSyncProgress}
+          onRefreshSession={onRefreshSession}
+        />
+      </div>
+    </MotionConfig>
+  );
+}

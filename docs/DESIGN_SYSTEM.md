@@ -1,53 +1,22 @@
-# Design System & Tokens
-
-> **STATUS: LEGACY — PENDING REPLACEMENT.** The Graphite Dark / Parchment Light + emerald/gold tokens described below reflect the interim pre-redesign baseline only and are superseded by upcoming owner-supplied **Midnight Sanctuary** specifications.
-
-All visual tokens are defined in [src/app/globals.css](file:///d:/CODES/safh-hifz-studio/src/app/globals.css) and component primitives live in [src/components/starter-shell.module.css](file:///d:/CODES/safh-hifz-studio/src/components/starter-shell.module.css).
-
-## Color Tokens (Zero Gradients)
-
-### Graphite Dark (`html[data-theme="dark"]`, Default)
-- `--bg-canvas`: `#111214`
-- `--surface-card`: `rgba(25, 26, 30, 0.92)`
-- `--surface-elevated`: `#222429`
-- `--surface-soft`: `rgba(255, 255, 255, 0.045)`
-- `--border-subtle`: `rgba(255, 255, 255, 0.085)`
-- `--border-gold`: `rgba(229, 181, 92, 0.24)`
-- `--text-primary`: `#f4f4f6`
-- `--text-secondary`: `#a1a1aa`
-- `--text-muted`: `#717a` (`#71717a`)
-- `--accent-emerald`: `#10b981`
-- `--accent-gold`: `#e5b55c`
-- `--accent-ruby`: `#f87171`
-
-### Warm Mushaf Parchment Light (`html[data-theme="light"]`)
-- `--bg-canvas`: `#faf7f2`
-- `--surface-card`: `#ffffff`
-- `--surface-elevated`: `#ffffff`
-- `--surface-soft`: `rgba(120, 96, 68, 0.055)`
-- `--border-subtle`: `rgba(120, 96, 68, 0.14)`
-- `--border-gold`: `rgba(166, 109, 20, 0.24)`
-- `--text-primary`: `#1c1a17`
-- `--text-secondary`: `#575046`
-- `--text-muted`: `#847a6c`
-- `--accent-emerald`: `#146346`
-- `--accent-gold`: `#a66d14`
-- `--accent-ruby`: `#b83243`
-
+# Master design system v1.0 — approved
+## Semantic palette
+| Token | Midnight | Parchment |
+|---|---|---|
+| navigation | #0D0F15 | #F1EDE5 |
+| canvas | #10121C | #FAF7F2 |
+| surface | #181B28 | #FFFCF7 |
+| elevated | #222636 | #EAE6DE |
+| selected | #343B50 | derive and contrast-test |
+| accent | #A7B5F5 | #43519E |
+| accent-hover | #BCC7FF | derive and contrast-test |
+| accent-ink | #10121C | #FFFFFF |
+| text | #E5E7F0 | #242633 |
+| muted | #A3A9BC | #626574 |
+| success | #7CD4B2 | contrast-test |
+| review | #E9BA72 | contrast-test |
+| mistake | #EE8B8B | contrast-test |
+Dark decorative border rgba(229,231,240,.09); interactive boundaries independently meet contrast requirements. Celestial artwork only: #343D70 twilight, #839BA9 foliage, #D8DDF4 moonlight. Dark default for new users; preserve stored preferences. No hardcoded component colours except artwork. Test WCAG 2.2 AA (4.5:1 normal text, 3:1 large text and relevant control boundaries).
 ## Typography
-
-Loaded cleanly in [src/app/layout.tsx](file:///d:/CODES/safh-hifz-studio/src/app/layout.tsx):
-- **UI Body & Display:** `Plus_Jakarta_Sans` (`--font-plus-jakarta`) with `font-variant-numeric: tabular-nums`.
-- **Uthmani Hafs Quran Script:** `localFont` from `src/app/fonts/UthmanicHafs1Ver18.woff2` (`--font-uthmanic-hafs`), class `.arabic-script` (`direction: rtl; unicode-bidi: isolate`).
-- **IndoPak Nastaleeq Script:** `localFont` from `src/app/fonts/indopak-nastaleeq-waqf-lazim-v4.2.1.woff2` (`--font-indopak`), class `.arabic-script-indopak` (`line-height: 2.25; direction: rtl; unicode-bidi: isolate`).
-- **User-Scalable Reading Sizes:** Arabic (`1.60rem–2.80rem`, default `2.15rem`) and Translation (`0.85rem–1.35rem`, default `0.98rem`).
-
-## Component Primitives (`starter-shell.module.css`)
-
-- **Cards & Layout:** `.studioStack`, `.heroCard`, `.calmHeroCard`, `.controlDeck`, `.khatamGoalGrid`, `.oasisGrid` (`align-items: start`), `.ayahCard`.
-- **Buttons & Segmented Tracks:**
-  - `.primaryCta` (emerald action CTA) & `.secondaryCta` (quiet bordered CTA).
-  - `.inlineBadgeGroup` + `.tinyPill` / `.tinyPillActive` for unified macOS/iOS segmented controls (never style `.tinyPillActive` with harsh brown/gold blocks).
-  - `.switchList`, `.switchRow`, `.toggleSwitch`, `.toggleSwitchOn`, `.toggleThumb` for settings toggles.
-  - `.fontSliderRow`, `.rangeSlider` for typography adjustments.
-- **Heatmaps:** `.heatLevel0`..`.heatLevel4` solid emerald scale, `.dueDot` amber SM-2 due indicator, `.juzHeatmapGrid`, `.surahHeatmapGrid`, `.activityCalendar`.
+Geist interface; Instrument Serif selective Today/Oasis display; existing Plus Jakarta Sans fallback if build blocked. Preserve authentic self-hosted Uthmani and Indo-Pak fonts and user sizing. Noto Naskh Arabic for non-Mushaf Arabic where appropriate. Display 40–48px/400; page 28–32px/500–600; section 20px/500; component 16px/500–600; body 14–16px/400; nav 14px/500; metadata 12–13px. Quran 32–48px initial range, adjustable, script-specific line height and diacritic clearance. Tabular numerals for metrics.
+## Components
+Spacing 4,8,12,16,24,32,48,64px. Standard buttons 36–40px, primary 44–48px, inputs 40–44px, segmented controls 36–44px, nav 36–40px desktop. Mobile targets >=44px. Button radius 8px, panel 12px, menu 10px, dialog 16px, tooltip 6px. Hairline borders; shadows only floating surfaces. Lucide 16/20/24px, stroke 1.5–1.75. Primary solid accent with contrasting ink; secondary outlined; tertiary quiet. Define hover, active, focus, disabled, loading, empty and error states. Disabled actions visibly distinct; loading preserves dimensions. No colour-only feedback. Prefer native controls.

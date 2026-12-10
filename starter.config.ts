@@ -6,11 +6,11 @@ export const starterConfig = {
     shortName: "Safh",
   },
   branding: {
-    accent: "#10b981",
-    background: "#111214",
-    card: "#191a1e",
-    gold: "#e5b55c",
-    text: "#f4f4f6",
+    accent: "#A7B5F5",
+    background: "#10121C",
+    card: "#181B28",
+    gold: "#E9BA72",
+    text: "#E5E7F0",
   },
   defaults: {
     chapterId: "67",

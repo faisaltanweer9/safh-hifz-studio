@@ -3,24 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { MotionConfig } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
-import {
-  Award,
-  BookOpen,
-  ChevronDown,
-  ChevronRight,
-  Compass,
-  Moon,
-  Search,
-  Sparkles,
-  Sun,
-  Trees,
-  Users,
-} from "lucide-react";
 import useSWR from "swr";
 
 import { starterConfig } from "../../starter.config";
+import AppShell from "@/components/shell/AppShell";
 import SafhAnalyticsView from "@/components/SafhAnalyticsView";
 import SafhCirclesView from "@/components/SafhCirclesView";
 import SafhExamView from "@/components/SafhExamView";
@@ -80,30 +67,6 @@ interface MutationResult<T = unknown> {
   ok?: boolean;
   signedOut?: boolean;
 }
-
-const PRIMARY_NAV: Array<{
-  href: string;
-  key: StarterRoute;
-  label: string;
-}> = [
-  { href: "/", key: "home", label: "Hifz Studio" },
-  { href: "/exam", key: "exam", label: "Memory Exams" },
-  { href: "/oasis", key: "oasis", label: "Jannah Oasis" },
-  { href: "/circles", key: "circles", label: "Rooms & Khatam" },
-];
-
-const SYNC_NAV: Array<{
-  href: string;
-  key: StarterRoute;
-  label: string;
-  requiresLogin?: boolean;
-}> = [
-  { href: "/search", key: "search", label: "Quran Search" },
-  { href: "/library", key: "library", label: "Library Sync", requiresLogin: true },
-  { href: "/goals", key: "goals", label: "Goals & Prefs", requiresLogin: true },
-  { href: "/reflect", key: "reflect", label: "QuranReflect", requiresLogin: true },
-  { href: "/settings", key: "settings", label: "Diagnostics", requiresLogin: true },
-];
 
 const fetchJson = async <T,>(url: string): Promise<T> => {
   const response = await fetch(url, { credentials: "include" });
@@ -190,7 +153,6 @@ export default function StarterShell() {
   });
 
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [syncMenuOpen, setSyncMenuOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [activeHifzChapterId, setActiveHifzChapterId] = useState(
     () => Number(starterConfig.defaults.chapterId) || 67,
@@ -337,16 +299,11 @@ export default function StarterShell() {
   }, []);
 
   useEffect(() => {
-    if (["search", "library", "goals", "reflect", "settings"].includes(route)) {
-      setSyncMenuOpen(true);
-    }
     if (route === "oasis" && typeof window !== "undefined") {
       const tabParam = new URLSearchParams(window.location.search).get("tab");
-      if (tabParam === "analytics") {
-        setOasisTab("analytics");
-      }
+      setOasisTab(tabParam === "analytics" ? "analytics" : "sanctuary");
     }
-  }, [route]);
+  }, [route, pathname]);
 
   // Auto-sync connected Quran ID profile name & streak days cleanly
   useEffect(() => {
@@ -1463,159 +1420,58 @@ export default function StarterShell() {
     );
   };
 
+  const currentSectionLabel =
+    route === "home"
+      ? "Hifz Studio"
+      : route === "exam"
+        ? "Memory Lab"
+        : route === "oasis"
+          ? oasisTab === "analytics"
+            ? "Progress"
+            : "Jannah Oasis"
+          : route === "circles"
+            ? "Circles"
+            : route === "search"
+              ? "Search"
+              : route === "library"
+                ? "Library"
+                : route === "goals"
+                  ? "Goals"
+                  : route === "reflect"
+                    ? "Reflections"
+                    : route === "settings"
+                      ? "Settings"
+                      : "Surah Reader";
+
+  const handleOpenSearch = (query: string) => {
+    if (query) {
+      setSearchInput(query);
+      setSearchQuery(query);
+    }
+    router.push("/search");
+  };
+
   return (
-    <MotionConfig reducedMotion="user">
-      <main className={styles.workspace}>
-      <aside className={styles.sidebar} aria-label="Safh navigation">
-        <div className={styles.sidebarTopRow}>
-          <Link className={styles.brand} href="/">
-            <span className={styles["brand-mark"]}>
-              <Image
-                unoptimized
-                src="/safh-logo.png"
-                alt="Safh Hifz Studio logo"
-                width={42}
-                height={42}
-                priority
-                className={styles.brandMarkImg}
-              />
-            </span>
-            <span>
-              <strong>Safh · Hifz Studio</strong>
-              <small>Quran Foundation</small>
-            </span>
-          </Link>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className={styles.themeToggleBtn}
-            aria-label={theme === "dark" ? "Switch to Studio Light" : "Switch to Graphite Dark"}
-          >
-            {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-            <span className={styles.themeToggleLabel}>
-              {theme === "dark" ? "Studio Light" : "Graphite Dark"}
-            </span>
-          </button>
-        </div>
-
-        <nav className={styles.nav} aria-label="Primary workspaces">
-          {PRIMARY_NAV.map((item) => {
-            const Icon =
-              item.key === "home"
-                ? Sparkles
-                : item.key === "exam"
-                  ? Award
-                  : item.key === "oasis"
-                    ? Trees
-                    : item.key === "circles"
-                      ? Users
-                      : item.key === "reader"
-                        ? BookOpen
-                        : Search;
-            const isCurrent = route === item.key;
-            return (
-              <Link
-                key={item.key}
-                href={item.href}
-                aria-current={isCurrent ? "page" : undefined}
-                scroll={item.key === "reader" ? false : undefined}
-                className={cx(styles["nav-link"], isCurrent && styles.active)}
-              >
-                <Icon size={16} />
-                {item.label}
-              </Link>
-            );
-          })}
-
-          <button
-            type="button"
-            aria-expanded={syncMenuOpen}
-            onClick={() => setSyncMenuOpen((prev) => !prev)}
-            className={styles.collapseToggle}
-          >
-            <span>
-              <Compass size={14} style={{ verticalAlign: "text-bottom", marginRight: 6 }} />
-              Quran ID Sync Tools
-            </span>
-            {syncMenuOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-          </button>
-
-          {syncMenuOpen ? (
-            <div className={styles.syncSubNav}>
-              {SYNC_NAV.map((item) => {
-                const isCurrent = route === item.key;
-                return (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    aria-current={isCurrent ? "page" : undefined}
-                    aria-label={
-                      item.requiresLogin && !data?.isLoggedIn
-                        ? `${item.label}, login required`
-                        : item.label
-                    }
-                    className={cx(styles["nav-link"], isCurrent && styles.active)}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </div>
-          ) : null}
-        </nav>
-
-        <section className={styles["session-panel"]} aria-label="Access mode">
-          <p className={styles.eyebrow}>Access Mode</p>
-          {isLoading && !data ? (
-            <p className={styles.muted}>Checking session...</p>
-          ) : (
-            <>
-              <p className={styles["session-state"]}>
-                {data?.isLoggedIn ? "Quran ID Connected" : "Guest Demo Mode"}
-              </p>
-              <small className={styles.muted}>
-                {data?.isLoggedIn
-                  ? data?.sessionFacts?.[0]?.value ?? "Synced with Quran Foundation"
-                  : "All Hifz, Oasis & Circle tools work immediately without login."}
-              </small>
-              <div className={styles["sidebar-actions"]}>
-                {authAction.showLogin ? (
-                  <a className={styles["primary-action"]} href="/api/auth/start">
-                    Sign in with Quran ID
-                  </a>
-                ) : null}
-                {authAction.showRefresh ? (
-                  <>
-                    <button
-                      className={styles["primary-action"]}
-                      onClick={() => void handleSyncToQuranId()}
-                      type="button"
-                    >
-                      Sync Progress to Quran ID
-                    </button>
-                    <button
-                      className={styles["secondary-action"]}
-                      onClick={() => void refreshUserSession()}
-                      type="button"
-                    >
-                      Refresh session
-                    </button>
-                  </>
-                ) : null}
-                {authAction.showLogout ? (
-                  <a className={styles["secondary-action"]} href="/api/auth/logout">
-                    Sign out
-                  </a>
-                ) : null}
-              </div>
-            </>
-          )}
-        </section>
-      </aside>
-
-      <section className={styles["content-shell"]}>
-        {notice ? (
+    <AppShell
+      route={route}
+      oasisTab={oasisTab}
+      currentSectionLabel={currentSectionLabel}
+      account={{
+        isLoading: Boolean(isLoading && !data),
+        isLoggedIn: Boolean(data?.isLoggedIn),
+        sessionSummary: data?.sessionFacts?.[0]?.value ?? null,
+        showLogin: authAction.showLogin,
+        showRefresh: authAction.showRefresh,
+        showLogout: authAction.showLogout,
+      }}
+      theme={theme}
+      onToggleTheme={toggleTheme}
+      onSyncProgress={() => void handleSyncToQuranId()}
+      onRefreshSession={() => void refreshUserSession()}
+      onOpenProgress={() => setOasisTab("analytics")}
+      onOpenSearch={handleOpenSearch}
+      noticeBanner={
+        notice ? (
           <div
             className={cx(styles.notice, notice.type === "error" ? styles.error : styles.success)}
             style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}
@@ -1630,24 +1486,10 @@ export default function StarterShell() {
               ✕
             </button>
           </div>
-        ) : null}
-        {renderContent()}
-        <footer className={styles.brandFooter}>
-          <span className={styles.brandFooterLeft}>
-            <Image
-              unoptimized
-              src="/safh-logo.png"
-              alt="Safh Hifz Studio"
-              width={20}
-              height={20}
-              className={styles.pageBrandLogo}
-            />
-            <strong>Safh · Hifz Studio</strong>
-          </span>
-          <span>Powered by Quran Foundation APIs · Ramadan Buildathon 2026</span>
-        </footer>
-      </section>
-      </main>
-    </MotionConfig>
+        ) : null
+      }
+    >
+      {renderContent()}
+    </AppShell>
   );
 }

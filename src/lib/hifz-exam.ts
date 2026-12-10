@@ -1,5 +1,9 @@
 import type { ChapterSummary, HifzVerseItem } from "@/lib/hifz-data";
-import type { ScriptVariant } from "@/lib/hifz-engine";
+import {
+  isVerseDueForReview,
+  type ScriptVariant,
+  type VerseReviewRecord,
+} from "@/lib/hifz-engine";
 
 export type ExamMode = "sequence" | "spotter" | "cloze" | "voice";
 
@@ -54,6 +58,8 @@ export interface TargetedPracticeTask {
   reason: string;
   createdAt: string;
   resolved: boolean;
+  consecutiveCleanSessions?: number;
+  cleanSessionIds?: string[];
 }
 
 export interface ListenSelectChallenge {
@@ -268,14 +274,18 @@ export function buildSequenceTileChallenge(
   verse: HifzVerseItem,
   seed = 1,
   scriptVariant: ScriptVariant = "uthmani",
+  granularity: "phrase" | "word" = "phrase",
 ): SequenceTileChallenge {
   const sourceText =
     scriptVariant === "indopak" && verse.textIndopak.trim()
       ? verse.textIndopak
       : verse.textUthmani;
   const words = sourceText.trim().split(/\s+/).filter(Boolean);
-  // Group words into 4 to 6 clean phrase chunks so tile ordering stays brisk
-  const targetChunkCount = words.length <= 5 ? words.length : Math.min(6, Math.ceil(words.length / 2));
+  // Standard/supported starts with 4–6 phrase chunks; challenge uses individual words
+  const targetChunkCount =
+    granularity === "word" || words.length <= 5
+      ? words.length
+      : Math.min(6, Math.ceil(words.length / 2));
   const chunkSize = Math.max(1, Math.ceil(words.length / Math.max(1, targetChunkCount)));
 
   const orderedChunks: string[] = [];
@@ -310,6 +320,7 @@ export function buildClozeWordChallenge(
   targetIndex: number,
   seed = 1,
   scriptVariant: ScriptVariant = "uthmani",
+  maxOptions = 4,
 ): ClozeChallenge | null {
   if (verses.length === 0) return null;
   const safeIdx = ((targetIndex % verses.length) + verses.length) % verses.length;
@@ -354,7 +365,11 @@ export function buildClozeWordChallenge(
     return null;
   }
 
-  const pickedDistractors = seededShuffle(distractorPool, seed + chosenIndex * 13).slice(0, 3);
+  const distractorCount = Math.max(1, Math.min(3, Math.floor(maxOptions) - 1));
+  const pickedDistractors = seededShuffle(distractorPool, seed + chosenIndex * 13).slice(
+    0,
+    distractorCount,
+  );
   const options = seededShuffle([missingWord, ...pickedDistractors], seed + verse.verseNumber * 31);
 
   return {
@@ -457,6 +472,7 @@ export function buildListenSelectChallenge(
   targetIndex: number,
   seed = 1,
   scriptVariant: ScriptVariant = "uthmani",
+  maxOptions = 4,
 ): ListenSelectChallenge | null {
   if (verses.length < 2) return null;
   const safeIdx = ((targetIndex % verses.length) + verses.length) % verses.length;
@@ -469,13 +485,14 @@ export function buildListenSelectChallenge(
 
   const distinctDistractors: HifzVerseItem[] = [];
   const seenNorms = new Set<string>([targetNorm]);
+  const neededDistractors = Math.max(1, Math.min(3, Math.floor(maxOptions) - 1));
   for (const candidate of seededShuffle(verses, seed + target.verseNumber * 11)) {
     if (candidate.verseKey === target.verseKey) continue;
     const norm = normalizeArabicForComparison(getText(candidate));
     if (!norm || seenNorms.has(norm)) continue;
     seenNorms.add(norm);
     distinctDistractors.push(candidate);
-    if (distinctDistractors.length >= 3) break;
+    if (distinctDistractors.length >= neededDistractors) break;
   }
 
   if (distinctDistractors.length === 0) return null;
@@ -500,6 +517,7 @@ export function buildMutashabihatChallenge(
   targetIndex: number,
   seed = 1,
   scriptVariant: ScriptVariant = "uthmani",
+  maxOptions = 4,
 ): MutashabihatChallenge | null {
   if (verses.length < 2) return null;
   const ordered = [
@@ -526,6 +544,7 @@ export function buildMutashabihatChallenge(
     seed + anchor.verseNumber * 29,
   );
 
+  const distractorLimit = Math.max(1, Math.min(3, Math.floor(maxOptions) - 1));
   const distractors: HifzVerseItem[] = [];
   if (
     similarVerse &&
@@ -534,7 +553,7 @@ export function buildMutashabihatChallenge(
     distractors.push(similarVerse);
   }
   for (const cand of pool) {
-    if (distractors.length >= 3) break;
+    if (distractors.length >= distractorLimit) break;
     distractors.push(cand);
   }
 
@@ -552,9 +571,124 @@ export function buildMutashabihatChallenge(
     similarVerseKey: anchor.mutashabihat.similarVerseKey,
     note: anchor.mutashabihat.note,
     focusDifference: anchor.mutashabihat.focusDifference,
-    promptLabel: `Which authentic ayah matches the verified Mutashabihat checkpoint paired with ${anchor.mutashabihat.similarVerseKey}?`,
+    promptLabel: `Select the ayah that carries the highlighted distinction (paired against another verse).`,
     options,
     correctOptionId: anchor.verseKey,
+  };
+}
+
+/**
+ * Spoiler-free canonical continuation generator (strictly within Surah bounds).
+ * Never emits verse keys before submission.
+ */
+export function buildContinueAyahChallenge(
+  verses: HifzVerseItem[],
+  targetIndex: number,
+  seed = 1,
+  scriptVariant: ScriptVariant = "uthmani",
+  maxOptions = 3,
+): SpotterChallenge | null {
+  if (verses.length < 2) return null;
+  const safeIdx = ((targetIndex % verses.length) + verses.length) % verses.length;
+  // Last verse has no canonical intra-Surah continuation
+  if (safeIdx >= verses.length - 1) return null;
+
+  const getText = (v: HifzVerseItem) =>
+    scriptVariant === "indopak" && v.textIndopak.trim() ? v.textIndopak : v.textUthmani;
+
+  const anchor = verses[safeIdx];
+  const nextVerse = verses[safeIdx + 1];
+  const nextNorm = normalizeArabicForComparison(getText(nextVerse));
+  const seenNorms = new Set<string>([nextNorm]);
+
+  const distinctDistractors: HifzVerseItem[] = [];
+  const distractorLimit = Math.max(1, Math.min(3, Math.floor(maxOptions) - 1));
+  for (const candidate of seededShuffle(verses, seed + anchor.verseNumber * 7)) {
+    if (candidate.verseKey === nextVerse.verseKey || candidate.verseKey === anchor.verseKey) {
+      continue;
+    }
+    const norm = normalizeArabicForComparison(getText(candidate));
+    if (!norm || seenNorms.has(norm)) continue;
+    seenNorms.add(norm);
+    distinctDistractors.push(candidate);
+    if (distinctDistractors.length >= distractorLimit) break;
+  }
+
+  if (distinctDistractors.length === 0) return null;
+
+  const options = seededShuffle([nextVerse, ...distinctDistractors], seed + 19).map((v) => ({
+    id: v.verseKey,
+    primary: getText(v),
+    secondary: "",
+    revealLabel: `Ayah ${v.verseKey}`,
+  }));
+
+  return {
+    kind: "next-ayah",
+    promptLabel: "Which ayah comes next?",
+    anchorArabic: getText(anchor),
+    anchorKey: `${anchor.verseKey} → ${nextVerse.verseKey}`,
+    audioUrl: anchor.audioUrl,
+    options,
+    correctOptionId: nextVerse.verseKey,
+  };
+}
+
+/**
+ * Identifies source Surah for non-ambiguous verses (excludes short repeated passages < 3 words).
+ */
+export function buildIdentifySurahChallenge(
+  verses: HifzVerseItem[],
+  chapter: ChapterSummary,
+  allChapters: ChapterSummary[],
+  targetIndex: number,
+  seed = 1,
+  scriptVariant: ScriptVariant = "uthmani",
+  maxOptions = 3,
+): SpotterChallenge | null {
+  if (verses.length === 0) return null;
+  const getText = (v: HifzVerseItem) =>
+    scriptVariant === "indopak" && v.textIndopak.trim() ? v.textIndopak : v.textUthmani;
+
+  const safeIdx = ((targetIndex % verses.length) + verses.length) % verses.length;
+  const ordered = [...verses.slice(safeIdx), ...verses.slice(0, safeIdx)];
+  const anchor = ordered.find((v) => getText(v).trim().split(/\s+/).filter(Boolean).length >= 3);
+  if (!anchor) return null;
+
+  const pool =
+    allChapters.length >= 4
+      ? allChapters
+      : [
+          { id: 1, nameSimple: "Al-Fatihah", nameArabic: "الفاتحة", translatedName: "The Opener", versesCount: 7, revelationPlace: "makkah" },
+          { id: 18, nameSimple: "Al-Kahf", nameArabic: "الكهف", translatedName: "The Cave", versesCount: 110, revelationPlace: "makkah" },
+          { id: 36, nameSimple: "Ya-Sin", nameArabic: "يس", translatedName: "Ya Sin", versesCount: 83, revelationPlace: "makkah" },
+          { id: 67, nameSimple: "Al-Mulk", nameArabic: "الملك", translatedName: "The Sovereignty", versesCount: 30, revelationPlace: "makkah" },
+          { id: 112, nameSimple: "Al-Ikhlas", nameArabic: "الإخلاص", translatedName: "The Sincerity", versesCount: 4, revelationPlace: "makkah" },
+        ];
+
+  const wrongLimit = Math.max(1, Math.min(3, Math.floor(maxOptions) - 1));
+  const wrongChapters = seededShuffle(
+    pool.filter((c) => c.id !== chapter.id),
+    seed + anchor.verseNumber * 23,
+  ).slice(0, wrongLimit);
+
+  if (wrongChapters.length === 0) return null;
+
+  const options = seededShuffle([chapter, ...wrongChapters], seed + 41).map((c) => ({
+    id: String(c.id),
+    primary: `${c.nameSimple} · ${c.nameArabic}`,
+    secondary: "",
+    revealLabel: `Surah ${c.id} · ${c.translatedName || c.nameSimple}`,
+  }));
+
+  return {
+    kind: "surah-identify",
+    promptLabel: "Which Surah does this ayah belong to?",
+    anchorArabic: getText(anchor),
+    anchorKey: anchor.verseKey,
+    audioUrl: anchor.audioUrl,
+    options,
+    correctOptionId: String(chapter.id),
   };
 }
 
@@ -594,7 +728,634 @@ export function enqueueTargetedPracticeTask(
       reason: input.reason,
       createdAt: (input.now ?? new Date()).toISOString(),
       resolved: false,
+      consecutiveCleanSessions: 0,
+      cleanSessionIds: [],
     },
     ...existing,
   ];
+}
+
+/**
+ * Resolves a targeted practice item only after 2 unassisted first-attempt successes
+ * across 2 distinct practice sessions (never certifies memorisation mastery).
+ */
+export function recordTargetedPracticeOutcome(
+  existing: TargetedPracticeTask[],
+  input: {
+    verseKey: string;
+    exerciseType: ExerciseType;
+    sessionId: string;
+    outcome: ExerciseOutcome;
+    assisted: boolean;
+    reason: string;
+    now?: Date;
+  },
+): TargetedPracticeTask[] {
+  if (input.outcome === "incorrect") {
+    const idx = existing.findIndex(
+      (item) => item.verseKey === input.verseKey && item.exerciseType === input.exerciseType,
+    );
+    if (idx < 0) {
+      return enqueueTargetedPracticeTask(existing, input);
+    }
+    return existing.map((item, i) =>
+      i === idx
+        ? {
+            ...item,
+            resolved: false,
+            consecutiveCleanSessions: 0,
+            cleanSessionIds: [],
+            reason: input.reason,
+          }
+        : item,
+    );
+  }
+
+  if (input.outcome !== "correct" || input.assisted) {
+    return existing;
+  }
+
+  return existing.map((item) => {
+    if (
+      item.resolved ||
+      item.verseKey !== input.verseKey ||
+      item.exerciseType !== input.exerciseType
+    ) {
+      return item;
+    }
+    const prevIds = item.cleanSessionIds ?? [];
+    if (prevIds.includes(input.sessionId)) {
+      return item;
+    }
+    const nextIds = [...prevIds, input.sessionId];
+    const nextCount = (item.consecutiveCleanSessions ?? 0) + 1;
+    return {
+      ...item,
+      cleanSessionIds: nextIds,
+      consecutiveCleanSessions: nextCount,
+      resolved: nextCount >= 2,
+    };
+  });
+}
+
+export type ExerciseDifficulty = "supported" | "standard" | "challenge";
+
+export type PracticeSkillSelection =
+  | "mixed"
+  | "verse-builder"
+  | "listen-select"
+  | "continue-ayah"
+  | "mutashabihat"
+  | "missing-words"
+  | "mistake-recovery"
+  | "identify-surah"
+  | "recite-memory";
+
+export type PracticeQuestion =
+  | {
+      questionId: string;
+      exerciseType: "verse-builder";
+      verseKeys: string[];
+      evidenceType: ExerciseEvidenceType;
+      skillLabel: string;
+      promptTitle: string;
+      hintText: string | null;
+      difficulty: ExerciseDifficulty;
+      requeueCount: number;
+      challenge: SequenceTileChallenge;
+    }
+  | {
+      questionId: string;
+      exerciseType: "listen-select";
+      verseKeys: string[];
+      evidenceType: ExerciseEvidenceType;
+      skillLabel: string;
+      promptTitle: string;
+      hintText: string | null;
+      difficulty: ExerciseDifficulty;
+      requeueCount: number;
+      challenge: ListenSelectChallenge;
+    }
+  | {
+      questionId: string;
+      exerciseType: "continue-ayah";
+      verseKeys: string[];
+      evidenceType: ExerciseEvidenceType;
+      skillLabel: string;
+      promptTitle: string;
+      hintText: string | null;
+      difficulty: ExerciseDifficulty;
+      requeueCount: number;
+      challenge: SpotterChallenge;
+    }
+  | {
+      questionId: string;
+      exerciseType: "mutashabihat";
+      verseKeys: string[];
+      evidenceType: ExerciseEvidenceType;
+      skillLabel: string;
+      promptTitle: string;
+      hintText: string | null;
+      difficulty: ExerciseDifficulty;
+      requeueCount: number;
+      challenge: MutashabihatChallenge;
+    }
+  | {
+      questionId: string;
+      exerciseType: "missing-words";
+      verseKeys: string[];
+      evidenceType: ExerciseEvidenceType;
+      skillLabel: string;
+      promptTitle: string;
+      hintText: string | null;
+      difficulty: ExerciseDifficulty;
+      requeueCount: number;
+      challenge: ClozeChallenge;
+    }
+  | {
+      questionId: string;
+      exerciseType: "identify-surah";
+      verseKeys: string[];
+      evidenceType: ExerciseEvidenceType;
+      skillLabel: string;
+      promptTitle: string;
+      hintText: string | null;
+      difficulty: ExerciseDifficulty;
+      requeueCount: number;
+      challenge: SpotterChallenge;
+    }
+  | {
+      questionId: string;
+      exerciseType: "recite-memory";
+      verseKeys: string[];
+      evidenceType: ExerciseEvidenceType;
+      skillLabel: string;
+      promptTitle: string;
+      hintText: string | null;
+      difficulty: ExerciseDifficulty;
+      requeueCount: number;
+      verse: HifzVerseItem;
+    };
+
+export interface AdaptiveDifficultyState {
+  streakBySkill: Record<string, number>;
+}
+
+export function getDifficultyForSkill(
+  state: AdaptiveDifficultyState,
+  skill: ExerciseType,
+): ExerciseDifficulty {
+  const streak = state.streakBySkill[skill] ?? 0;
+  if (streak >= 2) return "challenge";
+  if (streak <= -2) return "supported";
+  return "standard";
+}
+
+export function updateAdaptiveDifficulty(
+  state: AdaptiveDifficultyState,
+  skill: ExerciseType,
+  outcome: ExerciseOutcome,
+  assisted: boolean,
+  isFirstAttempt: boolean,
+): AdaptiveDifficultyState {
+  if (!isFirstAttempt || outcome === "skipped" || outcome === "uncertain") {
+    return state;
+  }
+  const prev = state.streakBySkill[skill] ?? 0;
+  const next =
+    outcome === "correct" && !assisted
+      ? prev >= 0
+        ? prev + 1
+        : 1
+      : outcome === "incorrect"
+        ? prev <= 0
+          ? prev - 1
+          : -1
+        : prev;
+
+  return {
+    streakBySkill: {
+      ...state.streakBySkill,
+      [skill]: Math.max(-4, Math.min(4, next)),
+    },
+  };
+}
+
+function buildQuestionForExercise(input: {
+  skill: Exclude<PracticeSkillSelection, "mixed" | "mistake-recovery">;
+  verses: HifzVerseItem[];
+  verseIndex: number;
+  chapter: ChapterSummary;
+  allChapters: ChapterSummary[];
+  scriptVariant: ScriptVariant;
+  seed: number;
+  difficulty: ExerciseDifficulty;
+}): PracticeQuestion | null {
+  const { skill, verses, verseIndex, chapter, allChapters, scriptVariant, seed, difficulty } =
+    input;
+  const verse = verses[verseIndex];
+  if (!verse) return null;
+
+  const choiceCount = difficulty === "challenge" ? 4 : 3;
+
+  if (skill === "verse-builder") {
+    const granularity = difficulty === "challenge" ? "word" : "phrase";
+    const challenge = buildSequenceTileChallenge(verse, seed, scriptVariant, granularity);
+    if (challenge.orderedChunks.length < 2) return null;
+    return {
+      questionId: `lab:verse-builder:${verse.verseKey}:${seed}`,
+      exerciseType: "verse-builder",
+      verseKeys: [verse.verseKey],
+      evidenceType: "assisted-reconstruction",
+      skillLabel: "Verse Builder",
+      promptTitle: "Arrange the ayah in order",
+      hintText: verse.translationText || null,
+      difficulty,
+      requeueCount: 0,
+      challenge,
+    };
+  }
+
+  if (skill === "listen-select") {
+    const challenge = buildListenSelectChallenge(verses, verseIndex, seed, scriptVariant, choiceCount);
+    if (!challenge) return null;
+    return {
+      questionId: `lab:listen-select:${challenge.verseKey}:${seed}`,
+      exerciseType: "listen-select",
+      verseKeys: [challenge.verseKey],
+      evidenceType: "auditory-recognition",
+      skillLabel: "Listen & Select",
+      promptTitle: "Which ayah is recited?",
+      hintText: null,
+      difficulty,
+      requeueCount: 0,
+      challenge,
+    };
+  }
+
+  if (skill === "continue-ayah") {
+    const challenge = buildContinueAyahChallenge(verses, verseIndex, seed, scriptVariant, choiceCount);
+    if (!challenge) return null;
+    return {
+      questionId: `lab:continue-ayah:${verse.verseKey}:${seed}`,
+      exerciseType: "continue-ayah",
+      verseKeys: [verse.verseKey, challenge.correctOptionId],
+      evidenceType: "transition-recognition",
+      skillLabel: "Next Ayah",
+      promptTitle: "Which ayah comes next?",
+      hintText: verse.translationText || null,
+      difficulty,
+      requeueCount: 0,
+      challenge,
+    };
+  }
+
+  if (skill === "mutashabihat") {
+    const challenge = buildMutashabihatChallenge(verses, verseIndex, seed, scriptVariant, choiceCount);
+    if (!challenge) return null;
+    return {
+      questionId: `lab:mutashabihat:${challenge.verseKey}:${seed}`,
+      exerciseType: "mutashabihat",
+      verseKeys: [challenge.verseKey, challenge.similarVerseKey],
+      evidenceType: "discrimination",
+      skillLabel: "Mutashabihat",
+      promptTitle: "Distinguish the matching verse",
+      hintText: challenge.note,
+      difficulty,
+      requeueCount: 0,
+      challenge,
+    };
+  }
+
+  if (skill === "missing-words") {
+    const challenge = buildClozeWordChallenge(verses, verseIndex, seed, scriptVariant, choiceCount);
+    if (!challenge) return null;
+    return {
+      questionId: `lab:missing-words:${challenge.verseKey}:${seed}`,
+      exerciseType: "missing-words",
+      verseKeys: [challenge.verseKey],
+      evidenceType: "partial-retrieval",
+      skillLabel: "Missing Words",
+      promptTitle: "Complete the ayah",
+      hintText: verse.translationText || null,
+      difficulty,
+      requeueCount: 0,
+      challenge,
+    };
+  }
+
+  if (skill === "identify-surah") {
+    const challenge = buildIdentifySurahChallenge(
+      verses,
+      chapter,
+      allChapters,
+      verseIndex,
+      seed,
+      scriptVariant,
+      choiceCount,
+    );
+    if (!challenge) return null;
+    return {
+      questionId: `lab:identify-surah:${verse.verseKey}:${seed}`,
+      exerciseType: "identify-surah",
+      verseKeys: [verse.verseKey],
+      evidenceType: "context-recognition",
+      skillLabel: "Identify Surah",
+      promptTitle: "Which Surah does this ayah belong to?",
+      hintText: null,
+      difficulty,
+      requeueCount: 0,
+      challenge,
+    };
+  }
+
+  // recite-memory (experimental speech + self-report fallback)
+  return {
+    questionId: `lab:recite-memory:${verse.verseKey}:${seed}`,
+    exerciseType: "recite-memory",
+    verseKeys: [verse.verseKey],
+    evidenceType: "experimental-speech",
+    skillLabel: "Recite from Memory",
+    promptTitle: "Recite the ayah aloud or type from memory",
+    hintText: verse.translationText || null,
+    difficulty,
+    requeueCount: 0,
+    verse,
+  };
+}
+
+const MIXED_P0_SKILLS: Array<Exclude<PracticeSkillSelection, "mixed" | "mistake-recovery" | "identify-surah" | "recite-memory">> = [
+  "verse-builder",
+  "listen-select",
+  "continue-ayah",
+  "missing-words",
+  "mutashabihat",
+];
+
+export function buildPracticeSessionQueue(input: {
+  skill: PracticeSkillSelection;
+  verses: HifzVerseItem[];
+  chapter: ChapterSummary;
+  allChapters: ChapterSummary[];
+  reviews: Record<string, VerseReviewRecord>;
+  targetedTasks: TargetedPracticeTask[];
+  questionCount: number;
+  scriptVariant: ScriptVariant;
+  difficultyState?: AdaptiveDifficultyState;
+  seed?: number;
+}): PracticeQuestion[] {
+  const {
+    skill,
+    verses,
+    chapter,
+    allChapters,
+    reviews,
+    targetedTasks,
+    questionCount,
+    scriptVariant,
+    difficultyState = { streakBySkill: {} },
+    seed = 1,
+  } = input;
+
+  if (verses.length === 0 || questionCount <= 0) return [];
+  const targetLen = Math.max(1, Math.min(20, Math.floor(questionCount)));
+
+  if (skill === "mistake-recovery") {
+    const unresolvedInScope = targetedTasks.filter(
+      (task) => !task.resolved && verses.some((v) => v.verseKey === task.verseKey),
+    );
+    const queue: PracticeQuestion[] = [];
+    for (let i = 0; i < unresolvedInScope.length && queue.length < targetLen; i++) {
+      const task = unresolvedInScope[i];
+      const vIdx = verses.findIndex((v) => v.verseKey === task.verseKey);
+      if (vIdx < 0) continue;
+      const preferredSkill: Exclude<PracticeSkillSelection, "mixed" | "mistake-recovery"> =
+        task.exerciseType === "listen-select" ||
+        task.exerciseType === "continue-ayah" ||
+        task.exerciseType === "mutashabihat" ||
+        task.exerciseType === "missing-words" ||
+        task.exerciseType === "identify-surah" ||
+        task.exerciseType === "recite-memory"
+          ? task.exerciseType
+          : "verse-builder";
+
+      const candidate =
+        buildQuestionForExercise({
+          skill: preferredSkill,
+          verses,
+          verseIndex: vIdx,
+          chapter,
+          allChapters,
+          scriptVariant,
+          seed: seed + i * 7,
+          difficulty: getDifficultyForSkill(difficultyState, preferredSkill),
+        }) ??
+        buildQuestionForExercise({
+          skill: "verse-builder",
+          verses,
+          verseIndex: vIdx,
+          chapter,
+          allChapters,
+          scriptVariant,
+          seed: seed + i * 7,
+          difficulty: "supported",
+        });
+
+      if (candidate) {
+        queue.push({ ...candidate, skillLabel: `Recovery · ${candidate.skillLabel}` });
+      }
+    }
+    return queue;
+  }
+
+  if (skill === "mutashabihat") {
+    const queue: PracticeQuestion[] = [];
+    const hintIndices = verses
+      .map((v, idx) => (v.mutashabihat ? idx : -1))
+      .filter((idx) => idx >= 0);
+    for (let i = 0; i < hintIndices.length && queue.length < targetLen; i++) {
+      const q = buildQuestionForExercise({
+        skill: "mutashabihat",
+        verses,
+        verseIndex: hintIndices[i],
+        chapter,
+        allChapters,
+        scriptVariant,
+        seed: seed + i * 11,
+        difficulty: getDifficultyForSkill(difficultyState, "mutashabihat"),
+      });
+      if (q && !queue.some((existing) => existing.questionId === q.questionId)) {
+        queue.push(q);
+      }
+    }
+    return queue;
+  }
+
+  if (skill !== "mixed") {
+    const queue: PracticeQuestion[] = [];
+    for (let step = 0; step < verses.length && queue.length < targetLen; step++) {
+      const vIdx = (seed + step) % verses.length;
+      const q = buildQuestionForExercise({
+        skill,
+        verses,
+        verseIndex: vIdx,
+        chapter,
+        allChapters,
+        scriptVariant,
+        seed: seed + step * 5,
+        difficulty: getDifficultyForSkill(difficultyState, skill),
+      });
+      if (q && !queue.some((existing) => existing.verseKeys[0] === q.verseKeys[0])) {
+        queue.push(q);
+      }
+    }
+    return queue;
+  }
+
+  // Adaptive Mixed Practice: 50% due/weak mistakes, 30% recent reviews, 20% new practice (redistribute cleanly)
+  const unresolvedKeys = new Set(
+    targetedTasks.filter((t) => !t.resolved).map((t) => t.verseKey),
+  );
+  const weakOrDueIndices: number[] = [];
+  const recentIndices: number[] = [];
+  const newIndices: number[] = [];
+
+  verses.forEach((v, idx) => {
+    const rec = reviews[v.verseKey];
+    if (unresolvedKeys.has(v.verseKey) || (rec && (rec.masteryPercent < 60 || isVerseDueForReview(rec)))) {
+      weakOrDueIndices.push(idx);
+    } else if (rec) {
+      recentIndices.push(idx);
+    } else {
+      newIndices.push(idx);
+    }
+  });
+
+  const dueQuota = Math.round(targetLen * 0.5);
+  const recentQuota = Math.round(targetLen * 0.3);
+  const orderedIndices: number[] = [
+    ...weakOrDueIndices.slice(0, dueQuota),
+    ...recentIndices.slice(0, recentQuota),
+    ...newIndices,
+    ...weakOrDueIndices.slice(dueQuota),
+    ...recentIndices.slice(recentQuota),
+  ].filter((idx, pos, arr) => arr.indexOf(idx) === pos);
+
+  const queue: PracticeQuestion[] = [];
+  let skillCursor = 0;
+
+  for (let i = 0; i < orderedIndices.length * 2 && queue.length < targetLen; i++) {
+    const vIdx = orderedIndices[i % orderedIndices.length];
+    let built: PracticeQuestion | null = null;
+    for (let attempt = 0; attempt < MIXED_P0_SKILLS.length; attempt++) {
+      const candidateSkill =
+        MIXED_P0_SKILLS[(skillCursor + attempt) % MIXED_P0_SKILLS.length];
+      if (candidateSkill === "mutashabihat" && !verses[vIdx]?.mutashabihat) {
+        continue;
+      }
+      const q = buildQuestionForExercise({
+        skill: candidateSkill,
+        verses,
+        verseIndex: vIdx,
+        chapter,
+        allChapters,
+        scriptVariant,
+        seed: seed + i * 13 + attempt,
+        difficulty: getDifficultyForSkill(difficultyState, candidateSkill),
+      });
+      if (q && !queue.some((existing) => existing.questionId === q.questionId)) {
+        built = q;
+        skillCursor = (skillCursor + attempt + 1) % MIXED_P0_SKILLS.length;
+        break;
+      }
+    }
+    if (built) {
+      queue.push(built);
+    }
+  }
+
+  return queue.slice(0, targetLen);
+}
+
+/**
+ * Requeues a missed question >= 2 intervening items later (max 1 retry per question).
+ */
+export function requeueMissedPracticeQuestion(
+  queue: PracticeQuestion[],
+  currentIndex: number,
+  question: PracticeQuestion,
+): PracticeQuestion[] {
+  if (question.requeueCount >= 1) return queue;
+  const insertAt = Math.min(queue.length, currentIndex + 3);
+  const retryCopy: PracticeQuestion = {
+    ...question,
+    questionId: `${question.questionId}:retry`,
+    skillLabel: `Retry · ${question.skillLabel}`,
+    requeueCount: question.requeueCount + 1,
+  };
+  return [...queue.slice(0, insertAt), retryCopy, ...queue.slice(insertAt)];
+}
+
+export interface PracticeSessionSummary {
+  attemptedCount: number;
+  gradedFirstAttempts: number;
+  correctFirstAttempts: number;
+  assistedCount: number;
+  skippedCount: number;
+  uncertainCount: number;
+  reviewVerseKeys: string[];
+  accuracy: ExamAccuracySummary;
+}
+
+export function computePracticeSessionSummary(
+  attempts: ExerciseAttemptRecord[],
+  sessionId?: string,
+): PracticeSessionSummary {
+  const scoped = sessionId
+    ? attempts.filter((a) => a.sessionId === sessionId)
+    : attempts;
+
+  const uniqueQuestions = new Set(scoped.map((a) => a.questionId));
+  let gradedFirstAttempts = 0;
+  let correctFirstAttempts = 0;
+  let assistedCount = 0;
+  let skippedCount = 0;
+  let uncertainCount = 0;
+  const reviewSet = new Set<string>();
+
+  for (const item of scoped) {
+    if (item.outcome === "skipped") {
+      skippedCount += 1;
+      continue;
+    }
+    if (item.outcome === "uncertain") {
+      uncertainCount += 1;
+      continue;
+    }
+    if (item.hintsUsed > 0 || item.revealedBeforeAnswer) {
+      assistedCount += 1;
+    }
+    if (item.outcome === "incorrect") {
+      for (const k of item.verseKeys) {
+        if (/^\d+:\d+$/.test(k)) reviewSet.add(k);
+      }
+    }
+    if (item.isFirstAttempt) {
+      gradedFirstAttempts += 1;
+      if (item.outcome === "correct") {
+        correctFirstAttempts += 1;
+      }
+    }
+  }
+
+  return {
+    attemptedCount: uniqueQuestions.size,
+    gradedFirstAttempts,
+    correctFirstAttempts,
+    assistedCount,
+    skippedCount,
+    uncertainCount,
+    reviewVerseKeys: Array.from(reviewSet),
+    accuracy: getExamAccuracySummary(correctFirstAttempts, gradedFirstAttempts),
+  };
 }

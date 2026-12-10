@@ -24,6 +24,7 @@ interface AppShellProps {
   onOpenProgress: () => void;
   onOpenSearch: (query: string) => void;
   focusMode?: boolean;
+  suppressFocusTopBar?: boolean;
   onFocusModeChange?: (next: boolean) => void;
   noticeBanner?: React.ReactNode;
   children: React.ReactNode;
@@ -43,6 +44,7 @@ export default function AppShell({
   onOpenProgress,
   onOpenSearch,
   focusMode: controlledFocusMode,
+  suppressFocusTopBar = false,
   onFocusModeChange,
   noticeBanner,
   children,
@@ -123,7 +125,7 @@ export default function AppShell({
 
   // Shell-level Focus Mode Escape handling & focus restoration
   useEffect(() => {
-    if (focusMode) {
+    if (focusMode && !suppressFocusTopBar) {
       wasFocusedModeRef.current = true;
       const handleKeyDown = (event: KeyboardEvent) => {
         if (event.key !== "Escape") return;
@@ -137,11 +139,11 @@ export default function AppShell({
       return () => window.removeEventListener("keydown", handleKeyDown);
     }
 
-    if (wasFocusedModeRef.current) {
+    if (!focusMode && wasFocusedModeRef.current) {
       wasFocusedModeRef.current = false;
       focusTriggerRef.current?.focus();
     }
-  }, [focusMode, drawerOpen, setFocusMode]);
+  }, [focusMode, suppressFocusTopBar, drawerOpen, setFocusMode]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -181,7 +183,7 @@ export default function AppShell({
           >
             {/* Single persistent inner wrapper preserves learning/audio state across Focus toggles */}
             <div className={focusMode ? shellStyles.focusCanvas : shellStyles.contentFrame}>
-              {focusMode ? (
+              {focusMode && !suppressFocusTopBar ? (
                 <div className={shellStyles.focusTopBar}>
                   <span className={shellStyles.focusStatusHint}>
                     Focus Mode · {currentSectionLabel}

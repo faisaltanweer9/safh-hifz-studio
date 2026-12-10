@@ -1237,10 +1237,12 @@ export default function StarterShell() {
         <SafhExamView
           activeChapterId={activeHifzChapterId}
           onSelectChapter={setActiveHifzChapterId}
+          reviews={reviews}
           treesPlanted={treesPlanted}
           totalDrops={totalDrops}
           onAddDrops={handleAddDrops}
           onExamAccuracyChange={setExamAccuracy}
+          onToggleImmersiveSession={setShellFocusMode}
           onNotice={pushNotice}
           stylesMap={styles}
         />
@@ -1496,6 +1498,7 @@ export default function StarterShell() {
       onOpenProgress={() => setOasisTab("analytics")}
       onOpenSearch={handleOpenSearch}
       focusMode={shellFocusMode}
+      suppressFocusTopBar={route === "exam"}
       onFocusModeChange={setShellFocusMode}
       noticeBanner={
         notice ? (

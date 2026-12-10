@@ -1,94 +1,174 @@
 "use client";
 
-import Image from "next/image";
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
-  Award,
+  AlertCircle,
   CheckCircle2,
-  Mic,
-  MicOff,
-  Play,
-  RotateCcw,
-  Sparkles,
-  Volume2,
+  RefreshCw,
+  SlidersHorizontal,
+  X,
   XCircle,
 } from "lucide-react";
 import useSWR from "swr";
 
 import type { ChapterSummary, HifzChapterPayload } from "@/lib/hifz-data";
-import { RAMADAN_HIFZ_PRESETS } from "@/lib/hifz-engine";
+import type { VerseReviewRecord, ScriptVariant } from "@/lib/hifz-engine";
 import {
-  buildClozeWordChallenge,
-  buildSequenceTileChallenge,
-  buildSpotterChallenge,
-  getExamAccuracySummary,
-  scoreRecitationMatch,
-  type ExamMode,
+  type AdaptiveDifficultyState,
+  type ExerciseAttemptRecord,
+  type ExerciseOutcome,
+  type PracticeQuestion,
+  type PracticeSkillSelection,
+  type TargetedPracticeTask,
   type VoiceMatchResult,
+  appendExerciseAttempt,
+  buildPracticeSessionQueue,
+  computePracticeSessionSummary,
+  getExamAccuracySummary,
+  recordTargetedPracticeOutcome,
+  requeueMissedPracticeQuestion,
+  scoreRecitationMatch,
+  updateAdaptiveDifficulty,
 } from "@/lib/hifz-exam";
+import PracticeHome from "./exam/PracticeHome";
+import PracticeQuestionStage from "./exam/PracticeQuestionStage";
+import { SessionCompleteView } from "./exam/SessionCompleteView";
+import m from "./exam/MemoryLab.module.css";
 
-import styles from "./starter-shell.module.css";
+interface BrowserSpeechRecognitionResultItem {
+  transcript: string;
+}
 
-interface SafhExamViewProps {
-  activeChapterId: number;
-  onSelectChapter: (chapterId: number) => void;
-  treesPlanted: number;
-  totalDrops: number;
-  onAddDrops: (drops: number, label: string) => void;
-  onExamAccuracyChange?: (accuracy: number) => void;
-  onNotice: (message: string, type?: "success" | "error") => void;
-  stylesMap: typeof styles;
+interface BrowserSpeechRecognitionEvent {
+  results: ArrayLike<ArrayLike<BrowserSpeechRecognitionResultItem>>;
 }
 
 interface BrowserSpeechRecognition {
   lang: string;
   interimResults: boolean;
   continuous: boolean;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+  onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
 }
 
-const fetchJson = async <T,>(url: string): Promise<T> => {
-  const res = await fetch(url, { credentials: "include" });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json() as Promise<T>;
+interface SafhExamViewProps {
+  activeChapterId: number;
+  onSelectChapter: (chapterId: number) => void;
+  reviews?: Record<string, VerseReviewRecord>;
+  treesPlanted: number;
+  totalDrops: number;
+  onAddDrops: (delta: number, reason: string) => void;
+  onExamAccuracyChange?: (accuracyPct: number) => void;
+  onToggleImmersiveSession?: (active: boolean) => void;
+  onNotice: (text: string, tone?: "success" | "error") => void;
+  stylesMap?: Record<string, string>;
+}
+
+const ATTEMPTS_STORAGE_KEY = "safh_exercise_attempts_v1";
+const TARGETED_TASKS_STORAGE_KEY = "safh_targeted_practice_v1";
+const RECORDED_SESSIONS_STORAGE_KEY = "safh_recorded_sessions_v1";
+const STUDIO_PREFS_STORAGE_KEY = "safh_studio_prefs_v1";
+const EXAM_ACCURACY_STORAGE_KEY = "safh_exam_accuracy_v1";
+
+const SKILL_DISPLAY_NAMES: Record<PracticeSkillSelection, string> = {
+  mixed: "Daily practice",
+  "verse-builder": "Verse Builder",
+  "listen-select": "Listen & Select",
+  "continue-ayah": "Next Ayah",
+  mutashabihat: "Mutashabihat",
+  "missing-words": "Missing Words",
+  "mistake-recovery": "Mistake Recovery",
+  "identify-surah": "Identify Surah",
+  "recite-memory": "Recite from Memory",
 };
 
-export default function SafhExamView({
+const fetchJson = async (url: string) => {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Request failed (${res.status})`);
+  }
+  return res.json();
+};
+
+function readJsonStorage<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonStorage(key: string, value: unknown) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+function createLabSessionId(): string {
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `lab-${Date.now()}-${rand}`;
+}
+
+export function SafhExamView({
   activeChapterId,
   onSelectChapter,
-  treesPlanted,
-  totalDrops,
+  reviews = {},
   onAddDrops,
   onExamAccuracyChange,
+  onToggleImmersiveSession,
   onNotice,
-  stylesMap,
 }: SafhExamViewProps) {
-  const [mode, setMode] = useState<ExamMode>("sequence");
-  const [questionIndex, setQuestionIndex] = useState(0);
-  const [examStreak, setExamStreak] = useState(0);
-  const [examCorrect, setExamCorrect] = useState(0);
-  const [examTotal, setExamTotal] = useState(0);
+  const [view, setView] = useState<"home" | "session" | "complete">("home");
+  const [questionCount, setQuestionCount] = useState<5 | 10 | 15>(5);
 
-  // Mode 1: Sequence tile state
+  // Persisted Studio / Lab Preferences
+  const [scriptVariant, setScriptVariant] = useState<ScriptVariant>("uthmani");
+  const [arabicFontRem, setArabicFontRem] = useState<number>(1.95);
+
+  // Persisted Learning Memory State
+  const [attempts, setAttempts] = useState<ExerciseAttemptRecord[]>([]);
+  const [targetedTasks, setTargetedTasks] = useState<TargetedPracticeTask[]>([]);
+  const [recordedSessions, setRecordedSessions] = useState<string[]>([]);
+  const [difficultyState, setDifficultyState] = useState<AdaptiveDifficultyState>({
+    streakBySkill: {},
+  });
+
+  // Active Practice Session State
+  const [sessionId, setSessionId] = useState<string>("");
+  const [activeSkill, setActiveSkill] = useState<PracticeSkillSelection>("mixed");
+  const [queue, setQueue] = useState<PracticeQuestion[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [answeredCount, setAnsweredCount] = useState(0);
+
+  // Per-Question Interaction State (preserved across viewport resize)
   const [selectedTileIds, setSelectedTileIds] = useState<string[]>([]);
-  const [sequenceFeedback, setSequenceFeedback] = useState<"idle" | "correct" | "wrong">("idle");
+  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [submittedOutcome, setSubmittedOutcome] = useState<ExerciseOutcome | null>(null);
+  const [submittedDetail, setSubmittedDetail] = useState<string>("");
+  const [showHint, setShowHint] = useState(false);
+  const [usedAudioHint, setUsedAudioHint] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
 
-  // Mode 2 & 3: Multiple choice state
-  const [selectedOption, setSelectedOption] = useState<string | null>(null);
-  const [choiceFeedback, setChoiceFeedback] = useState<"idle" | "correct" | "wrong">("idle");
-
-  // Mode 4: Voice state
+  // Voice Recognition State
   const [speechSupported, setSpeechSupported] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [spokenText, setSpokenText] = useState("");
   const [voiceResult, setVoiceResult] = useState<VoiceMatchResult | null>(null);
   const [voiceShowTarget, setVoiceShowTarget] = useState(false);
+
+  // Chrome Overlays inside Session
+  const [showSettings, setShowSettings] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
@@ -99,16 +179,48 @@ export default function SafhExamView({
     { revalidateOnFocus: false },
   );
 
-  const { data: hifzData, isLoading } = useSWR<HifzChapterPayload>(
+  const {
+    data: hifzData,
+    error: hifzError,
+    isLoading: isLoadingChapter,
+    mutate: retryChapterLoad,
+  } = useSWR<HifzChapterPayload>(
     `/api/hifz/${activeChapterId}?reciter=7&translation=20`,
     fetchJson,
     { keepPreviousData: true, revalidateOnFocus: false },
   );
 
-  const verses = useMemo(() => hifzData?.verses ?? [], [hifzData?.verses]);
   const chapters = useMemo(() => chaptersData?.chapters ?? [], [chaptersData?.chapters]);
+  const verses = useMemo(() => hifzData?.verses ?? [], [hifzData?.verses]);
+  const currentChapter = useMemo(
+    () => chapters.find((ch) => ch.id === activeChapterId) ?? hifzData?.chapter,
+    [chapters, activeChapterId, hifzData?.chapter],
+  );
 
+  // Hydrate persisted learning state once on client
   useEffect(() => {
+    const savedAttempts = readJsonStorage<ExerciseAttemptRecord[]>(ATTEMPTS_STORAGE_KEY, []);
+    const savedTasks = readJsonStorage<TargetedPracticeTask[]>(TARGETED_TASKS_STORAGE_KEY, []);
+    const savedRecorded = readJsonStorage<string[]>(RECORDED_SESSIONS_STORAGE_KEY, []);
+    const savedPrefs = readJsonStorage<{
+      scriptVariant?: ScriptVariant;
+      arabicFontRem?: number;
+    }>(STUDIO_PREFS_STORAGE_KEY, {});
+
+    setAttempts(Array.isArray(savedAttempts) ? savedAttempts : []);
+    setTargetedTasks(Array.isArray(savedTasks) ? savedTasks : []);
+    setRecordedSessions(Array.isArray(savedRecorded) ? savedRecorded : []);
+
+    if (savedPrefs.scriptVariant === "uthmani" || savedPrefs.scriptVariant === "indopak") {
+      setScriptVariant(savedPrefs.scriptVariant);
+    }
+    if (
+      typeof savedPrefs.arabicFontRem === "number" &&
+      Number.isFinite(savedPrefs.arabicFontRem)
+    ) {
+      setArabicFontRem(Math.min(2.6, Math.max(1.5, savedPrefs.arabicFontRem)));
+    }
+
     if (typeof window !== "undefined") {
       const w = window as unknown as {
         SpeechRecognition?: new () => BrowserSpeechRecognition;
@@ -116,158 +228,464 @@ export default function SafhExamView({
       };
       setSpeechSupported(Boolean(w.SpeechRecognition || w.webkitSpeechRecognition));
     }
+
     return () => {
       recognitionRef.current?.stop();
+      audioRef.current?.pause();
     };
   }, []);
 
-  const resetQuestionUi = () => {
+  // Synchronize AppShell focus mode strictly while inside an active practice session
+  useEffect(() => {
+    onToggleImmersiveSession?.(view === "session");
+  }, [view, onToggleImmersiveSession]);
+
+  useEffect(() => {
+    return () => {
+      onToggleImmersiveSession?.(false);
+    };
+  }, [onToggleImmersiveSession]);
+
+  // Persist Studio preferences safely when toggled inside Memory Lab settings
+  const updateLabPreferences = useCallback(
+    (nextScript: ScriptVariant, nextFontRem: number) => {
+      setScriptVariant(nextScript);
+      setArabicFontRem(nextFontRem);
+      const existing = readJsonStorage<Record<string, unknown>>(STUDIO_PREFS_STORAGE_KEY, {});
+      writeJsonStorage(STUDIO_PREFS_STORAGE_KEY, {
+        ...existing,
+        scriptVariant: nextScript,
+        arabicFontRem: nextFontRem,
+      });
+    },
+    [],
+  );
+
+  // Stop audio & microphone cleanly
+  const stopMedia = useCallback(() => {
+    recognitionRef.current?.stop();
+    setIsListening(false);
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+  }, []);
+
+  const resetQuestionState = useCallback(() => {
+    stopMedia();
     setSelectedTileIds([]);
-    setSequenceFeedback("idle");
-    setSelectedOption(null);
-    setChoiceFeedback("idle");
+    setSelectedOptionId(null);
+    setSubmitted(false);
+    setSubmittedOutcome(null);
+    setSubmittedDetail("");
+    setShowHint(false);
+    setUsedAudioHint(false);
+    setAudioError(null);
     setSpokenText("");
     setVoiceResult(null);
     setVoiceShowTarget(false);
-    setIsListening(false);
-    recognitionRef.current?.stop();
-  };
+  }, [stopMedia]);
 
-  useEffect(() => {
-    setQuestionIndex(0);
-    resetQuestionUi();
-  }, [activeChapterId, mode]);
-
-  const currentVerse = verses.length ? verses[questionIndex % verses.length] : undefined;
-
-  const sequenceChallenge = useMemo(
-    () => (currentVerse ? buildSequenceTileChallenge(currentVerse, questionIndex + 1) : null),
-    [currentVerse, questionIndex],
+  // Derived scope metrics (never fabricated)
+  const labAttempts = useMemo(
+    () => attempts.filter((a) => a.sessionId.startsWith("lab-")),
+    [attempts],
   );
 
-  const clozeChallenge = useMemo(
-    () => buildClozeWordChallenge(verses, questionIndex, questionIndex + 5),
-    [verses, questionIndex],
-  );
-
-  const spotterChallenge = useMemo(() => {
-    if (!hifzData?.chapter) return null;
-    return buildSpotterChallenge(
-      verses,
-      hifzData.chapter,
-      chapters,
-      questionIndex,
-      questionIndex + 2,
+  const lifetimeAccuracy = useMemo(() => {
+    const firstAttempts = labAttempts.filter(
+      (a) => a.isFirstAttempt && (a.outcome === "correct" || a.outcome === "incorrect"),
     );
-  }, [verses, hifzData?.chapter, chapters, questionIndex]);
+    const correctCount = firstAttempts.filter((a) => a.outcome === "correct").length;
+    return getExamAccuracySummary(correctCount, firstAttempts.length);
+  }, [labAttempts]);
 
-  const playClueAudio = (url: string | null | undefined) => {
-    if (!url || !audioRef.current) {
-      onNotice("Audio clue unavailable for this item.", "error");
+  const verseKeysInScope = useMemo(
+    () => new Set(verses.map((v) => v.verseKey)),
+    [verses],
+  );
+
+  const unresolvedTasksInScope = useMemo(
+    () =>
+      targetedTasks.filter(
+        (task) => !task.resolved && verseKeysInScope.has(task.verseKey),
+      ),
+    [targetedTasks, verseKeysInScope],
+  );
+
+  const hasMutashabihatInScope = useMemo(
+    () => verses.some((v) => Boolean(v.mutashabihat)),
+    [verses],
+  );
+
+  const currentQuestion = queue[currentIndex];
+
+  // Start a new immersive session
+  const startSession = useCallback(
+    (skill: PracticeSkillSelection, overrideCount?: number) => {
+      if (!verses.length) {
+        onNotice("Wait for Surah verses to finish loading before starting practice.");
+        return;
+      }
+      const nextSessionId = createLabSessionId();
+      const targetCount = overrideCount ?? questionCount;
+      const fallbackChapter: ChapterSummary = currentChapter ?? {
+        id: activeChapterId,
+        nameSimple: `Surah ${activeChapterId}`,
+        nameArabic: "",
+        translatedName: "",
+        versesCount: verses.length,
+        revelationPlace: "makkah",
+      };
+      const builtQueue = buildPracticeSessionQueue({
+        skill,
+        verses,
+        chapter: fallbackChapter,
+        allChapters: chapters,
+        reviews,
+        targetedTasks,
+        questionCount: targetCount,
+        scriptVariant,
+        difficultyState,
+        seed: Date.now() % 97,
+      });
+
+      if (!builtQueue.length) {
+        const message =
+          skill === "mutashabihat"
+            ? "No curated Mutashabihat notes are available in this Surah yet."
+            : skill === "mistake-recovery"
+              ? "No flagged verses are currently waiting in Mistake Recovery for this Surah."
+              : "Not enough verses in this Surah for that skill. Try Daily practice instead.";
+        onNotice(message);
+        return;
+      }
+
+      resetQuestionState();
+      setSessionId(nextSessionId);
+      setActiveSkill(skill);
+      setQueue(builtQueue);
+      setCurrentIndex(0);
+      setAnsweredCount(0);
+      setShowSettings(false);
+      setShowExitConfirm(false);
+      setView("session");
+    },
+    [
+      verses,
+      questionCount,
+      currentChapter,
+      activeChapterId,
+      chapters,
+      reviews,
+      targetedTasks,
+      scriptVariant,
+      difficultyState,
+      onNotice,
+      resetQuestionState,
+    ],
+  );
+
+  // Guarded exit back to Practice Home
+  const requestExitSession = useCallback(() => {
+    if (showSettings) {
+      setShowSettings(false);
       return;
     }
-    audioRef.current.src = url;
-    audioRef.current.play().catch(() => {
-      onNotice("Tap Play again to enable browser audio.", "error");
-    });
-  };
-
-  const advanceQuestion = () => {
-    setQuestionIndex((prev) => prev + 1);
-    resetQuestionUi();
-  };
-
-  // Handler 1: Duolingo Sequence Tile Match
-  const handleToggleTile = (tileId: string) => {
-    if (sequenceFeedback === "correct") return;
-    setSequenceFeedback("idle");
-    setSelectedTileIds((prev) =>
-      prev.includes(tileId) ? prev.filter((id) => id !== tileId) : [...prev, tileId],
-    );
-  };
-
-  const recordAttemptStats = (passed: boolean) => {
-    const nextTotal = examTotal + 1;
-    const nextCorrect = examCorrect + (passed ? 1 : 0);
-    setExamTotal(nextTotal);
-    setExamCorrect(nextCorrect);
-    setExamStreak((s) => (passed ? s + 1 : 0));
-
-    const nextAcc = Math.round((nextCorrect / nextTotal) * 100);
-    try {
-      localStorage.setItem("safh_exam_accuracy_v1", String(nextAcc));
-    } catch {
-      // Ignore
+    if (answeredCount > 0 && !showExitConfirm) {
+      setShowExitConfirm(true);
+      return;
     }
-    onExamAccuracyChange?.(nextAcc);
-  };
+    stopMedia();
+    setShowExitConfirm(false);
+    setView("home");
+  }, [showSettings, answeredCount, showExitConfirm, stopMedia]);
 
-  const handleCheckSequence = () => {
-    if (!sequenceChallenge) return;
-    const chosenWords = selectedTileIds.map(
-      (id) => sequenceChallenge.shuffledChunks.find((c) => c.id === id)?.text ?? "",
-    );
-    const isExactMatch =
-      chosenWords.length === sequenceChallenge.orderedChunks.length &&
-      chosenWords.every((t, idx) => t === sequenceChallenge.orderedChunks[idx]);
+  const confirmExitSession = useCallback(() => {
+    stopMedia();
+    setShowExitConfirm(false);
+    setView("home");
+  }, [stopMedia]);
 
-    recordAttemptStats(isExactMatch);
-    if (isExactMatch) {
-      setSequenceFeedback("correct");
-      onAddDrops(
-        1,
-        `Masha'Allah! ${sequenceChallenge.verseKey} ordered cleanly (+1 Oasis drop!)`,
+  useEffect(() => {
+    if (view !== "session") return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        requestExitSession();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [view, requestExitSession]);
+
+  // Audio playback with graceful error state
+  const handlePlayAudio = useCallback(
+    (audioUrl: string | null, isAnswerRevealAssistance: boolean) => {
+      if (!audioUrl) {
+        setAudioError("Audio is unavailable for this ayah right now.");
+        return;
+      }
+      setAudioError(null);
+      if (isAnswerRevealAssistance) {
+        setUsedAudioHint(true);
+      }
+
+      if (!audioRef.current) {
+        audioRef.current = new Audio();
+      }
+      const audio = audioRef.current;
+      audio.pause();
+      audio.src = audioUrl;
+      audio.play().catch(() => {
+        setAudioError("Playback could not start. Check your connection or device volume.");
+      });
+    },
+    [],
+  );
+
+  // Persist an attempt record and update adaptive state + targeted recovery tasks
+  const commitAttemptRecord = useCallback(
+    (
+      question: PracticeQuestion,
+      outcome: ExerciseOutcome,
+      assisted: boolean,
+    ) => {
+      const isFirstAttempt = question.requeueCount === 0;
+      const now = Date.now();
+      const record: ExerciseAttemptRecord = {
+        attemptId: `${sessionId}-${question.questionId}-${question.requeueCount}`,
+        sessionId,
+        questionId: question.questionId,
+        verseKeys: question.verseKeys,
+        exerciseType: question.exerciseType,
+        evidenceType: question.evidenceType,
+        outcome,
+        hintsUsed: showHint ? 1 : 0,
+        revealedBeforeAnswer: voiceShowTarget,
+        audioAssisted: usedAudioHint,
+        isFirstAttempt,
+        timestamp: new Date(now).toISOString(),
+      };
+
+      const nextAttempts = appendExerciseAttempt(attempts, record);
+      setAttempts(nextAttempts);
+      writeJsonStorage(ATTEMPTS_STORAGE_KEY, nextAttempts);
+
+      // Update adaptive difficulty
+      const nextDiff = updateAdaptiveDifficulty(
+        difficultyState,
+        question.exerciseType,
+        outcome,
+        assisted,
+        isFirstAttempt,
       );
-    } else {
-      setSequenceFeedback("wrong");
-    }
-  };
+      setDifficultyState(nextDiff);
 
-  // Handler 2 & 3: Choice Quiz Check
-  const handlePickChoice = (optionId: string, correctId: string, label: string) => {
-    if (choiceFeedback !== "idle") return;
-    const passed = optionId === correctId;
-    setSelectedOption(optionId);
-    recordAttemptStats(passed);
-    if (passed) {
-      setChoiceFeedback("correct");
-      onAddDrops(1, `Exact match on ${label}! (+1 Oasis drop)`);
-    } else {
-      setChoiceFeedback("wrong");
-    }
-  };
+      // Update targeted mistake recovery queue cleanly (strict 2-session resolution, no bogus mastery writes)
+      if (outcome === "incorrect" || outcome === "correct") {
+        let nextTasks = targetedTasks;
+        for (const vKey of question.verseKeys) {
+          nextTasks = recordTargetedPracticeOutcome(nextTasks, {
+            verseKey: vKey,
+            exerciseType: question.exerciseType,
+            sessionId,
+            outcome,
+            assisted,
+            reason:
+              outcome === "incorrect"
+                ? `Needs another pass after ${SKILL_DISPLAY_NAMES[question.exerciseType]}`
+                : "Clean recall pass",
+            now: new Date(now),
+          });
+        }
+        setTargetedTasks(nextTasks);
+        writeJsonStorage(TARGETED_TASKS_STORAGE_KEY, nextTasks);
+      }
 
-  // Handler 4: Voice Recite-to-Match (ar-SA)
-  const evaluateSpokenText = (transcript: string) => {
-    if (!currentVerse) return;
-    const result = scoreRecitationMatch(currentVerse.textUthmani, transcript);
-    setVoiceResult(result);
-    recordAttemptStats(result.passed);
-    if (result.passed) {
-      onAddDrops(
-        2,
-        `Word sequence matched (${result.accuracyPercent}% on ${currentVerse.verseKey} · +2 Oasis drops)`,
+      // Sync non-inflated lifetime accuracy percentage back to shell when graded attempts > 0
+      const allLab = nextAttempts.filter(
+        (a) =>
+          a.sessionId.startsWith("lab-") &&
+          a.isFirstAttempt &&
+          (a.outcome === "correct" || a.outcome === "incorrect"),
       );
-    }
-  };
+      if (allLab.length > 0) {
+        const correctAll = allLab.filter((a) => a.outcome === "correct").length;
+        const pct = Math.round((correctAll / allLab.length) * 100);
+        writeJsonStorage(EXAM_ACCURACY_STORAGE_KEY, pct);
+        onExamAccuracyChange?.(pct);
+      }
 
-  const toggleMicrophone = () => {
+      // Requeue missed first-attempt items once at least 2 questions later in the same session
+      if (outcome === "incorrect" && question.requeueCount === 0) {
+        setQueue((prev) => requeueMissedPracticeQuestion(prev, currentIndex, question));
+      }
+    },
+    [
+      sessionId,
+      attempts,
+      difficultyState,
+      targetedTasks,
+      showHint,
+      usedAudioHint,
+      voiceShowTarget,
+      onExamAccuracyChange,
+      currentIndex,
+    ],
+  );
+
+  // Tile builder helpers
+  const handleToggleTile = useCallback(
+    (tileId: string) => {
+      if (submitted) return;
+      setSelectedTileIds((prev) =>
+        prev.includes(tileId) ? prev.filter((id) => id !== tileId) : [...prev, tileId],
+      );
+    },
+    [submitted],
+  );
+
+  const handleUndoTile = useCallback(() => {
+    if (submitted) return;
+    setSelectedTileIds((prev) => prev.slice(0, -1));
+  }, [submitted]);
+
+  const handleResetTiles = useCallback(() => {
+    if (submitted) return;
+    setSelectedTileIds([]);
+  }, [submitted]);
+
+  // Evaluate submitted answer cleanly and reveal canonical verse reference ONLY now
+  const handleCheckAnswer = useCallback(() => {
+    if (!currentQuestion || submitted) return;
+
+    const assisted = showHint || usedAudioHint || voiceShowTarget;
+    let outcome: ExerciseOutcome = "incorrect";
+    let detail = "";
+
+    if (currentQuestion.exerciseType === "verse-builder") {
+      const { challenge } = currentQuestion;
+      const chosenWords = selectedTileIds.map(
+        (id) => challenge.shuffledChunks.find((c) => c.id === id)?.text ?? "",
+      );
+      const exactMatch =
+        chosenWords.length === challenge.orderedChunks.length &&
+        chosenWords.every((t, idx) => t === challenge.orderedChunks[idx]);
+      outcome = exactMatch ? "correct" : "incorrect";
+      detail = exactMatch
+        ? `Canonical reference: ${challenge.verseKey}`
+        : `Reference ${challenge.verseKey} · Canonical order: ${challenge.orderedChunks.join(" ")}`;
+    } else if (currentQuestion.exerciseType === "missing-words") {
+      const { challenge } = currentQuestion;
+      const exactMatch = selectedOptionId === challenge.missingWord;
+      outcome = exactMatch ? "correct" : "incorrect";
+      const refSuffix = currentQuestion.verseKeys.join(", ");
+      detail = exactMatch
+        ? `Reference: ${refSuffix}`
+        : `Reference ${refSuffix} · Correct word: ${challenge.missingWord}`;
+    } else if (
+      currentQuestion.exerciseType === "listen-select" ||
+      currentQuestion.exerciseType === "continue-ayah" ||
+      currentQuestion.exerciseType === "mutashabihat" ||
+      currentQuestion.exerciseType === "identify-surah"
+    ) {
+      const { challenge } = currentQuestion;
+      const picked = challenge.options.find((opt) => opt.id === selectedOptionId);
+      const correctOpt = challenge.options.find((opt) => opt.id === challenge.correctOptionId);
+      const exactMatch = Boolean(picked && picked.id === challenge.correctOptionId);
+      outcome = exactMatch ? "correct" : "incorrect";
+      const refSuffix = currentQuestion.verseKeys.join(", ");
+      const answerPreview =
+        correctOpt?.revealLabel ||
+        ("arabicText" in (correctOpt ?? {}) ? (correctOpt as { arabicText: string }).arabicText : "") ||
+        ("primary" in (correctOpt ?? {}) ? (correctOpt as { primary: string }).primary : "");
+      detail = exactMatch
+        ? `Reference: ${refSuffix}`
+        : `Reference ${refSuffix} · Correct answer: ${answerPreview}`;
+    } else if (currentQuestion.exerciseType === "recite-memory") {
+      const targetArabic =
+        scriptVariant === "indopak" && currentQuestion.verse.textIndopak
+          ? currentQuestion.verse.textIndopak
+          : currentQuestion.verse.textUthmani;
+      const evaluation = scoreRecitationMatch(targetArabic, spokenText);
+      setVoiceResult(evaluation);
+      outcome = evaluation.passed ? "correct" : "incorrect";
+      detail = `Reference ${currentQuestion.verse.verseKey} · Word sequence similarity: ${evaluation.accuracyPercent}%`;
+    }
+
+    stopMedia();
+    setSubmitted(true);
+    setSubmittedOutcome(outcome);
+    setSubmittedDetail(detail);
+    setAnsweredCount((c) => c + 1);
+    commitAttemptRecord(currentQuestion, outcome, assisted);
+  }, [
+    currentQuestion,
+    submitted,
+    showHint,
+    usedAudioHint,
+    voiceShowTarget,
+    selectedTileIds,
+    selectedOptionId,
+    scriptVariant,
+    spokenText,
+    stopMedia,
+    commitAttemptRecord,
+  ]);
+
+  // Move forward cleanly after feedback
+  const handleContinue = useCallback(() => {
+    resetQuestionState();
+    if (currentIndex + 1 >= queue.length) {
+      setView("complete");
+      return;
+    }
+    setCurrentIndex((idx) => idx + 1);
+  }, [resetQuestionState, currentIndex, queue.length]);
+
+  // Pre-submit Skip (excluded from accuracy denominator)
+  const handleSkip = useCallback(() => {
+    if (!currentQuestion || submitted) return;
+    commitAttemptRecord(currentQuestion, "skipped", false);
+    setAnsweredCount((c) => c + 1);
+    resetQuestionState();
+    if (currentIndex + 1 >= queue.length) {
+      setView("complete");
+      return;
+    }
+    setCurrentIndex((idx) => idx + 1);
+  }, [currentQuestion, submitted, commitAttemptRecord, resetQuestionState, currentIndex, queue.length]);
+
+  // Honest "Mark uncertain" on voice recitation (never penalized or fabricated as speech fail)
+  const handleMarkUncertain = useCallback(() => {
+    if (!currentQuestion || submitted) return;
+    stopMedia();
+    commitAttemptRecord(currentQuestion, "uncertain", true);
+    setSubmitted(true);
+    setSubmittedOutcome("uncertain");
+    setSubmittedDetail(
+      `Reference ${currentQuestion.verseKeys.join(", ")} · Marked uncertain and left out of first-attempt accuracy.`,
+    );
+    setAnsweredCount((c) => c + 1);
+  }, [currentQuestion, submitted, stopMedia, commitAttemptRecord]);
+
+  // Web Speech API voice capture (ar-SA)
+  const handleToggleMicrophone = useCallback(() => {
     if (isListening) {
       recognitionRef.current?.stop();
       setIsListening(false);
-      if (spokenText.trim()) {
-        evaluateSpokenText(spokenText);
-      }
       return;
     }
 
+    if (typeof window === "undefined") return;
     const w = window as unknown as {
       SpeechRecognition?: new () => BrowserSpeechRecognition;
       webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
     };
     const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!SpeechRec) {
-      onNotice("Use the Arabic text input check below — Web Speech mic isn't available here.", "error");
+      onNotice("Use the Arabic text input below — browser microphone recognition isn't available here.");
       return;
     }
 
@@ -289,525 +707,336 @@ export default function SafhExamView({
     rec.onerror = (ev) => {
       setIsListening(false);
       onNotice(
-        `Microphone error (${ev.error}). You can retry or type/paste Arabic below to check accuracy.`,
-        "error",
+        `Microphone notice (${ev.error}). You can type or paste Arabic words below, or mark uncertain.`,
       );
     };
 
     rec.onend = () => {
       setIsListening(false);
       if (latestTranscript.trim()) {
-        evaluateSpokenText(latestTranscript);
+        setSpokenText(latestTranscript);
       }
     };
 
     recognitionRef.current = rec;
-    setVoiceResult(null);
-    setSpokenText("");
-    setIsListening(true);
-    rec.start();
-  };
+    try {
+      setIsListening(true);
+      rec.start();
+    } catch {
+      setIsListening(false);
+      onNotice("Could not start microphone capture.");
+    }
+  }, [isListening, onNotice]);
 
-  const accuracySummary = getExamAccuracySummary(examCorrect, examTotal);
+  // Answer readiness check for enabling primary "Check" button
+  const canSubmit = useMemo(() => {
+    if (!currentQuestion || submitted) return false;
+    if (currentQuestion.exerciseType === "verse-builder") {
+      return selectedTileIds.length === currentQuestion.challenge.orderedChunks.length;
+    }
+    if (currentQuestion.exerciseType === "recite-memory") {
+      return spokenText.trim().length > 0;
+    }
+    return selectedOptionId !== null;
+  }, [currentQuestion, submitted, selectedTileIds.length, spokenText, selectedOptionId]);
+
+  // Session summary computed strictly from persisted attempts matching this sessionId
+  const sessionSummary = useMemo(
+    () => computePracticeSessionSummary(attempts, sessionId),
+    [attempts, sessionId],
+  );
+
+  const oasisLogged = useMemo(
+    () => Boolean(sessionId && recordedSessions.includes(sessionId)),
+    [sessionId, recordedSessions],
+  );
+
+  const handleLogOasisConsistency = useCallback(() => {
+    if (!sessionId || recordedSessions.includes(sessionId)) return;
+    const nextRecorded = [...recordedSessions, sessionId];
+    setRecordedSessions(nextRecorded);
+    writeJsonStorage(RECORDED_SESSIONS_STORAGE_KEY, nextRecorded);
+    onAddDrops(
+      1,
+      `Logged ${SKILL_DISPLAY_NAMES[activeSkill]} consistency in ${currentChapter?.nameSimple ?? "Hifz practice"} (+1 drop)`,
+    );
+  }, [sessionId, recordedSessions, onAddDrops, activeSkill, currentChapter?.nameSimple]);
+
+  // Loading & error boundary when verses cannot be loaded
+  if (view === "session" && !verses.length && hifzError) {
+    return (
+      <section className={m.emptyStateCard}>
+        <AlertCircle size={22} />
+        <p className={m.homeSubtitle}>Unable to load Surah verses for Memory Lab right now.</p>
+        <div className={m.footerActionsRow}>
+          <button type="button" className={m.primaryBtn} onClick={() => retryChapterLoad()}>
+            <RefreshCw size={15} />
+            Retry
+          </button>
+          <button type="button" className={m.secondaryBtn} onClick={() => setView("home")}>
+            Back to Practice Home
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (view === "home") {
+    return (
+      <PracticeHome
+        chapters={chapters}
+        activeChapterId={activeChapterId}
+        currentChapter={currentChapter}
+        verses={verses}
+        questionCount={questionCount}
+        lifetimeAccuracy={lifetimeAccuracy}
+        unresolvedTasksInScope={unresolvedTasksInScope}
+        hasMutashabihatInScope={hasMutashabihatInScope}
+        isLoadingChapter={isLoadingChapter}
+        hasLoadError={Boolean(hifzError && !verses.length)}
+        onSelectChapter={onSelectChapter}
+        onChangeQuestionCount={setQuestionCount}
+        onRetryLoad={() => retryChapterLoad()}
+        onStartSession={startSession}
+      />
+    );
+  }
+
+  if (view === "complete") {
+    return (
+      <SessionCompleteView
+        chapterName={currentChapter?.nameSimple ?? `Surah ${activeChapterId}`}
+        skillLabel={SKILL_DISPLAY_NAMES[activeSkill]}
+        summary={sessionSummary}
+        oasisLogged={oasisLogged}
+        onLogOasisConsistency={handleLogOasisConsistency}
+        onPracticeMistakes={() => {
+          const mistakeSkill =
+            unresolvedTasksInScope.length > 0 ? "mistake-recovery" : activeSkill;
+          startSession(
+            mistakeSkill,
+            Math.max(sessionSummary.reviewVerseKeys.length, 3),
+          );
+        }}
+        onReturnHome={() => setView("home")}
+      />
+    );
+  }
+
+  // Active Practice Session (680px single-question stage + reserved footer)
+  const totalInQueue = Math.max(queue.length, 1);
+  const progressRatio = Math.min(100, Math.round((answeredCount / totalInQueue) * 100));
 
   return (
-    <div className={stylesMap.studioStack}>
-      <audio ref={audioRef} />
+    <section className={m.sessionShell} aria-label="Active Memory Lab session">
+      {/* Compact Session Top Bar */}
+      <div className={m.sessionTopBar}>
+        <button
+          type="button"
+          className={m.ghostBtn}
+          onClick={requestExitSession}
+          aria-label="Exit practice session"
+        >
+          <X size={17} />
+          Exit
+        </button>
 
-      {/* Exam Hero Header */}
-      <section className={stylesMap.heroCard}>
-        <div className={stylesMap.heroTopGrid}>
-          <div className={stylesMap.heroTitleCol}>
-            <div className={stylesMap.pageBrandHeader}>
-              <Image
-                src="/safh-logo.png"
-                alt="Safh Hifz Studio"
-                width={26}
-                height={26}
-                className={stylesMap.pageBrandLogo}
-              />
-              <span className={stylesMap.eyebrowPill} style={{ marginBottom: 0 }}>
-                <Award size={13} /> Active-Recall Memory Lab · Live Quran Foundation Verses
-              </span>
-            </div>
-            <h1 className={stylesMap.heroTitle}>
-              Hifz Memory Exams{" "}
-              <span className={`arabic-script ${stylesMap.heroArabicTitle}`}>
-                {hifzData?.chapter.nameArabic ?? "اختبار الحفظ"}
-              </span>
-            </h1>
-            <p className={stylesMap.heroSubtitle}>
-              Practising <strong>{hifzData?.chapter.nameSimple ?? "Al-Mulk"}</strong> across 4 active
-              memory drills — each completed drill waters your consistency garden.
-            </p>
-          </div>
-
-          <div className={stylesMap.heroMetricGrid}>
-            <div className={stylesMap.metricTile}>
-              <span className={stylesMap.metricLabel}>ACCURACY</span>
-              <strong className={stylesMap.metricValue}>{accuracySummary.displayValue}</strong>
-              <small>{accuracySummary.caption}</small>
-            </div>
-            <div className={stylesMap.metricTile}>
-              <span className={stylesMap.metricLabel}>EXAM STREAK</span>
-              <strong className={stylesMap.metricValue}>{examStreak}×</strong>
-              <small>Consecutive wins</small>
-            </div>
-            <div className={stylesMap.metricTile}>
-              <span className={stylesMap.metricLabel}>JANNAH OASIS</span>
-              <strong className={stylesMap.metricValue}>{treesPlanted} Trees</strong>
-              <small>{totalDrops % 10}/10 drops to next</small>
-            </div>
-          </div>
-        </div>
-
-        <div className={stylesMap.presetRow}>
-          {RAMADAN_HIFZ_PRESETS.slice(0, 5).map((preset) => (
-            <button
-              key={preset.chapterId}
-              type="button"
-              onClick={() => onSelectChapter(preset.chapterId)}
-              className={`${stylesMap.presetChip} ${
-                activeChapterId === preset.chapterId ? stylesMap.presetChipActive : ""
-              }`}
-            >
-              <span>
-                {preset.chapterId}. {preset.title}
-              </span>
-              <small>{preset.tag}</small>
-            </button>
-          ))}
-
-          <select
-            aria-label="Choose exam Surah"
-            className={stylesMap.selectControl}
-            value={activeChapterId}
-            onChange={(e) => onSelectChapter(Number(e.target.value))}
+        <div className={m.progressCluster}>
+          <div
+            className={m.progressTrack}
+            role="progressbar"
+            aria-valuenow={answeredCount}
+            aria-valuemin={0}
+            aria-valuemax={totalInQueue}
+            aria-label="Practice progress"
           >
-            {chapters.map((ch) => (
-              <option key={ch.id} value={ch.id}>
-                {ch.id}. {ch.nameSimple} ({ch.versesCount}v)
-              </option>
-            ))}
-          </select>
+            <div className={m.progressFill} style={{ width: `${progressRatio}%` }} />
+          </div>
+          <span className={m.progressLabel}>
+            {Math.min(currentIndex + 1, totalInQueue)}/{totalInQueue}
+          </span>
         </div>
-      </section>
 
-      {/* 4 Exam Mode Tabs */}
-      <section className={stylesMap.controlDeck}>
-        <span className={stylesMap.controlLabel}>SELECT MEMORY CHALLENGE TYPE</span>
-        <div className={stylesMap.segmentedRow}>
-          {(
-            [
-              ["sequence", "1. Sequence Tile Match"],
-              ["spotter", "2. Surah & Next-Ayah Spotter"],
-              ["cloze", "3. Mutashabihat Cloze Word"],
-              ["voice", "4. Voice Recite-to-Match"],
-            ] as Array<[ExamMode, string]>
-          ).map(([key, label]) => (
+        <button
+          type="button"
+          className={m.ghostBtn}
+          aria-expanded={showSettings}
+          aria-label="Practice script settings"
+          onClick={() => setShowSettings((prev) => !prev)}
+        >
+          <SlidersHorizontal size={16} />
+          Settings
+        </button>
+      </div>
+
+      {/* Exit Confirmation Bar (shown only when session has answered progress) */}
+      {showExitConfirm && (
+        <div className={m.exitConfirmBar} role="alertdialog" aria-label="Exit practice confirmation">
+          <span>End this session early? Answered items are already saved.</span>
+          <div className={m.footerActionsRow}>
             <button
-              key={key}
               type="button"
-              onClick={() => setMode(key)}
-              className={`${stylesMap.segBtn} ${mode === key ? stylesMap.segBtnActive : ""}`}
+              className={m.secondaryBtn}
+              onClick={() => setShowExitConfirm(false)}
             >
-              {label}
+              Keep practising
             </button>
-          ))}
+            <button type="button" className={m.primaryBtn} onClick={confirmExitSession}>
+              Exit session
+            </button>
+          </div>
         </div>
-      </section>
+      )}
 
-      {/* Active Challenge Card */}
-      {isLoading && verses.length === 0 ? (
-        <div className={stylesMap.emptyCard}>Preparing live Quran Foundation exam questions...</div>
-      ) : mode === "sequence" && sequenceChallenge ? (
-        <section className={stylesMap.panel}>
-          <div className={stylesMap.sectionHeaderRow}>
-            <div>
-              <span className={stylesMap.verseKeyBadge}>{sequenceChallenge.verseKey}</span>
-              <h2 style={{ marginTop: 8 }}>Arrange the ayah tiles in exact Quranic order</h2>
-              <p className={stylesMap.muted}>{sequenceChallenge.translationHint}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => playClueAudio(sequenceChallenge.audioUrl)}
-              className={stylesMap.iconBtn}
-            >
-              <Play size={14} /> Listen Clue
-            </button>
-          </div>
-
-          {/* Answer Construction Zone & Shuffled Word Bank (shared-layout tile snap) */}
-          <LayoutGroup id={`seq-${sequenceChallenge.verseKey}-${questionIndex}`}>
-            <div className={stylesMap.examAnswerZone}>
-              {selectedTileIds.length === 0 ? (
-                <span className={stylesMap.muted}>
-                  Tap Arabic phrase tiles below (from right to left) to build the ayah...
-                </span>
-              ) : (
-                selectedTileIds.map((tileId) => {
-                  const tile = sequenceChallenge.shuffledChunks.find((c) => c.id === tileId);
-                  return (
-                    <motion.button
-                      key={tileId}
-                      layout
-                      layoutId={`seq-tile-${sequenceChallenge.verseKey}-${questionIndex}-${tileId}`}
-                      transition={{ type: "spring", stiffness: 520, damping: 34 }}
-                      whileHover={{ y: -1 }}
-                      whileTap={{ scale: 0.96 }}
-                      type="button"
-                      onClick={() => handleToggleTile(tileId)}
-                      className={`arabic-script ${stylesMap.examTile} ${stylesMap.examTilePlaced}`}
-                    >
-                      {tile?.text}
-                    </motion.button>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Shuffled Word Bank */}
-            <div className={stylesMap.examBank}>
-              {sequenceChallenge.shuffledChunks.map((tile) => {
-                const isPlaced = selectedTileIds.includes(tile.id);
-                if (isPlaced) {
-                  return (
-                    <span
-                      key={tile.id}
-                      aria-hidden="true"
-                      className={`arabic-script ${stylesMap.examTile} ${stylesMap.examTileUsed}`}
-                      style={{ pointerEvents: "none", userSelect: "none" }}
-                    >
-                      {tile.text}
-                    </span>
-                  );
-                }
-                return (
-                  <motion.button
-                    key={tile.id}
-                    layout
-                    layoutId={`seq-tile-${sequenceChallenge.verseKey}-${questionIndex}-${tile.id}`}
-                    transition={{ type: "spring", stiffness: 520, damping: 34 }}
-                    whileHover={{ y: -1 }}
-                    whileTap={{ scale: 0.96 }}
-                    type="button"
-                    onClick={() => handleToggleTile(tile.id)}
-                    className={`arabic-script ${stylesMap.examTile}`}
-                  >
-                    {tile.text}
-                  </motion.button>
-                );
-              })}
-            </div>
-          </LayoutGroup>
-
-          <AnimatePresence mode="wait">
-            {sequenceFeedback === "correct" ? (
-              <motion.div
-                key="seq-good"
-                initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className={stylesMap.examResultGood}
-              >
-                <CheckCircle2 size={18} />
-                <span>Exact word sequence matched (+1 Oasis drop)</span>
-              </motion.div>
-            ) : sequenceFeedback === "wrong" ? (
-              <motion.div
-                key="seq-wrong"
-                initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className={stylesMap.examResultWrong}
-              >
-                <XCircle size={18} />
-                <div>
-                  <strong>Not quite in order — correct recitation:</strong>
-                  <p className="arabic-script" style={{ fontSize: "1.4rem", marginTop: 4 }}>
-                    {sequenceChallenge.orderedChunks.join(" ")}
-                  </p>
-                </div>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-
-          <div className={stylesMap.posterActions}>
-            <button
-              type="button"
-              onClick={handleCheckSequence}
-              disabled={selectedTileIds.length !== sequenceChallenge.orderedChunks.length}
-              className={stylesMap.primaryCta}
-            >
-              <Sparkles size={16} /> Check Sequence
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedTileIds([]);
-                setSequenceFeedback("idle");
-              }}
-              className={stylesMap.segBtn}
-            >
-              <RotateCcw size={15} /> Clear Tiles
-            </button>
-            <button type="button" onClick={advanceQuestion} className={stylesMap.secondaryCta}>
-              Next Ayah <ArrowRight size={15} />
-            </button>
-          </div>
-        </section>
-      ) : mode === "spotter" && spotterChallenge ? (
-        <section className={stylesMap.panel}>
-          <div className={stylesMap.sectionHeaderRow}>
-            <div>
-              <span className={stylesMap.verseKeyBadge}>
-                {spotterChallenge.kind === "next-ayah" ? "Next Ayah Continuation" : "Surah Spotter"}
-              </span>
-              <h2 style={{ marginTop: 8 }}>{spotterChallenge.promptLabel}</h2>
-              <p className={stylesMap.muted}>{spotterChallenge.anchorKey}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => playClueAudio(spotterChallenge.audioUrl)}
-              className={stylesMap.iconBtn}
-            >
-              <Volume2 size={14} /> Hear Anchor Audio
-            </button>
-          </div>
-
-          <div className={stylesMap.arabicStage} style={{ marginTop: 14 }}>
-            <p className={`arabic-script ${stylesMap.arabicVerseText}`}>
-              {spotterChallenge.anchorArabic}
-            </p>
-          </div>
-
-          <div className={stylesMap.choiceGrid}>
-            {spotterChallenge.options.map((opt) => {
-              const isSelected = selectedOption === opt.id;
-              const isCorrect = opt.id === spotterChallenge.correctOptionId;
-              const showState = choiceFeedback !== "idle";
-              const subtitle = showState ? (opt.revealLabel || opt.secondary) : opt.secondary;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() =>
-                    handlePickChoice(opt.id, spotterChallenge.correctOptionId, spotterChallenge.kind)
-                  }
-                  className={`${stylesMap.choiceCard} ${
-                    showState && isCorrect
-                      ? stylesMap.choiceCorrect
-                      : showState && isSelected && !isCorrect
-                        ? stylesMap.choiceWrong
-                        : ""
-                  }`}
-                >
-                  <p className="arabic-script" style={{ fontSize: "1.4rem", textAlign: "right" }}>
-                    {opt.primary}
-                  </p>
-                  {subtitle ? <small className={stylesMap.muted}>{subtitle}</small> : null}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className={stylesMap.posterActions}>
-            <button type="button" onClick={advanceQuestion} className={stylesMap.secondaryCta}>
-              Next Challenge <ArrowRight size={15} />
-            </button>
-          </div>
-        </section>
-      ) : mode === "cloze" && clozeChallenge ? (
-        <section className={stylesMap.panel}>
-          <div className={stylesMap.sectionHeaderRow}>
-            <div>
-              <span className={stylesMap.verseKeyBadge}>
-                Mutashabihat Cloze · {clozeChallenge.verseKey}
-              </span>
-              <h2 style={{ marginTop: 8 }}>Select the authentic missing word</h2>
-              <p className={stylesMap.muted}>{clozeChallenge.translationHint}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => playClueAudio(clozeChallenge.audioUrl)}
-              className={stylesMap.iconBtn}
-            >
-              <Play size={14} /> Audio Hint
-            </button>
-          </div>
-
-          <div className={stylesMap.arabicStage} style={{ marginTop: 14 }}>
-            <p className={`arabic-script ${stylesMap.arabicVerseText}`}>
-              {clozeChallenge.prefixWords}{" "}
-              <span className={stylesMap.clozeBlankPill}>
-                {choiceFeedback !== "idle" ? clozeChallenge.missingWord : " ــــــــ "}
-              </span>{" "}
-              {clozeChallenge.suffixWords}
-            </p>
-          </div>
-
-          <div className={stylesMap.choiceGrid2x2}>
-            {clozeChallenge.options.map((wordOption) => {
-              const isSelected = selectedOption === wordOption;
-              const isCorrect = wordOption === clozeChallenge.missingWord;
-              const showState = choiceFeedback !== "idle";
-              return (
-                <button
-                  key={wordOption}
-                  type="button"
-                  onClick={() =>
-                    handlePickChoice(wordOption, clozeChallenge.missingWord, clozeChallenge.verseKey)
-                  }
-                  className={`${stylesMap.choiceCard} ${
-                    showState && isCorrect
-                      ? stylesMap.choiceCorrect
-                      : showState && isSelected && !isCorrect
-                        ? stylesMap.choiceWrong
-                        : ""
-                  }`}
-                >
-                  <span className="arabic-script" style={{ fontSize: "1.75rem" }}>
-                    {wordOption}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className={stylesMap.posterActions}>
-            <button type="button" onClick={advanceQuestion} className={stylesMap.secondaryCta}>
-              Next Ayah <ArrowRight size={15} />
-            </button>
-          </div>
-        </section>
-      ) : mode === "voice" && currentVerse ? (
-        <section className={stylesMap.panel}>
-          <div className={stylesMap.sectionHeaderRow}>
-            <div>
-              <span className={stylesMap.verseKeyBadge}>
-                Voice Recite-to-Match · {currentVerse.verseKey}
-              </span>
-              <h2 style={{ marginTop: 8 }}>Recite this ayah from memory & verify every word</h2>
-              <p className={stylesMap.muted}>{currentVerse.translationText}</p>
-            </div>
-            <div style={{ display: "flex", gap: 8 }}>
+      {/* Compact Display Settings Popover */}
+      {showSettings && (
+        <div className={m.settingsPanel} aria-label="Script and size preferences">
+          <div className={m.settingGroup}>
+            <span>Script:</span>
+            <div className={m.countGroup}>
               <button
                 type="button"
-                onClick={() => setVoiceShowTarget((v) => !v)}
-                className={stylesMap.iconBtn}
+                className={`${m.countBtn} ${scriptVariant === "uthmani" ? m.countBtnActive : ""}`}
+                onClick={() => updateLabPreferences("uthmani", arabicFontRem)}
               >
-                {voiceShowTarget ? "Hide Text" : "Peek Ayah"}
+                Uthmani
               </button>
               <button
                 type="button"
-                onClick={() => playClueAudio(currentVerse.audioUrl)}
-                className={stylesMap.iconBtn}
+                className={`${m.countBtn} ${scriptVariant === "indopak" ? m.countBtnActive : ""}`}
+                onClick={() => updateLabPreferences("indopak", arabicFontRem)}
               >
-                <Play size={14} /> Hear Reference
+                IndoPak
               </button>
             </div>
           </div>
 
-          {voiceShowTarget ? (
-            <div className={stylesMap.arabicStage} style={{ marginTop: 12 }}>
-              <p className={`arabic-script ${stylesMap.arabicVerseText}`}>
-                {currentVerse.textUthmani}
-              </p>
-            </div>
-          ) : (
+          <div className={m.settingGroup}>
+            <span>Arabic size:</span>
             <button
               type="button"
-              className={stylesMap.revealPlaceholderBtn}
-              onClick={() => setVoiceShowTarget(true)}
-            >
-              <span>Ayah hidden while you recite aloud — press to reveal</span>
-              <strong>{currentVerse.verseKey} · Tap Mic Below</strong>
-            </button>
-          )}
-
-          <div className={stylesMap.voiceDeck}>
-            <div className={stylesMap.voiceDisclosure} role="note">
-              Word-sequence recall check only: browser speech recognition does not verify Tajweed,
-              madd, ghunnah, or makharij pronunciation. Consult a qualified teacher for Tajweed
-              feedback.
-            </div>
-            <button
-              type="button"
-              onClick={toggleMicrophone}
-              className={isListening ? stylesMap.dangerCta : stylesMap.primaryCta}
-            >
-              {isListening ? <MicOff size={17} /> : <Mic size={17} />}
-              {isListening
-                ? "Listening (Arabic)... Tap to Finish"
-                : speechSupported
-                  ? "Tap Mic & Recite Aloud (ar-SA)"
-                  : "Mic Unavailable — Use Text Check Below"}
-            </button>
-
-            <div className={stylesMap.voiceFallbackBox}>
-              <input
-                aria-label="Arabic recitation text fallback"
-                className={stylesMap.textInputWide}
-                dir="auto"
-                value={spokenText}
-                onChange={(e) => setSpokenText(e.target.value)}
-                placeholder="Transcript or Arabic words to check..."
-              />
-              <button
-                type="button"
-                disabled={!spokenText.trim()}
-                onClick={() => evaluateSpokenText(spokenText)}
-                className={stylesMap.secondaryCta}
-              >
-                Score Match
-              </button>
-            </div>
-          </div>
-
-          {voiceResult ? (
-            <div
-              className={
-                voiceResult.passed ? stylesMap.examResultGood : stylesMap.examResultWrong
+              className={m.ghostBtn}
+              onClick={() =>
+                updateLabPreferences(scriptVariant, Math.max(1.5, Number((arabicFontRem - 0.15).toFixed(2))))
               }
-              style={{ flexDirection: "column", alignItems: "stretch" }}
+              aria-label="Decrease Arabic font size"
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                <strong>
-                  {voiceResult.passed
-                    ? `Word Sequence Matched — ${voiceResult.accuracyPercent}% (+2 Oasis drops)`
-                    : `${voiceResult.accuracyPercent}% Word Match — Needs 70%+ to pass`}
-                </strong>
-                <span>
-                  {voiceResult.matchedCount}/{voiceResult.totalWords} words matched
-                </span>
-              </div>
-              <div className={stylesMap.wordFlowRtl} style={{ marginTop: 8 }}>
-                {voiceResult.wordResults.map((w, i) => (
-                  <span
-                    key={i}
-                    className={`arabic-script ${stylesMap.wordToken}`}
-                    style={{
-                      color: w.matched ? "var(--accent-emerald)" : "var(--accent-ruby)",
-                      fontWeight: 700,
-                    }}
-                  >
-                    {w.word}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          <div className={stylesMap.posterActions}>
-            <button type="button" onClick={advanceQuestion} className={stylesMap.secondaryCta}>
-              Next Ayah <ArrowRight size={15} />
+              A-
+            </button>
+            <span>{arabicFontRem.toFixed(2)}rem</span>
+            <button
+              type="button"
+              className={m.ghostBtn}
+              onClick={() =>
+                updateLabPreferences(scriptVariant, Math.min(2.6, Number((arabicFontRem + 0.15).toFixed(2))))
+              }
+              aria-label="Increase Arabic font size"
+            >
+              A+
             </button>
           </div>
-        </section>
-      ) : null}
-    </div>
+        </div>
+      )}
+
+      {/* Single-Question Center Stage */}
+      {currentQuestion && (
+        <PracticeQuestionStage
+          question={currentQuestion}
+          scriptVariant={scriptVariant}
+          arabicFontRem={arabicFontRem}
+          submitted={submitted}
+          selectedTileIds={selectedTileIds}
+          selectedOptionId={selectedOptionId}
+          showHint={showHint}
+          audioError={audioError}
+          spokenText={spokenText}
+          voiceShowTarget={voiceShowTarget}
+          voiceResult={voiceResult}
+          isListening={isListening}
+          speechSupported={speechSupported}
+          onToggleHint={() => setShowHint((prev) => !prev)}
+          onPlayAudio={handlePlayAudio}
+          onToggleTile={handleToggleTile}
+          onUndoTile={handleUndoTile}
+          onResetTiles={handleResetTiles}
+          onSelectOption={setSelectedOptionId}
+          onChangeSpokenText={setSpokenText}
+          onToggleVoiceTarget={() => setVoiceShowTarget((prev) => !prev)}
+          onToggleMicrophone={handleToggleMicrophone}
+          onMarkUncertain={handleMarkUncertain}
+        />
+      )}
+
+      {/* Reserved Non-Overlay Bottom Action Footer */}
+      <footer className={m.sessionFooter}>
+        {submitted && submittedOutcome && (
+          <div
+            className={`${m.feedbackBanner} ${
+              submittedOutcome === "correct"
+                ? m.feedbackCorrect
+                : submittedOutcome === "uncertain"
+                  ? m.feedbackUncertain
+                  : m.feedbackIncorrect
+            }`}
+            role="status"
+            aria-live="polite"
+          >
+            {submittedOutcome === "correct" ? (
+              <CheckCircle2 size={18} />
+            ) : (
+              <XCircle size={18} />
+            )}
+            <div className={m.feedbackCopy}>
+              <strong>
+                {submittedOutcome === "correct"
+                  ? "Well remembered"
+                  : submittedOutcome === "uncertain"
+                    ? "Marked for gentle review"
+                    : "Review needed"}
+              </strong>
+              <span>{submittedDetail}</span>
+            </div>
+          </div>
+        )}
+
+        <div className={m.footerActionsRow}>
+          {!submitted ? (
+            <>
+              <button
+                type="button"
+                className={m.ghostBtn}
+                onClick={handleSkip}
+                disabled={!currentQuestion}
+              >
+                Skip
+              </button>
+              <button
+                type="button"
+                className={m.primaryBtn}
+                onClick={handleCheckAnswer}
+                disabled={!canSubmit}
+              >
+                Check
+              </button>
+            </>
+          ) : (
+            <>
+              <span className={m.progressLabel}>
+                {currentIndex + 1 >= totalInQueue ? "Final step" : "Ready for next"}
+              </span>
+              <button
+                type="button"
+                className={m.primaryBtn}
+                onClick={handleContinue}
+              >
+                {currentIndex + 1 >= totalInQueue ? "Finish session" : "Continue"}
+              </button>
+            </>
+          )}
+        </div>
+      </footer>
+    </section>
   );
 }
+
+export default SafhExamView;

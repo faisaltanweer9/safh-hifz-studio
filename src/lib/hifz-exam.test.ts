@@ -3,14 +3,22 @@ import { describe, expect, it } from "vitest";
 import {
   appendExerciseAttempt,
   buildClozeWordChallenge,
+  buildContinueAyahChallenge,
+  buildIdentifySurahChallenge,
   buildListenSelectChallenge,
   buildMutashabihatChallenge,
+  buildPracticeSessionQueue,
   buildSequenceTileChallenge,
   buildSpotterChallenge,
+  computePracticeSessionSummary,
   enqueueTargetedPracticeTask,
+  getDifficultyForSkill,
   getExamAccuracySummary,
   normalizeArabicForComparison,
+  recordTargetedPracticeOutcome,
+  requeueMissedPracticeQuestion,
   scoreRecitationMatch,
+  updateAdaptiveDifficulty,
 } from "@/lib/hifz-exam";
 import type { HifzVerseItem } from "@/lib/hifz-data";
 
@@ -244,5 +252,228 @@ describe("Hifz exam generators", () => {
       displayValue: "75%",
       caption: "3/4 passed",
     });
+  });
+
+  it("assigns distinct IDs to repeated identical Arabic tokens and supports phrase vs word granularity", () => {
+    const repeatedVerse: HifzVerseItem = {
+      ...SAMPLE_VERSES[0],
+      verseKey: "55:13",
+      textUthmani: "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ رَبِّكُمَا",
+      textIndopak: "فبأي آلاء ربكما تكذبان ربكما",
+    };
+    const wordMode = buildSequenceTileChallenge(repeatedVerse, 2, "uthmani", "word");
+    const ids = wordMode.shuffledChunks.map((c) => c.id);
+    expect(new Set(ids).size).toBe(wordMode.orderedChunks.length);
+    expect(wordMode.orderedChunks.length).toBeGreaterThanOrEqual(4);
+
+    const phraseMode = buildSequenceTileChallenge(SAMPLE_VERSES[0], 2, "uthmani", "phrase");
+    expect(phraseMode.orderedChunks.length).toBeLessThanOrEqual(6);
+    expect(phraseMode.orderedChunks.length).toBeLessThan(
+      buildSequenceTileChallenge(SAMPLE_VERSES[0], 2, "uthmani", "word").orderedChunks.length,
+    );
+  });
+
+  it("enforces last-verse bounds and hides spoilers pre-submit in buildContinueAyahChallenge", () => {
+    const ch = {
+      id: 67,
+      nameSimple: "Al-Mulk",
+      nameArabic: "الملك",
+      translatedName: "The Sovereignty",
+      versesCount: 30,
+      revelationPlace: "makkah",
+    };
+
+    // Last verse has no next ayah -> must return null instead of wrapping across surahs
+    expect(buildContinueAyahChallenge(SAMPLE_VERSES, SAMPLE_VERSES.length - 1, 1)).toBeNull();
+
+    const q = buildContinueAyahChallenge(SAMPLE_VERSES, 0, 2, "uthmani", 4);
+    expect(q).not.toBeNull();
+    expect(q?.correctOptionId).toBe("67:2");
+    expect(q?.options).toHaveLength(4);
+    expect(q?.options.every((o) => o.secondary === "" && !o.primary.includes("67:"))).toBe(true);
+    expect(q?.options.find((o) => o.id === "67:2")?.revealLabel).toBe("Ayah 67:2");
+
+    // Excludes < 3 word passages in Identify Surah
+    const shortVerses: HifzVerseItem[] = [
+      { ...SAMPLE_VERSES[0], verseKey: "36:1", textUthmani: "يس", textIndopak: "يس" },
+    ];
+    expect(buildIdentifySurahChallenge(shortVerses, ch, [], 0, 1)).toBeNull();
+  });
+
+  it("adapts difficulty cleanly after 2 unassisted passes or 2 misses and caps in-session requeue", () => {
+    let diff = updateAdaptiveDifficulty(
+      { streakBySkill: {} },
+      "verse-builder",
+      "correct",
+      false,
+      true,
+    );
+    expect(getDifficultyForSkill(diff, "verse-builder")).toBe("standard");
+    // Assisted pass must not escalate to challenge
+    diff = updateAdaptiveDifficulty(diff, "verse-builder", "correct", true, true);
+    expect(getDifficultyForSkill(diff, "verse-builder")).toBe("standard");
+    // Two unassisted passes promote to challenge
+    diff = updateAdaptiveDifficulty(diff, "verse-builder", "correct", false, true);
+    diff = updateAdaptiveDifficulty(diff, "verse-builder", "correct", false, true);
+    expect(getDifficultyForSkill(diff, "verse-builder")).toBe("challenge");
+
+    // Two misses drop to supported
+    let missDiff = updateAdaptiveDifficulty(
+      { streakBySkill: {} },
+      "listen-select",
+      "incorrect",
+      false,
+      true,
+    );
+    missDiff = updateAdaptiveDifficulty(missDiff, "listen-select", "incorrect", false, true);
+    expect(getDifficultyForSkill(missDiff, "listen-select")).toBe("supported");
+
+    // Skipped must not change tier
+    const sameDiff = updateAdaptiveDifficulty(missDiff, "listen-select", "skipped", false, true);
+    expect(getDifficultyForSkill(sameDiff, "listen-select")).toBe("supported");
+  });
+
+  it("builds adaptive queue without fake weaknesses and enforces 2-session targeted recovery", () => {
+    const ch = {
+      id: 67,
+      nameSimple: "Al-Mulk",
+      nameArabic: "الملك",
+      translatedName: "The Sovereignty",
+      versesCount: 30,
+      revelationPlace: "makkah",
+    };
+
+    // Empty targeted tasks -> mistake-recovery skill cleanly returns []
+    expect(
+      buildPracticeSessionQueue({
+        skill: "mistake-recovery",
+        verses: SAMPLE_VERSES,
+        chapter: ch,
+        allChapters: [ch],
+        reviews: {},
+        targetedTasks: [],
+        questionCount: 5,
+        scriptVariant: "uthmani",
+      }),
+    ).toEqual([]);
+
+    // Daily mixed queue fills cleanly for new users without review records
+    const mixedQueue = buildPracticeSessionQueue({
+      skill: "mixed",
+      verses: SAMPLE_VERSES,
+      chapter: ch,
+      allChapters: [ch],
+      reviews: {},
+      targetedTasks: [],
+      questionCount: 5,
+      scriptVariant: "uthmani",
+    });
+    expect(mixedQueue.length).toBeGreaterThanOrEqual(3);
+    expect(mixedQueue.length).toBeLessThanOrEqual(5);
+
+    // Requeue inserts >= 2 intervening items later and caps at 1 retry
+    if (mixedQueue.length >= 4) {
+      const requeued = requeueMissedPracticeQuestion(mixedQueue, 0, mixedQueue[0]!);
+      expect(requeued).toHaveLength(mixedQueue.length + 1);
+      expect(requeued[3]?.requeueCount).toBe(1);
+      expect(requeueMissedPracticeQuestion(requeued, 3, requeued[3]!)).toHaveLength(requeued.length);
+    }
+
+    // Mistake recovery takes 2 unassisted passes across 2 distinct sessions
+    let tasks = recordTargetedPracticeOutcome([], {
+      verseKey: "67:1",
+      exerciseType: "verse-builder",
+      sessionId: "lab-s0",
+      outcome: "incorrect",
+      assisted: false,
+      reason: "Needs sequence pass",
+    });
+    expect(tasks[0]?.resolved).toBe(false);
+
+    // Same session assisted pass -> still unresolved, count stays 0
+    tasks = recordTargetedPracticeOutcome(tasks, {
+      verseKey: "67:1",
+      exerciseType: "verse-builder",
+      sessionId: "lab-s1",
+      outcome: "correct",
+      assisted: true,
+      reason: "Assisted pass",
+    });
+    expect(tasks[0]?.consecutiveCleanSessions).toBe(0);
+
+    // First clean session
+    tasks = recordTargetedPracticeOutcome(tasks, {
+      verseKey: "67:1",
+      exerciseType: "verse-builder",
+      sessionId: "lab-s1",
+      outcome: "correct",
+      assisted: false,
+      reason: "Clean pass 1",
+    });
+    expect(tasks[0]?.resolved).toBe(false);
+    expect(tasks[0]?.consecutiveCleanSessions).toBe(1);
+
+    // Duplicate success inside same session does NOT double-credit
+    tasks = recordTargetedPracticeOutcome(tasks, {
+      verseKey: "67:1",
+      exerciseType: "verse-builder",
+      sessionId: "lab-s1",
+      outcome: "correct",
+      assisted: false,
+      reason: "Duplicate same session",
+    });
+    expect(tasks[0]?.resolved).toBe(false);
+
+    // Second distinct clean session resolves cleanly
+    tasks = recordTargetedPracticeOutcome(tasks, {
+      verseKey: "67:1",
+      exerciseType: "verse-builder",
+      sessionId: "lab-s2",
+      outcome: "correct",
+      assisted: false,
+      reason: "Clean pass 2",
+    });
+    expect(tasks[0]?.resolved).toBe(true);
+    expect(tasks[0]?.consecutiveCleanSessions).toBe(2);
+  });
+
+  it("excludes skipped and uncertain attempts from first-attempt accuracy summary", () => {
+    const summary = computePracticeSessionSummary(
+      [
+        {
+          attemptId: "a1",
+          sessionId: "lab-1",
+          questionId: "q1",
+          exerciseType: "verse-builder",
+          verseKeys: ["67:1"],
+          outcome: "skipped",
+          evidenceType: "assisted-reconstruction",
+          hintsUsed: 0,
+          revealedBeforeAnswer: false,
+          audioAssisted: false,
+          isFirstAttempt: true,
+          timestamp: "2026-12-10T10:00:00Z",
+        },
+        {
+          attemptId: "a2",
+          sessionId: "lab-1",
+          questionId: "q2",
+          exerciseType: "recite-memory",
+          verseKeys: ["67:2"],
+          outcome: "uncertain",
+          evidenceType: "independent-self-reported",
+          hintsUsed: 0,
+          revealedBeforeAnswer: false,
+          audioAssisted: false,
+          isFirstAttempt: true,
+          timestamp: "2026-12-10T10:01:00Z",
+        },
+      ],
+      "lab-1",
+    );
+
+    expect(summary.attemptedCount).toBe(2);
+    expect(summary.gradedFirstAttempts).toBe(0);
+    expect(summary.accuracy.displayValue).toBe("Not assessed yet");
   });
 });

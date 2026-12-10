@@ -93,4 +93,50 @@ describe("Volume 04 Oasis botanical catalog and growth math", () => {
     ctrl.moveDrag(160, bounds);
     expect(ctrl.endDrag(bounds)).toBe(false); // 60px swipe counts as drag
   });
+
+  it("preserves Flutter's 10 named growth levels across 11 rendering stages and complete citations", () => {
+    expect(GROWTH_STAGES.map((s) => s.nameEn)).toEqual([
+      "Seed of Intention",
+      "First Sprout",
+      "Growing Seedling",
+      "Nurtured Plant",
+      "Strong Roots",
+      "Young Tree",
+      "Sturdy Pine",
+      "Date Palm",
+      "Blossoming Tree",
+      "Fruiting Canopy",
+      "Jannah Tree",
+    ]);
+
+    const zanjabil = OASIS_SPECIES_CATALOG.find((s) => s.id === "zanjabilBloom");
+    expect(zanjabil?.ayahOrHadith).toContain("زَنجَبِيلًا");
+    expect(zanjabil?.ayahOrHadith).toContain("سَلْسَبِيلًا");
+
+    const tuba = OASIS_SPECIES_CATALOG.find((s) => s.id === "tubaCanopy");
+    expect(tuba?.ayahOrHadith).toContain("الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ");
+  });
+
+  it("stress-tests 50, 100, and 500 tree forests with O(visible) viewport culling", () => {
+    for (const rootedCount of [50, 100, 500]) {
+      const start = performance.now();
+      const slots = buildForestWorldSlots(rootedCount, 4, 4);
+      const bounds = computeCameraBounds(slots, 960);
+      const visible = filterVisibleTreeSlots(slots, bounds.maxX * 0.5, 960, 150);
+      const hit = hitTestTreeSlot(
+        visible,
+        visible[0]!.worldX - bounds.maxX * 0.5,
+        460 * visible[0]!.groundYRatio - 28,
+        bounds.maxX * 0.5,
+        460,
+      );
+      const elapsedMs = performance.now() - start;
+
+      expect(slots).toHaveLength(rootedCount + 1);
+      expect(visible.length).toBeGreaterThan(0);
+      expect(visible.length).toBeLessThanOrEqual(9);
+      expect(hit?.slotIndex).toBe(visible[0]?.slotIndex);
+      expect(elapsedMs).toBeLessThan(25);
+    }
+  });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -31,8 +31,6 @@ import styles from "./OasisPoC.module.css";
 interface OasisPoCViewProps {
   totalDrops: number;
   streakDays: number;
-  earnedBufferDrops: number;
-  onConsumeEarnedDrop: () => void;
   onToggleFullscreen: (active: boolean) => void;
 }
 
@@ -41,8 +39,6 @@ const DEMO_INITIAL_DROPS = 54; // 5 completed species trees + growing Tree #6 at
 export default function OasisPoCView({
   totalDrops,
   streakDays,
-  earnedBufferDrops,
-  onConsumeEarnedDrop,
   onToggleFullscreen,
 }: OasisPoCViewProps) {
   const [dataMode, setDataMode] = useState<"showcase" | "live">("showcase");
@@ -76,6 +72,20 @@ export default function OasisPoCView({
     key: number;
     slotIndex: number;
   } | null>(null);
+
+  // Support ?trees=50 / 100 / 500 PoC stress testing in showcase memory without touching user storage
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const raw = new URLSearchParams(window.location.search).get("trees");
+    if (!raw) return;
+    const count = Number(raw);
+    if (Number.isFinite(count) && count >= 1 && count <= 500) {
+      const trees = Math.floor(count);
+      setShowcaseDrops(trees * 10 + 4);
+      setSelectedSlotIndex(trees);
+      setFocusRequest({ key: 99, slotIndex: trees });
+    }
+  }, []);
   const [telemetry, setTelemetry] = useState<CanvasPerfTelemetry>({
     fps: 60,
     avgFrameMs: 16.7,
@@ -119,10 +129,8 @@ export default function OasisPoCView({
       return;
     }
 
-    if (earnedBufferDrops > 0) {
-      onConsumeEarnedDrop();
-      setWaterSignal({ key: nextKey, slotIndex: growingIdx, growMorph: true });
-    }
+    // Read-only in Live Data during PoC: trigger droplet visual feedback cleanly without double-counting earned drops
+    setWaterSignal({ key: nextKey, slotIndex: growingIdx, growMorph: false });
   };
 
   const handlePreviewStageSelect = (stageNum: number) => {
@@ -296,14 +304,11 @@ export default function OasisPoCView({
               type="button"
               className={styles.waterOverlayBtn}
               onClick={handleWaterAction}
-              disabled={dataMode === "live" && earnedBufferDrops <= 0}
             >
               <Droplets size={15} />
               {dataMode === "showcase"
                 ? "Water · Grow Preview (+1)"
-                : earnedBufferDrops > 0
-                  ? `Water Tree (${earnedBufferDrops} earned)`
-                  : "Earn drops in Hifz Studio"}
+                : "Replay Droplet (Read-only)"}
             </button>
           </div>
         </div>
@@ -312,10 +317,13 @@ export default function OasisPoCView({
       {!isFullscreen && (
         <>
           <div className={styles.integrityBanner}>
-            Learning consistency visualization: live progress (`safh_oasis_drops_v1`:{" "}
-            <strong>{totalDrops} drops</strong> · {streakDays}d streak) is preserved untouched.
-            Manual watering consumes only earned study drops; Dhikr mindfulness remains separate
-            with zero infinite tap farming.
+            Symbolic consistency view: live progress (
+            <strong>
+              {totalDrops} {totalDrops === 1 ? "drop" : "drops"}
+            </strong>{" "}
+            · {streakDays}d streak) is preserved read-only during this PoC. Sample grove
+            actions stay isolated in memory; learning drops apply once automatically without
+            double-counting, and Dhikr remains separate from progress counters.
           </div>
 
           <div className={styles.lowerGrid}>

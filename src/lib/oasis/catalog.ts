@@ -56,7 +56,7 @@ export const GROWTH_STAGES: GrowthStageInfo[] = [
   { stage: 7, chapterId: 3, nameEn: "Date Palm", shortLabel: "Palm" },
   { stage: 8, chapterId: 3, nameEn: "Blossoming Tree", shortLabel: "Blossom" },
   { stage: 9, chapterId: 3, nameEn: "Fruiting Canopy", shortLabel: "Fruiting" },
-  { stage: 10, chapterId: 4, nameEn: "Sanctuary Crown Tree", shortLabel: "Rooted" },
+  { stage: 10, chapterId: 4, nameEn: "Jannah Tree", shortLabel: "Jannah Tree" },
 ];
 
 export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
@@ -156,7 +156,8 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     nameEn: "Tree of Extended Shade",
     nameAr: "ظِلٍّ مَّمْدُود",
     reference: "Surah Al-Waqi'ah (56:30) • Bukhari 3252",
-    ayahOrHadith: "وَظِلٍّ مَّمْدُودٍ",
+    ayahOrHadith:
+      "وَظِلٍّ مَّمْدُودٍ • إِنَّ فِي الْجَنَّةِ لَشَجَرَةً يَسِيرُ الرَّاكِبُ فِي ظِلِّهَا مِائَةَ عَامٍ",
     reflectionEn:
       "Long weeping boughs echoing unbroken calm over extended revision streaks.",
     accentHex: "#10B981",
@@ -178,7 +179,8 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     nameEn: "Salsabil Blossom",
     nameAr: "شَجَرَةُ الزَّنْجَبِيل",
     reference: "Surah Al-Insan (76:17-18)",
-    ayahOrHadith: "عَيْنًا فِيهَا تُسَمَّىٰ سَلْسَبِيلًا",
+    ayahOrHadith:
+      "وَيُسْقَوْنَ فِيهَا كَأْسًا كَانَ مِزَاجُهَا زَنجَبِيلًا • عَيْنًا فِيهَا تُسَمَّىٰ سَلْسَبِيلًا",
     reflectionEn:
       "Warm coral-amber blossoms celebrating sustained recall effort.",
     accentHex: "#FB7185",
@@ -208,10 +210,11 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
   {
     id: "tasbihSeedlings",
     index: 13,
-    nameEn: "Golden Crown Palm",
+    nameEn: "Seedlings of Tasbih",
     nameAr: "غِرَاسُ الجَنَّة",
     reference: "Jami` at-Tirmidhi (3462)",
-    ayahOrHadith: "أَنَّ الجَنَّةَ طَيِّبَةُ التُّرْبَةِ عَذْبَةُ الْمَاءِ",
+    ayahOrHadith:
+      "أَنَّ الْجَنَّةَ طَيِّبَةُ التُّرْبَةِ عَذْبَةُ الْمَاءِ • وَأَنَّ غِرَاسَهَا سُبْحَانَ اللَّهِ وَالْحَمْدُ لِلَّهِ وَلَا إِلَهَ إِلَّا اللَّهُ وَاللَّهُ أَكْبَرُ",
     reflectionEn:
       "Warm sunlit fronds honoring mindful pauses throughout the day.",
     accentHex: "#EAB308",
@@ -222,7 +225,8 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     nameEn: "Tree of Tuba",
     nameAr: "شَجَرَةُ طُوبَى",
     reference: "Surah Ar-Ra'd (13:29)",
-    ayahOrHadith: "طُوبَىٰ لَهُمْ وَحُسْنُ مَآبٍ",
+    ayahOrHadith:
+      "الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ طُوبَىٰ لَهُمْ وَحُسْنُ مَآبٍ",
     reflectionEn:
       "The fifteen-species cycle capstone reflecting deep cumulative consistency.",
     accentHex: "#F59E0B",

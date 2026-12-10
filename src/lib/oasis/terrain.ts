@@ -141,17 +141,22 @@ export function drawCachedStaticSky(
       octx.fillRect(0, 0, width, height);
 
       if (palette.mode === "moonlight") {
-        // Refined sliver crescent moon
-        octx.save();
-        octx.fillStyle = palette.celestialCore;
-        octx.beginPath();
-        octx.arc(celestialX, celestialY, 17, 0, Math.PI * 2);
-        octx.fill();
-        octx.fillStyle = palette.skyTop;
-        octx.beginPath();
-        octx.arc(celestialX + 6.5, celestialY - 4.5, 14.5, 0, Math.PI * 2);
-        octx.fill();
-        octx.restore();
+        // Transparent cutout crescent moon composited onto starry sky
+        const moonCanvas = document.createElement("canvas");
+        moonCanvas.width = 48;
+        moonCanvas.height = 48;
+        const mctx = moonCanvas.getContext("2d");
+        if (mctx) {
+          mctx.fillStyle = palette.celestialCore;
+          mctx.beginPath();
+          mctx.arc(24, 24, 16, 0, Math.PI * 2);
+          mctx.fill();
+          mctx.globalCompositeOperation = "destination-out";
+          mctx.beginPath();
+          mctx.arc(30.5, 19.5, 14, 0, Math.PI * 2);
+          mctx.fill();
+          octx.drawImage(moonCanvas, celestialX - 24, celestialY - 24);
+        }
       } else {
         // Soft sunlit disc
         const orbGrad = octx.createRadialGradient(

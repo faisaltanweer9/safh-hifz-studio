@@ -20,13 +20,21 @@ export interface ClozeChallenge {
   options: string[];
 }
 
+export interface SpotterChallengeOption {
+  id: string;
+  primary: string;
+  secondary: string;
+  /** Revealed only after the learner submits an answer to prevent spoilers. */
+  revealLabel?: string;
+}
+
 export interface SpotterChallenge {
   kind: "next-ayah" | "surah-identify";
   promptLabel: string;
   anchorArabic: string;
   anchorKey: string;
   audioUrl: string | null;
-  options: Array<{ id: string; primary: string; secondary: string }>;
+  options: SpotterChallengeOption[];
   correctOptionId: string;
 }
 
@@ -268,7 +276,8 @@ export function buildSpotterChallenge(
     const options = seededShuffle([nextVerse, ...distractors], seed + 19).map((v) => ({
       id: v.verseKey,
       primary: v.textUthmani,
-      secondary: `Ayah ${v.verseKey}`,
+      secondary: "",
+      revealLabel: `Ayah ${v.verseKey}`,
     }));
 
     return {
@@ -303,6 +312,7 @@ export function buildSpotterChallenge(
     id: String(c.id),
     primary: `${c.nameSimple} · ${c.nameArabic}`,
     secondary: c.translatedName || `Surah ${c.id}`,
+    revealLabel: `Surah ${c.id} · ${c.translatedName || c.nameSimple}`,
   }));
 
   return {

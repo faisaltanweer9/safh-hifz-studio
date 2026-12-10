@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -11,6 +11,7 @@ import {
   Copy,
   Plus,
   RefreshCw,
+  RotateCcw,
   Sparkles,
   Target,
   Users,
@@ -21,6 +22,7 @@ import {
   getCircleStats,
   getJuzStartChapterId,
   type KhatamCircleState,
+  normalizeCircleId,
 } from "@/lib/hifz-engine";
 
 import styles from "./starter-shell.module.css";
@@ -30,67 +32,123 @@ interface SyncedGoalRow {
   value: string;
 }
 
+interface SavedCircleRef {
+  id: string;
+  name: string;
+}
+
+const SAVED_CIRCLES_KEY = "safh_saved_circles_v1";
+
+function readSavedCircles(): SavedCircleRef[] {
+  try {
+    const raw = localStorage.getItem(SAVED_CIRCLES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (item): item is SavedCircleRef =>
+            Boolean(item && typeof item.id === "string" && typeof item.name === "string"),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 interface SafhCirclesViewProps {
   circle: KhatamCircleState;
+  persistence: "redis" | "file" | "memory";
+  isSyncingCircle: boolean;
   participantName: string;
   targetDays: number;
   isLoggedIn: boolean;
   syncedGoalRows: SyncedGoalRow[];
   onChangeTargetDays: (days: number) => void;
   onChangeParticipantName: (name: string) => void;
+  onSelectCircleCode: (codeOrName: string, displayTitle?: string) => Promise<void>;
   onClaimJuz: (juzNumber: number) => void;
   onCompleteJuz: (juzNumber: number) => void;
+  onReleaseJuz: (juzNumber: number) => void;
   onOpenJuzInStudio: (juzNumber: number) => void;
   onSyncKhatamGoal: (dailyPagesTarget: number) => Promise<void>;
-  onCreateNewCircle: (name: string) => void;
   onNotice: (message: string, type?: "success" | "error") => void;
   stylesMap: typeof styles;
 }
 
 export default function SafhCirclesView({
   circle,
+  persistence,
+  isSyncingCircle,
   participantName,
   targetDays,
   isLoggedIn,
   syncedGoalRows,
   onChangeTargetDays,
   onChangeParticipantName,
+  onSelectCircleCode,
   onClaimJuz,
   onCompleteJuz,
+  onReleaseJuz,
   onOpenJuzInStudio,
   onSyncKhatamGoal,
-  onCreateNewCircle,
   onNotice,
   stylesMap,
 }: SafhCirclesViewProps) {
-  const [newCircleTitle, setNewCircleTitle] = useState("");
+  const [circleInput, setCircleInput] = useState("");
+  const [savedCircles, setSavedCircles] = useState<SavedCircleRef[]>([]);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [isSyncingGoal, setIsSyncingGoal] = useState(false);
+
   const stats = getCircleStats(circle);
   const plan = computeKhatamGoalPlan(circle, participantName, targetDays);
 
+  useEffect(() => {
+    setSavedCircles(readSavedCircles());
+  }, []);
+
+  useEffect(() => {
+    if (!circle?.id || !circle?.name) return;
+    setSavedCircles((prev) => {
+      const next = [
+        { id: circle.id, name: circle.name },
+        ...prev.filter((item) => item.id !== circle.id),
+      ].slice(0, 6);
+      try {
+        localStorage.setItem(SAVED_CIRCLES_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, [circle.id, circle.name]);
+
   const handleCopyInviteLink = async () => {
-    const shareUrl = `${window.location.origin}/circles?circle=${encodeURIComponent(
-      circle.id,
-    )}&name=${encodeURIComponent(circle.name)}`;
-    const inviteText = `Join "${circle.name}" on Safh Hifz Studio (${stats.completed}/30 Juz completed, ${stats.open} Juz open!): ${shareUrl}`;
+    if (typeof window === "undefined") return;
+    const url = new URL("/circles", window.location.origin);
+    url.searchParams.set("circle", circle.id);
+    url.searchParams.set("name", circle.name);
+    const shareUrl = url.toString();
     try {
-      await navigator.clipboard.writeText(inviteText);
-      onNotice("Copied Circle invite link to clipboard!", "success");
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      onNotice(`Copied Khatam link (code: ${circle.id})!`, "success");
+      setTimeout(() => setCopiedLink(false), 2200);
     } catch {
       onNotice(`Share link ready: ${shareUrl}`, "success");
     }
   };
 
-  const handleCreateCircle = (e: React.FormEvent) => {
+  const handleJoinOrCreateCircle = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = newCircleTitle.trim();
+    const cleaned = circleInput.trim();
     if (!cleaned) {
-      onNotice("Enter a Circle name (e.g. Family Khatam).", "error");
+      onNotice("Enter a Circle name or code (e.g. Family Khatam).", "error");
       return;
     }
-    onCreateNewCircle(cleaned);
-    setNewCircleTitle("");
-    onNotice(`Created Circle "${cleaned}" with 30 open Juz slots!`, "success");
+    const code = normalizeCircleId(cleaned);
+    const prettyName = cleaned.includes("-") ? undefined : cleaned.slice(0, 60);
+    await onSelectCircleCode(code, prettyName);
+    setCircleInput("");
   };
 
   const handleSyncGoalClick = async () => {
@@ -107,6 +165,13 @@ export default function SafhCirclesView({
       ? syncedGoalRows.map((r) => `${r.label}: ${r.value}`).slice(0, 2).join(" · ")
       : null;
 
+  const persistenceLabel =
+    persistence === "redis"
+      ? "Multi-Device Sync (Redis)"
+      : persistence === "file"
+        ? "Saved Locally · add REDIS_URL on Vercel for cross-device"
+        : "Server Memory · add REDIS_URL on Vercel for multi-device";
+
   return (
     <div className={stylesMap.studioStack}>
       <section className={stylesMap.heroCard}>
@@ -114,6 +179,7 @@ export default function SafhCirclesView({
           <div className={stylesMap.heroTitleCol}>
             <div className={stylesMap.pageBrandHeader}>
               <Image
+                unoptimized
                 src="/safh-logo.png"
                 alt="Safh Hifz Studio"
                 width={26}
@@ -121,18 +187,20 @@ export default function SafhCirclesView({
                 className={stylesMap.pageBrandLogo}
               />
               <span className={stylesMap.eyebrowPill} style={{ marginBottom: 0 }}>
-                <Users size={13} /> Community Ramadan Khatam Circles · Quran Foundation
+                <Users size={13} /> KHATAM CIRCLE · {circle.id.toUpperCase()}
               </span>
             </div>
             <h1 className={stylesMap.heroTitle}>{circle.name}</h1>
-            <p className={stylesMap.heroSubtitle}>{circle.subtitle}</p>
+            <p className={stylesMap.heroSubtitle}>
+              {circle.subtitle} ({persistenceLabel})
+            </p>
           </div>
 
           <div className={stylesMap.heroMetricGrid}>
             <div className={stylesMap.metricTile}>
               <span className={stylesMap.metricLabel}>COMPLETED</span>
               <strong className={stylesMap.metricValue}>{stats.completed} / 30</strong>
-              <small>Juz finished</small>
+              <small>{isSyncingCircle ? "Syncing..." : "Juz finished"}</small>
             </div>
             <div className={stylesMap.metricTile}>
               <span className={stylesMap.metricLabel}>ACTIVE</span>
@@ -164,20 +232,20 @@ export default function SafhCirclesView({
               className={stylesMap.textInputWide}
               value={participantName}
               onChange={(e) => onChangeParticipantName(e.target.value)}
-              placeholder="e.g. Faisal T."
+              placeholder="e.g. Faisal"
             />
           </label>
 
-          <form onSubmit={handleCreateCircle} className={stylesMap.circleCreateForm}>
+          <form onSubmit={handleJoinOrCreateCircle} className={stylesMap.circleCreateForm}>
             <input
-              aria-label="New Circle name"
+              aria-label="Circle name or code"
               className={stylesMap.textInputWide}
-              value={newCircleTitle}
-              onChange={(e) => setNewCircleTitle(e.target.value)}
-              placeholder="New circle (e.g. Family Khatam)..."
+              value={circleInput}
+              onChange={(e) => setCircleInput(e.target.value)}
+              placeholder="Circle name or code (e.g. family-khatam)..."
             />
             <button type="submit" className={stylesMap.secondaryCta}>
-              <Plus size={15} /> Create Circle
+              <Plus size={15} /> Create / Join
             </button>
           </form>
 
@@ -186,9 +254,30 @@ export default function SafhCirclesView({
             onClick={handleCopyInviteLink}
             className={stylesMap.primaryCta}
           >
-            <Copy size={15} /> Copy Invite Link
+            {copiedLink ? <Check size={15} /> : <Copy size={15} />}
+            {copiedLink ? "Copied Link!" : "Copy Invite Link"}
           </button>
         </div>
+
+        {savedCircles.length > 0 && (
+          <div className={stylesMap.posterActions} style={{ marginTop: 12 }}>
+            <span className={stylesMap.controlLabel}>Your Circles:</span>
+            {savedCircles.map((saved) => (
+              <button
+                key={saved.id}
+                type="button"
+                className={
+                  saved.id === circle.id
+                    ? stylesMap.tinyPillActive
+                    : stylesMap.tinyPill
+                }
+                onClick={() => void onSelectCircleCode(saved.id, saved.name)}
+              >
+                {saved.name}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Directed Khatam Goal & Quran ID Sync Deck */}
@@ -278,7 +367,10 @@ export default function SafhCirclesView({
             </small>
           </h2>
 
-          <div className={stylesMap.segmentedRow} style={{ marginTop: 8 }}>
+          <div
+            className={stylesMap.inlineBadgeGroup}
+            style={{ marginTop: 8, padding: "3px 5px", gap: 3, width: "fit-content" }}
+          >
             {[7, 10, 15, 20, 30].map((days) => (
               <button
                 key={days}
@@ -372,13 +464,23 @@ export default function SafhCirclesView({
                       Claim
                     </button>
                   ) : slice.status === "claimed" ? (
-                    <button
-                      type="button"
-                      onClick={() => onCompleteJuz(slice.juz)}
-                      className={stylesMap.tinySuccessBtn}
-                    >
-                      <Check size={13} /> Done (+3)
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onReleaseJuz(slice.juz)}
+                        className={stylesMap.tinyPill}
+                        title="Release this Juz back to Open"
+                      >
+                        <RotateCcw size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onCompleteJuz(slice.juz)}
+                        className={stylesMap.tinySuccessBtn}
+                      >
+                        <Check size={13} /> Done (+3)
+                      </button>
+                    </>
                   ) : (
                     <span className={stylesMap.doneTag}>✓</span>
                   )}

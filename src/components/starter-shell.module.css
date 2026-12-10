@@ -8,11 +8,17 @@
   gap: 20px;
 }
 
+.workspace > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .sidebar {
   position: sticky;
   top: 20px;
   height: fit-content;
   background: var(--surface-card);
+  color: var(--text-primary);
   border: 1px solid var(--border-subtle);
   border-radius: 22px;
   padding: 18px;
@@ -37,6 +43,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 
 .brand-mark {
@@ -82,6 +89,7 @@
   border-radius: 12px;
   border: 1px solid var(--border-subtle);
   background: var(--surface-soft);
+  color: var(--text-primary);
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
@@ -183,6 +191,13 @@
   cursor: pointer;
 }
 
+.primary-action:disabled,
+.primary-button:disabled {
+  opacity: 0.55;
+  filter: grayscale(0.5);
+  cursor: not-allowed;
+}
+
 .secondary-action {
   display: inline-flex;
   align-items: center;
@@ -192,6 +207,7 @@
   border-radius: 12px;
   background: var(--surface-soft);
   border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
   font-weight: 600;
   font-size: 0.84rem;
   cursor: pointer;
@@ -210,6 +226,8 @@
 
 .content-shell {
   min-width: 0;
+  width: 100%;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -237,13 +255,18 @@
 
 /* Studio Layouts */
 .studioStack {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
 .calmHeroCard {
+  min-width: 0;
+  max-width: 100%;
   background: var(--surface-card);
+  color: var(--text-primary);
   border: 1px solid var(--border-subtle);
   border-radius: 20px;
   padding: 18px 22px 14px;
@@ -290,7 +313,10 @@
 }
 
 .calmToolbar {
+  min-width: 0;
+  max-width: 100%;
   background: var(--surface-card);
+  color: var(--text-primary);
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
   padding: 10px 14px;
@@ -316,6 +342,7 @@
 }
 
 .optionBlock {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -405,7 +432,10 @@
 
 .heroCard,
 .panel {
+  min-width: 0;
+  max-width: 100%;
   background: var(--surface-card);
+  color: var(--text-primary);
   border: 1px solid var(--border-subtle);
   border-radius: 22px;
   padding: 20px 24px;
@@ -413,7 +443,10 @@
 }
 
 .controlDeck {
+  min-width: 0;
+  max-width: 100%;
   background: var(--surface-card);
+  color: var(--text-primary);
   border: 1px solid var(--border-subtle);
   border-radius: 20px;
   padding: 18px 20px;
@@ -423,6 +456,8 @@
 }
 
 .controlDeckCompact {
+  min-width: 0;
+  max-width: 100%;
   position: sticky;
   top: 14px;
   z-index: 15;
@@ -697,7 +732,7 @@
 
 .heroMetricGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(112px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -780,8 +815,9 @@
 }
 
 .textInputWide {
-  min-width: 240px;
-  flex: 1;
+  min-width: min(220px, 100%);
+  width: 100%;
+  flex: 1 1 200px;
 }
 
 .rangeInput {
@@ -799,7 +835,7 @@
 
 .controlSplitRow {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 14px;
 }
 
@@ -842,6 +878,7 @@
   border-radius: 11px;
   border: 1px solid var(--border-subtle);
   background: var(--surface-soft);
+  color: var(--text-primary);
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
@@ -867,6 +904,15 @@
   font-size: 0.86rem;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.primaryCta:disabled,
+.secondaryCta:disabled,
+.segBtn:disabled,
+.secondary-action:disabled {
+  opacity: 0.55;
+  filter: grayscale(0.5);
+  cursor: not-allowed;
 }
 
 .secondaryCta {
@@ -927,7 +973,10 @@
 }
 
 .ayahCard {
+  min-width: 0;
+  max-width: 100%;
   background: var(--surface-card);
+  color: var(--text-primary);
   border: 1px solid var(--border-subtle);
   border-radius: 20px;
   padding: 20px;
@@ -996,6 +1045,7 @@
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
   background: var(--surface-soft);
+  color: var(--text-primary);
   font-size: 0.79rem;
   font-weight: 600;
   cursor: pointer;
@@ -1277,14 +1327,22 @@
 /* Oasis Views */
 .oasisGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
   gap: 16px;
+  align-items: start;
 }
 
 .oasisSidebar {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.oasisGrid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .progressBarShell {
@@ -1315,12 +1373,20 @@
 
 .oasisTreeStage {
   position: relative;
+  width: 100%;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   margin: 4px auto;
   overflow: visible;
+}
+
+.oasisTreeStage svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
 }
 
 .oasisDropGlow {
@@ -1495,10 +1561,12 @@
 
 .circleCreateForm {
   display: flex;
-  flex: 1;
-  min-width: 280px;
+  flex: 1 1 240px;
+  min-width: min(220px, 100%);
+  width: 100%;
   gap: 8px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 .inlineForm,
@@ -1730,6 +1798,8 @@
 
 /* Hifz Memory Exams */
 .examAnswerZone {
+  min-width: 0;
+  max-width: 100%;
   margin-top: 16px;
   min-height: 76px;
   padding: 16px;
@@ -1744,6 +1814,8 @@
 }
 
 .examBank {
+  min-width: 0;
+  max-width: 100%;
   margin-top: 14px;
   display: flex;
   flex-wrap: wrap;
@@ -1803,7 +1875,7 @@
 .choiceGrid {
   margin-top: 14px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -1815,6 +1887,7 @@
 }
 
 .choiceCard {
+  min-width: 0;
   padding: 16px;
   border-radius: 16px;
   border: 1px solid var(--border-subtle);
@@ -1828,7 +1901,7 @@
   transition: all 0.15s ease;
 }
 
-.choiceCard:hover {
+.choiceCard:hover:not(:disabled) {
   border-color: var(--accent-gold);
 }
 
@@ -1850,6 +1923,40 @@
   background: var(--accent-gold-soft);
   color: var(--accent-gold);
   margin: 0 4px;
+}
+
+.voiceDisclosure {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.revealPlaceholderBtn {
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--border-gold);
+  background: var(--accent-gold-soft);
+  color: var(--text-primary);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.88rem;
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.revealPlaceholderBtn strong {
+  color: var(--accent-gold);
+  font-size: 0.82rem;
 }
 
 .voiceDeck {
@@ -2034,7 +2141,7 @@
 
 @media (max-width: 960px) {
   .workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding: 12px;
     gap: 12px;
   }
@@ -2044,12 +2151,16 @@
     padding: 12px 14px;
     border-radius: 18px;
     gap: 10px;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .sidebarTopRow {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .themeToggleBtn {
@@ -2059,14 +2170,10 @@
 
   .nav {
     flex-direction: row;
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    flex-wrap: wrap;
     gap: 6px;
-    scrollbar-width: none;
-  }
-
-  .nav::-webkit-scrollbar {
-    display: none;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .nav-link {
@@ -2080,6 +2187,14 @@
     margin-top: 0;
     white-space: nowrap;
     flex-shrink: 0;
+  }
+
+  .syncSubNav {
+    flex-basis: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding-left: 0;
+    padding-top: 4px;
   }
 
   .session-panel small {
@@ -2096,6 +2211,7 @@
 
   .sidebar-actions {
     flex-direction: row;
+    flex-wrap: wrap;
     margin-top: 0;
   }
 
@@ -2108,190 +2224,33 @@
     align-items: stretch;
   }
 
-  .heroMetricGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .oasisGrid,
   .khatamGoalGrid,
   .optionsDrawer,
   .two,
   .three,
   .results-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .choiceGrid,
+  .choiceGrid2x2 {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 540px) {
-  .calmHeroCard {
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: 20px;
-  padding: 18px 22px 14px;
-  box-shadow: var(--shadow-card);
-}
-
-.calmHeroTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 14px;
-}
-
-.calmSurahControls {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.quietChip {
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  background: var(--surface-soft);
-  color: var(--text-secondary);
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.quietChip:hover {
-  color: var(--text-primary);
-}
-
-.quietChipActive {
-  background: var(--accent-emerald-soft);
-  color: var(--accent-emerald);
-  border-color: rgba(16, 185, 129, 0.3);
-}
-
-.calmToolbar {
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: 16px;
-  padding: 10px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.calmToolbarMain {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.optionsDrawer {
-  padding-top: 10px;
-  border-top: 1px solid var(--border-subtle);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.optionBlock {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.calmMasteryText {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.lastWordWithRosette {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-
-.mutashabihatCalm {
-  padding: 9px 14px;
-  border-radius: 10px;
-  background: var(--surface-soft);
-  border-inline-start: 2.5px solid var(--accent-gold);
-  font-size: 0.83rem;
-  color: var(--text-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.calmGradeBtn {
-  padding: 6px 12px;
-  border-radius: 9px;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-soft);
-  color: var(--text-secondary);
-  font-size: 0.79rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.calmGradeBtn:hover {
-  color: var(--text-primary);
-  border-color: var(--text-muted);
-}
-
-.calmGradeAgain:hover {
-  background: var(--accent-ruby-soft);
-  color: var(--accent-ruby);
-  border-color: rgba(248, 113, 113, 0.35);
-}
-
-.calmGradeGood:hover {
-  background: var(--accent-emerald-soft);
-  color: var(--accent-emerald);
-  border-color: rgba(16, 185, 129, 0.35);
-}
-
-.calmGradeMastered:hover,
-.calmGradeMasteredActive {
-  background: var(--accent-gold-soft);
-  color: var(--accent-gold);
-  border-color: var(--border-gold);
-}
-
-.calmGradeAgainActive {
-  background: var(--accent-ruby-soft);
-  color: var(--accent-ruby);
-  border-color: rgba(248, 113, 113, 0.45);
-}
-
-.calmGradeNeutralActive {
-  background: var(--surface-elevated);
-  color: var(--text-primary);
-  border-color: var(--text-muted);
-}
-
-.calmGradeGoodActive {
-  background: var(--accent-emerald-soft);
-  color: var(--accent-emerald);
-  border-color: rgba(16, 185, 129, 0.45);
-}
-
-.heroCard,
+  .heroCard,
+  .calmHeroCard,
   .panel {
     padding: 15px;
     border-radius: 18px;
   }
 
   .heroMetricGrid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .ayahCard {
@@ -2376,7 +2335,7 @@
 
 .juzHeatmapGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(156px, 100%), 1fr));
   gap: 8px;
 }
 
@@ -2430,8 +2389,11 @@
 
 .activityCalendar {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(14px, 20px));
   gap: 5px;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: 4px;
 }
 
 .activityWeekCol {

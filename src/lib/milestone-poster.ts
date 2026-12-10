@@ -59,14 +59,14 @@ export async function renderMilestonePosterPng(
   ctx.fillStyle = "#e6ac3e";
   ctx.font = "700 26px system-ui, -apple-system, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("RAMADAN HIFZ & JANNAH OASIS MILESTONE", width / 2, 138);
+  ctx.fillText("RAMADAN HIFZ & CONSISTENCY MILESTONE", width / 2, 138);
 
   // Arabic calligraphy centerpiece
   ctx.fillStyle = "#f7efe0";
   ctx.font = "700 72px serif";
-  ctx.fillText("صَفْح · بَرَكَةُ الْقُرْآن", width / 2, 232);
+  ctx.fillText("صَفْح · اِقْرَأْ وَاحْفَظْ", width / 2, 232);
 
-  // Stylized geometric Jannah Tree emblem
+  // Stylized geometric Sanctuary Tree emblem
   ctx.save();
   ctx.translate(width / 2, 470);
   ctx.fillStyle = "rgba(20, 184, 130, 0.16)";
@@ -94,7 +94,7 @@ export async function renderMilestonePosterPng(
     ctx.fill();
   }
 
-  // Golden fruit sparks
+  // Blossom sparks
   ctx.fillStyle = "#f2c15a";
   for (const [fx, fy] of [[-46, -24], [42, -32], [-14, -84], [24, -64], [0, -14]]) {
     ctx.beginPath();
@@ -107,7 +107,7 @@ export async function renderMilestonePosterPng(
   ctx.fillStyle = "#ffffff";
   ctx.font = "800 76px system-ui, -apple-system, sans-serif";
   ctx.fillText(
-    `${input.treesPlanted} ${input.treesPlanted === 1 ? "Tree" : "Trees"} Planted`,
+    `${input.treesPlanted} ${input.treesPlanted === 1 ? "Tree" : "Trees"} Grown`,
     width / 2,
     728,
   );
@@ -115,7 +115,7 @@ export async function renderMilestonePosterPng(
   ctx.fillStyle = "#9de7cb";
   ctx.font = "600 32px system-ui, -apple-system, sans-serif";
   ctx.fillText(
-    `Active Surah: ${input.activeSurahTitle} · ${input.currentDrops}/${input.dropsPerTree} drops to next tree`,
+    `Active Surah: ${input.activeSurahTitle} · ${input.currentDrops}/${input.dropsPerTree} drops to next stage`,
     width / 2,
     785,
   );
@@ -150,11 +150,11 @@ export async function renderMilestonePosterPng(
     ctx.fillText(stat.value, x + cardWidth / 2, y + 132);
   });
 
-  // Hadith inspiration line
+  // Verified Quran inspiration with source attribution
   ctx.fillStyle = "rgba(247, 239, 224, 0.86)";
-  ctx.font = "500 27px Georgia, serif";
+  ctx.font = "500 24px Georgia, serif";
   ctx.fillText(
-    "“Read, ascend, and recite with care as you used to recite in the world.”",
+    "“And We have certainly made the Qur'an easy to remember...” — Surah Al-Qamar (54:17)",
     width / 2,
     1124,
   );
@@ -179,7 +179,7 @@ export async function renderMilestonePosterPng(
 
   ctx.fillStyle = "#e5b55c";
   ctx.font = "700 28px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Safh · Hifz & Quran Companion", width / 2, 1272);
+  ctx.fillText("Safh · Hifz Studio", width / 2, 1272);
 
   ctx.fillStyle = "rgba(244, 244, 246, 0.65)";
   ctx.font = "500 21px system-ui, -apple-system, sans-serif";

@@ -30,11 +30,13 @@ import SafhRoomsView from "@/components/SafhRoomsView";
 import { normalizeRoomId } from "@/lib/hifz-rooms";
 import { getLocalDateKey } from "@/lib/hifz-analytics";
 import {
+  applyCircleSliceAction,
   computeKhatamGoalPlan,
   computeNextSm2Review,
-  createSeededKhatamCircle,
+  createOpenKhatamCircle,
   getCircleStats,
   getJuzStartChapterId,
+  normalizeCircleId,
   RAMADAN_HIFZ_PRESETS,
   type KhatamCircleState,
   type ReviewRating,
@@ -160,6 +162,7 @@ const STORAGE_KEYS = {
   reviews: "safh_hifz_reviews_v1",
   drops: "safh_oasis_drops_v1",
   circle: "safh_khatam_circle_v1",
+  circleId: "safh_khatam_circle_id_v1",
   participant: "safh_circle_participant_v1",
   theme: "safh_theme_v1",
   streak: "safh_streak_v1",
@@ -201,9 +204,11 @@ export default function StarterShell() {
   const [oasisTab, setOasisTab] = useState<"sanctuary" | "analytics">("sanctuary");
   const [activityLog, setActivityLog] = useState<Record<string, number>>({});
   const [roomId, setRoomId] = useState("ramadan-hifz-room");
+  const [circleId, setCircleId] = useState("ramadan-khatam");
+  const [circleNameHint, setCircleNameHint] = useState("");
   const [examAccuracy, setExamAccuracy] = useState(90);
   const [circle, setCircle] = useState<KhatamCircleState>(() =>
-    createSeededKhatamCircle(),
+    createOpenKhatamCircle("ramadan-khatam", "Ramadan Khatam Circle"),
   );
   const [participantName, setParticipantName] = useState("Guest Memorizer");
 
@@ -269,6 +274,11 @@ export default function StarterShell() {
         setRoomId(normalizeRoomId(savedRoomId));
       }
 
+      const savedCircleId = localStorage.getItem(STORAGE_KEYS.circleId);
+      if (savedCircleId) {
+        setCircleId(normalizeCircleId(savedCircleId));
+      }
+
       const savedExamAcc = localStorage.getItem(STORAGE_KEYS.examAccuracy);
       if (savedExamAcc && Number.isFinite(Number(savedExamAcc))) {
         setExamAccuracy(Math.max(0, Math.min(100, Number(savedExamAcc))));
@@ -294,21 +304,28 @@ export default function StarterShell() {
         setCirclesTab("rooms");
         localStorage.setItem(STORAGE_KEYS.roomId, cleanedRoom);
       } else if (urlCircleId) {
+        const cleanedCircle = normalizeCircleId(urlCircleId);
+        setCircleId(cleanedCircle);
+        if (urlCircleName) {
+          setCircleNameHint(urlCircleName.trim());
+        }
         setCirclesTab("khatam");
+        localStorage.setItem(STORAGE_KEYS.circleId, cleanedCircle);
       }
 
       if (urlCircleId) {
+        const cleanedCircle = normalizeCircleId(urlCircleId);
         if (savedCircle) {
           const parsed = JSON.parse(savedCircle) as KhatamCircleState;
-          if (parsed.id === urlCircleId) {
+          if (parsed.id === cleanedCircle) {
             setCircle(parsed);
             return;
           }
         }
         setCircle(
-          createSeededKhatamCircle(
-            urlCircleId,
-            urlCircleName || "Shared Ramadan Khatam Circle",
+          createOpenKhatamCircle(
+            cleanedCircle,
+            urlCircleName || undefined,
           ),
         );
       } else if (savedCircle) {
@@ -538,38 +555,91 @@ export default function StarterShell() {
     }
   };
 
+  const postCircleAction = async (
+    targetId: string,
+    payload: Record<string, unknown>,
+  ) => {
+    try {
+      const response = await fetch(`/api/circles/${encodeURIComponent(targetId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = (await response.json()) as {
+        ok?: boolean;
+        persistence?: "redis" | "file" | "memory";
+        circle?: KhatamCircleState;
+      };
+      if (response.ok && result.circle) {
+        persistCircle(result.circle);
+        if (targetId === circleId) {
+          await mutateCircle(
+            {
+              ok: true,
+              persistence: result.persistence ?? "file",
+              circle: result.circle,
+            },
+            { revalidate: false },
+          );
+        }
+        return result.circle;
+      }
+    } catch {
+      // Keep local update if offline
+    }
+    return null;
+  };
+
   const handleClaimJuz = (juzNumber: number) => {
     const claimer = participantName.trim() || "Guest Memorizer";
-    const nextSlices = circle.slices.map((slice) =>
-      slice.juz === juzNumber
-        ? {
-            ...slice,
-            claimedBy: claimer,
-            status: "claimed" as const,
-            updatedAt: new Date().toISOString(),
-          }
-        : slice,
-    );
-    persistCircle({ ...circle, slices: nextSlices });
+    const optimistic = applyCircleSliceAction(activeCircle, {
+      action: "claim",
+      juzNumber,
+      participantName: claimer,
+    });
+    persistCircle(optimistic);
+    void postCircleAction(activeCircle.id, {
+      action: "claim",
+      juzNumber,
+      participantName: claimer,
+      circleName: activeCircle.name,
+    });
     pushNotice(`Juz ${juzNumber} claimed for ${claimer}!`, "success");
   };
 
   const handleCompleteJuz = (juzNumber: number) => {
-    const nextSlices = circle.slices.map((slice) =>
-      slice.juz === juzNumber
-        ? {
-            ...slice,
-            status: "completed" as const,
-            updatedAt: new Date().toISOString(),
-          }
-        : slice,
-    );
-    persistCircle({ ...circle, slices: nextSlices });
+    const actor = participantName.trim() || "Guest Memorizer";
+    const optimistic = applyCircleSliceAction(activeCircle, {
+      action: "complete",
+      juzNumber,
+      participantName: actor,
+    });
+    persistCircle(optimistic);
+    void postCircleAction(activeCircle.id, {
+      action: "complete",
+      juzNumber,
+      participantName: actor,
+      circleName: activeCircle.name,
+    });
     logReadingSessionIfSignedIn(getJuzStartChapterId(juzNumber), 1);
     handleAddDrops(
       3,
       `Masha'Allah! Juz ${juzNumber} completed (+3 Oasis drops & Khatam progress synced!)`,
     );
+  };
+
+  const handleReleaseJuz = (juzNumber: number) => {
+    const optimistic = applyCircleSliceAction(activeCircle, {
+      action: "release",
+      juzNumber,
+    });
+    persistCircle(optimistic);
+    void postCircleAction(activeCircle.id, {
+      action: "release",
+      juzNumber,
+      circleName: activeCircle.name,
+    });
+    pushNotice(`Juz ${juzNumber} released back to Open.`, "success");
   };
 
   const handleOpenJuzInStudio = (juzNumber: number) => {
@@ -614,20 +684,36 @@ export default function StarterShell() {
     });
   };
 
-  const handleCreateNewCircle = (name: string) => {
-    const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36).slice(-4)}`;
-    const fresh: KhatamCircleState = {
-      id: slug,
-      name,
+  const handleSelectCircleCode = async (codeOrName: string, displayTitle?: string) => {
+    const cleanedId = normalizeCircleId(codeOrName);
+    setCircleId(cleanedId);
+    setCircleNameHint(displayTitle ?? "");
+    try {
+      localStorage.setItem(STORAGE_KEYS.circleId, cleanedId);
+    } catch {
+      // Ignore
+    }
+
+    const synced = await postCircleAction(cleanedId, {
+      action: "create-circle",
+      circleName: displayTitle,
       organizer: participantName.trim() || "Circle Organizer",
-      subtitle: "Share this link so family & friends can claim open Juz slots together.",
-      slices: createSeededKhatamCircle(slug, name).slices.map((s) => ({
-        ...s,
-        claimedBy: null,
-        status: "open",
-      })),
-    };
-    persistCircle(fresh);
+    });
+
+    const finalCircle =
+      synced ?? createOpenKhatamCircle(cleanedId, displayTitle, participantName);
+    persistCircle(finalCircle);
+
+    if (typeof window !== "undefined") {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set("circle", finalCircle.id);
+      nextUrl.searchParams.set("name", finalCircle.name);
+      window.history.replaceState({}, "", nextUrl.toString());
+    }
+    pushNotice(
+      `Joined synced Khatam Circle "${finalCircle.name}" (code: ${finalCircle.id})!`,
+      "success",
+    );
   };
 
   const authAction = getAuthActionView(data ?? null);
@@ -653,6 +739,37 @@ export default function StarterShell() {
     fetchJson,
     { keepPreviousData: true, revalidateOnFocus: false },
   );
+
+  const {
+    data: circleApiData,
+    isValidating: isSyncingCircle,
+    mutate: mutateCircle,
+  } = useSWR<{
+    ok: boolean;
+    persistence: "redis" | "file" | "memory";
+    circle: KhatamCircleState;
+  }>(
+    route === "circles"
+      ? `/api/circles/${encodeURIComponent(circleId)}${
+          circleNameHint ? `?name=${encodeURIComponent(circleNameHint)}` : ""
+        }`
+      : null,
+    fetchJson,
+    { refreshInterval: 6000 },
+  );
+
+  const activeCircle = circleApiData?.circle ?? circle;
+
+  useEffect(() => {
+    if (circleApiData?.circle) {
+      setCircle(circleApiData.circle);
+      try {
+        localStorage.setItem(STORAGE_KEYS.circle, JSON.stringify(circleApiData.circle));
+      } catch {
+        // Ignore
+      }
+    }
+  }, [circleApiData?.circle]);
 
   const {
     data: readerData,
@@ -807,10 +924,10 @@ export default function StarterShell() {
   const activeSurahTitle =
     RAMADAN_HIFZ_PRESETS.find((p) => p.chapterId === activeHifzChapterId)?.title ??
     `Surah ${activeHifzChapterId}`;
-  const circleStats = getCircleStats(circle);
+  const circleStats = getCircleStats(activeCircle);
   const khatamPlan = useMemo(
-    () => computeKhatamGoalPlan(circle, participantName, khatamTargetDays),
-    [circle, participantName, khatamTargetDays],
+    () => computeKhatamGoalPlan(activeCircle, participantName, khatamTargetDays),
+    [activeCircle, participantName, khatamTargetDays],
   );
 
   const renderReader = () => (
@@ -1267,7 +1384,9 @@ export default function StarterShell() {
             />
           ) : (
             <SafhCirclesView
-              circle={circle}
+              circle={activeCircle}
+              persistence={circleApiData?.persistence ?? "file"}
+              isSyncingCircle={isSyncingCircle}
               participantName={participantName}
               targetDays={khatamTargetDays}
               isLoggedIn={Boolean(data?.isLoggedIn)}
@@ -1281,11 +1400,12 @@ export default function StarterShell() {
                   // Ignore
                 }
               }}
+              onSelectCircleCode={handleSelectCircleCode}
               onClaimJuz={handleClaimJuz}
               onCompleteJuz={handleCompleteJuz}
+              onReleaseJuz={handleReleaseJuz}
               onOpenJuzInStudio={handleOpenJuzInStudio}
               onSyncKhatamGoal={handleSyncKhatamGoal}
-              onCreateNewCircle={handleCreateNewCircle}
               onNotice={pushNotice}
               stylesMap={styles}
             />
@@ -1393,12 +1513,14 @@ export default function StarterShell() {
                       : item.key === "reader"
                         ? BookOpen
                         : Search;
+            const isCurrent = route === item.key;
             return (
               <Link
                 key={item.key}
                 href={item.href}
+                aria-current={isCurrent ? "page" : undefined}
                 scroll={item.key === "reader" ? false : undefined}
-                className={cx(styles["nav-link"], route === item.key && styles.active)}
+                className={cx(styles["nav-link"], isCurrent && styles.active)}
               >
                 <Icon size={16} />
                 {item.label}
@@ -1408,6 +1530,7 @@ export default function StarterShell() {
 
           <button
             type="button"
+            aria-expanded={syncMenuOpen}
             onClick={() => setSyncMenuOpen((prev) => !prev)}
             className={styles.collapseToggle}
           >
@@ -1420,20 +1543,24 @@ export default function StarterShell() {
 
           {syncMenuOpen ? (
             <div className={styles.syncSubNav}>
-              {SYNC_NAV.map((item) => (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  aria-label={
-                    item.requiresLogin && !data?.isLoggedIn
-                      ? `${item.label}, login required`
-                      : item.label
-                  }
-                  className={cx(styles["nav-link"], route === item.key && styles.active)}
-                >
-                  {item.label}
-                </Link>
-              ))}
+              {SYNC_NAV.map((item) => {
+                const isCurrent = route === item.key;
+                return (
+                  <Link
+                    key={item.key}
+                    href={item.href}
+                    aria-current={isCurrent ? "page" : undefined}
+                    aria-label={
+                      item.requiresLogin && !data?.isLoggedIn
+                        ? `${item.label}, login required`
+                        : item.label
+                    }
+                    className={cx(styles["nav-link"], isCurrent && styles.active)}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
             </div>
           ) : null}
         </nav>

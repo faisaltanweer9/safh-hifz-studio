@@ -261,7 +261,7 @@ export default function SafhExamView({
       setExamStreak((s) => s + 1);
       onAddDrops(
         2,
-        `Recitation verified (${result.accuracyPercent}% match on ${currentVerse.verseKey} · +2 Oasis drops!)`,
+        `Word sequence matched (${result.accuracyPercent}% on ${currentVerse.verseKey} · +2 Oasis drops)`,
       );
     } else {
       setExamStreak(0);
@@ -354,8 +354,8 @@ export default function SafhExamView({
               </span>
             </h1>
             <p className={stylesMap.heroSubtitle}>
-              Testing <strong>{hifzData?.chapter.nameSimple ?? "Al-Mulk"}</strong> across 4 active
-              memory drills — every pass waters your Jannah Oasis.
+              Practising <strong>{hifzData?.chapter.nameSimple ?? "Al-Mulk"}</strong> across 4 active
+              memory drills — each completed drill waters your consistency garden.
             </p>
           </div>
 
@@ -531,7 +531,7 @@ export default function SafhExamView({
                 className={stylesMap.examResultGood}
               >
                 <CheckCircle2 size={18} />
-                <span>Exact sequence verified! +1 Jannah Oasis Drop awarded.</span>
+                <span>Exact word sequence matched (+1 Oasis drop)</span>
               </motion.div>
             ) : sequenceFeedback === "wrong" ? (
               <motion.div
@@ -607,10 +607,12 @@ export default function SafhExamView({
               const isSelected = selectedOption === opt.id;
               const isCorrect = opt.id === spotterChallenge.correctOptionId;
               const showState = choiceFeedback !== "idle";
+              const subtitle = showState ? (opt.revealLabel || opt.secondary) : opt.secondary;
               return (
                 <button
                   key={opt.id}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() =>
                     handlePickChoice(opt.id, spotterChallenge.correctOptionId, spotterChallenge.kind)
                   }
@@ -625,7 +627,7 @@ export default function SafhExamView({
                   <p className="arabic-script" style={{ fontSize: "1.4rem", textAlign: "right" }}>
                     {opt.primary}
                   </p>
-                  <small className={stylesMap.muted}>{opt.secondary}</small>
+                  {subtitle ? <small className={stylesMap.muted}>{subtitle}</small> : null}
                 </button>
               );
             })}
@@ -735,13 +737,22 @@ export default function SafhExamView({
               </p>
             </div>
           ) : (
-            <div className={stylesMap.cleanMaskPlaceholder} style={{ marginTop: 12 }} onClick={() => setVoiceShowTarget(true)}>
-              <span>Ayah hidden while you recite aloud — tap anytime to reveal</span>
+            <button
+              type="button"
+              className={stylesMap.revealPlaceholderBtn}
+              onClick={() => setVoiceShowTarget(true)}
+            >
+              <span>Ayah hidden while you recite aloud — press to reveal</span>
               <strong>{currentVerse.verseKey} · Tap Mic Below</strong>
-            </div>
+            </button>
           )}
 
           <div className={stylesMap.voiceDeck}>
+            <div className={stylesMap.voiceDisclosure} role="note">
+              Word-sequence recall check only: browser speech recognition does not verify Tajweed,
+              madd, ghunnah, or makharij pronunciation. Consult a qualified teacher for Tajweed
+              feedback.
+            </div>
             <button
               type="button"
               onClick={toggleMicrophone}
@@ -759,10 +770,10 @@ export default function SafhExamView({
               <input
                 aria-label="Arabic recitation text fallback"
                 className={stylesMap.textInputWide}
-                dir="rtl"
+                dir="auto"
                 value={spokenText}
                 onChange={(e) => setSpokenText(e.target.value)}
-                placeholder="Live transcript appears here (or type/paste Arabic to test match)..."
+                placeholder="Transcript or Arabic words to check..."
               />
               <button
                 type="button"
@@ -782,11 +793,11 @@ export default function SafhExamView({
               }
               style={{ flexDirection: "column", alignItems: "stretch" }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                 <strong>
                   {voiceResult.passed
-                    ? `Recitation Passed — ${voiceResult.accuracyPercent}% Accuracy (+2 Oasis Drops!)`
-                    : `${voiceResult.accuracyPercent}% Match — Needs 70%+ to pass`}
+                    ? `Word Sequence Matched — ${voiceResult.accuracyPercent}% (+2 Oasis drops)`
+                    : `${voiceResult.accuracyPercent}% Word Match — Needs 70%+ to pass`}
                 </strong>
                 <span>
                   {voiceResult.matchedCount}/{voiceResult.totalWords} words matched

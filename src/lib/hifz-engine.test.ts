@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  applyCircleSliceAction,
   calculateOasisProgress,
   computeKhatamGoalPlan,
   computeNextSm2Review,
+  createOpenKhatamCircle,
   createSeededKhatamCircle,
   getCircleStats,
   getJuzStartChapterId,
   getOasisForestSummary,
   isVerseDueForReview,
   maskArabicForRecall,
+  normalizeCircleId,
 } from "@/lib/hifz-engine";
 
 describe("maskArabicForRecall", () => {
@@ -95,7 +98,7 @@ describe("calculateOasisProgress & circles", () => {
 
     const peakForest = getOasisForestSummary(10, 21);
     expect(peakForest.level).toBe(5);
-    expect(peakForest.biomeTitle).toBe("Firdaus Eternal Garden");
+    expect(peakForest.biomeTitle).toBe("Steadfast Canopy");
     expect(peakForest.tiers).toHaveLength(5);
     expect(peakForest.tiers.every((t) => t.unlocked)).toBe(true);
   });
@@ -122,5 +125,33 @@ describe("calculateOasisProgress & circles", () => {
       targetAmount: 38,
       type: "PAGES",
     });
+  });
+
+  it("normalizes circle codes and applies claim/complete/release transitions cleanly", () => {
+    expect(normalizeCircleId(" Family Khatam 1447! ")).toBe("family-khatam-1447");
+    let openCircle = createOpenKhatamCircle("family-khatam", "Family Khatam");
+    expect(getCircleStats(openCircle).open).toBe(30);
+
+    openCircle = applyCircleSliceAction(openCircle, {
+      action: "claim",
+      juzNumber: 9,
+      participantName: "Faisal",
+    });
+    expect(openCircle.slices[8].status).toBe("claimed");
+    expect(openCircle.slices[8].claimedBy).toBe("Faisal");
+
+    openCircle = applyCircleSliceAction(openCircle, {
+      action: "complete",
+      juzNumber: 9,
+      participantName: "Faisal",
+    });
+    expect(openCircle.slices[8].status).toBe("completed");
+
+    openCircle = applyCircleSliceAction(openCircle, {
+      action: "release",
+      juzNumber: 9,
+    });
+    expect(openCircle.slices[8].status).toBe("open");
+    expect(openCircle.slices[8].claimedBy).toBeNull();
   });
 });

@@ -206,26 +206,47 @@ export default function SafhOasisView({
     <div className={stylesMap.studioStack}>
       <section className={stylesMap.oasisGrid}>
         <div className={stylesMap.heroCard}>
-          <div className={stylesMap.pageBrandHeader}>
-            <Image
-              src="/safh-logo.png"
-              alt="Safh Hifz Studio"
-              width={26}
-              height={26}
-              className={stylesMap.pageBrandLogo}
-            />
-            <span className={stylesMap.eyebrowPill} style={{ marginBottom: 0 }}>
-              <Trees size={13} /> Level {forest.level} · {forest.biomeTitle}
-            </span>
+          <div className={stylesMap.sectionHeaderRow} style={{ marginBottom: 8 }}>
+            <div className={stylesMap.pageBrandHeader}>
+              <Image
+                unoptimized
+                src="/safh-logo.png"
+                alt="Safh Hifz Studio"
+                width={26}
+                height={26}
+                className={stylesMap.pageBrandLogo}
+              />
+              <span className={stylesMap.eyebrowPill} style={{ marginBottom: 0 }}>
+                <Trees size={13} /> Consistency Stage {forest.level} · {forest.biomeTitle}
+              </span>
+            </div>
+
+            <motion.button
+              type="button"
+              whileTap={streakCompletedToday ? undefined : { scale: 0.96 }}
+              onClick={onCompleteStreak}
+              disabled={streakCompletedToday}
+              className={streakCompletedToday ? stylesMap.tinyPill : stylesMap.secondaryCta}
+              style={{ padding: "6px 12px", fontSize: "0.78rem" }}
+            >
+              {streakCompletedToday ? (
+                <>
+                  <CheckCircle2 size={14} /> {streakDays}d Streak Logged
+                </>
+              ) : (
+                <>
+                  <Flame size={14} /> Log Streak (+2)
+                </>
+              )}
+            </motion.button>
           </div>
+
           <h1 className={stylesMap.heroTitle}>
-            Tree {oasis.treesPlanted + 1} · {oasis.stageTitle}
+            {oasis.treesPlanted} Trees Planted · Growing #{oasis.treesPlanted + 1}
           </h1>
           <p className={stylesMap.heroSubtitle}>
-            {oasis.treesPlanted} full {oasis.treesPlanted === 1 ? "tree" : "trees"} planted ·{" "}
-            {forest.forestTreeCount} forest{" "}
-            {forest.forestTreeCount === 1 ? "companion" : "companions"} ({oasis.dropsToNextTree}{" "}
-            more {oasis.dropsToNextTree === 1 ? "drop" : "drops"} to Tree {oasis.treesPlanted + 2})
+            Stage {oasis.stageIndex + 1}/4 ({oasis.stageTitle}) · {oasis.dropsToNextTree}{" "}
+            more {oasis.dropsToNextTree === 1 ? "drop" : "drops"} until full tree &amp; new forest companion
           </p>
 
           <div className={stylesMap.oasisTreeStage}>
@@ -308,7 +329,7 @@ export default function SafhOasisView({
           <div className={stylesMap.progressBarShell}>
             <div className={stylesMap.progressLabelRow}>
               <span>
-                {oasis.currentTreeDrops} / {oasis.dropsPerTree} Barakah Drops
+                {oasis.currentTreeDrops} / {oasis.dropsPerTree} Habit Drops
               </span>
               <strong>{oasis.progressPercent}%</strong>
             </div>
@@ -357,42 +378,12 @@ export default function SafhOasisView({
 
         <div className={stylesMap.oasisSidebar}>
           <div className={stylesMap.controlDeck}>
-            <span className={stylesMap.controlLabel}>FOREST & STREAK SANCTUARY</span>
-            <div className={stylesMap.sectionHeaderRow}>
-              <div>
-                <h2 style={{ fontSize: "1.12rem" }}>
-                  Level {forest.level} · {forest.biomeTitle}
-                </h2>
-                <small style={{ color: "var(--text-secondary)" }}>{forest.nextLevelHint}</small>
-              </div>
-              <motion.button
-                type="button"
-                whileTap={streakCompletedToday ? undefined : { scale: 0.96 }}
-                onClick={onCompleteStreak}
-                disabled={streakCompletedToday}
-                className={streakCompletedToday ? stylesMap.segBtn : stylesMap.secondaryCta}
-              >
-                {streakCompletedToday ? (
-                  <>
-                    <CheckCircle2 size={15} /> Streak Logged Today
-                  </>
-                ) : (
-                  <>
-                    <Flame size={15} /> Complete Streak (+2 Drops)
-                  </>
-                )}
-              </motion.button>
-            </div>
-          </div>
-
-          <div className={stylesMap.controlDeck}>
-            <span className={stylesMap.controlLabel}>NURTURE YOUR TREE RIGHT NOW</span>
-            <h2 style={{ fontSize: "1.15rem" }}>
-              Sunnah Tasbih Counter (+1 Drop per 33)
+            <span className={stylesMap.controlLabel}>DAILY CONSISTENCY NURTURE</span>
+            <h2 style={{ fontSize: "1.12rem", marginTop: 4 }}>
+              Tasbih Practice Counter (+1 Drop per 33)
             </h2>
             <p className={stylesMap.heroSubtitle}>
-              Say <em>SubhanAllahi wa bihamdihi</em> — count persists across pages, and 33 taps
-              waters your tree immediately.
+              Reflect with <em>SubhanAllahi wa bihamdihi</em> — taps mark a symbolic personal habit garden.
             </p>
             <div className={stylesMap.tasbihBox}>
               <div style={{ flex: 1, minWidth: 160 }}>
@@ -403,7 +394,7 @@ export default function SafhOasisView({
                   سُبْحَانَ اللَّهِ وَبِحَمْدِهِ
                 </p>
                 <small style={{ color: "var(--text-secondary)" }}>
-                  Progress: <strong>{tasbihCounter} / 33</strong> · Each tap waters your tree
+                  Progress: <strong>{tasbihCounter} / 33</strong> · Persists across tabs
                 </small>
                 <div
                   className={stylesMap.progressTrack}
@@ -429,77 +420,18 @@ export default function SafhOasisView({
           </div>
 
           <div className={stylesMap.controlDeck}>
-            <span className={stylesMap.controlLabel}>
-              HOW TO EARN MULTIPLE JANNAH TREES (10 DROPS = 1 TREE)
-            </span>
-            <ul className={stylesMap.growthList}>
-              <li>
-                <Sparkles size={16} color="var(--accent-emerald)" />
-                <div>
-                  <strong>
-                    Hifz Studio Grading{" "}
-                    <Link href="/" className={stylesMap.inlineActionLink}>
-                      Open →
-                    </Link>
-                  </strong>
-                  <small>
-                    <strong>Mastered</strong> (+2 Drops → 5 ayahs = 1 Tree) ·{" "}
-                    <strong>Good / Hard</strong> (+1 Drop → 10 ayahs = 1 Tree).
-                  </small>
-                </div>
-              </li>
-              <li>
-                <Award size={16} color="var(--accent-gold)" />
-                <div>
-                  <strong>
-                    Memory Exams{" "}
-                    <Link href="/exam" className={stylesMap.inlineActionLink}>
-                      Test Now →
-                    </Link>
-                  </strong>
-                  <small>
-                    <strong>Voice Recite-to-Match</strong> (+2 Drops per ayah) ·{" "}
-                    <strong>Sequence / Spotter / Cloze</strong> (+1 Drop per pass).
-                  </small>
-                </div>
-              </li>
-              <li>
-                <Users size={16} color="var(--accent-emerald)" />
-                <div>
-                  <strong>
-                    Khatam Circles{" "}
-                    <Link href="/circles" className={stylesMap.inlineActionLink}>
-                      Join Juz →
-                    </Link>
-                  </strong>
-                  <small>
-                    Complete any Juz slice (+3 Drops · 4 Juz = 1+ full Trees).
-                  </small>
-                </div>
-              </li>
-              <li>
-                <Droplets size={16} color="var(--accent-gold)" />
-                <div>
-                  <strong>Sunnah Dhikr &amp; Streak Forest</strong>
-                  <small>
-                    33× Tasbih (+1 Drop) · Daily Streak (+2 Drops) +{" "}
-                    <strong>+1 bonus Streak Tree every 3 streak days</strong>.
-                  </small>
-                </div>
-              </li>
-            </ul>
-          </div>
-
-          <div className={stylesMap.controlDeck}>
             <div className={stylesMap.sectionHeaderRow}>
               <span className={stylesMap.controlLabel}>
-                OASIS LEVEL &amp; TREE ROADMAP (LEVELS 1–5)
+                SYMBOLIC CONSISTENCY STAGES
               </span>
-              <span className={stylesMap.metaTag}>
-                {oasis.treesPlanted} Planted · {streakDays}d Streak
-              </span>
+              <span className={stylesMap.metaTag}>10 Drops = 1 Tree</span>
             </div>
-            <div className={stylesMap.oasisLevelList}>
+
+            <p className={stylesMap.microNotice} style={{ marginTop: 0 }}>
+              A calm visual metaphor for personal study regularity — not a measure of spiritual rank or reward.
+            </p>
+
+            <div className={stylesMap.oasisLevelList} style={{ marginTop: 6 }}>
               {forest.tiers.map((tier) => (
                 <div
                   key={tier.level}
@@ -513,12 +445,12 @@ export default function SafhOasisView({
                 >
                   <div>
                     <strong>
-                      Lv {tier.level} · {tier.biomeTitle}
+                      Stage {tier.level} · {tier.biomeTitle}
                     </strong>
                     <small>
                       {tier.minTrees === 0
-                        ? "Starter Oasis (0 trees)"
-                        : `${tier.minTrees}+ Trees planted or ${tier.minStreakDays}d Streak`}{" "}
+                        ? "Starter Garden"
+                        : `${tier.minTrees}+ Trees or ${tier.minStreakDays}d Streak`}{" "}
                       · {tier.forestRangeLabel}
                     </small>
                   </div>
@@ -533,6 +465,24 @@ export default function SafhOasisView({
                   </span>
                 </div>
               ))}
+            </div>
+
+            <div
+              className={stylesMap.posterActions}
+              style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--border-subtle)" }}
+            >
+              <Link href="/" className={stylesMap.tinyPill}>
+                <Sparkles size={12} style={{ verticalAlign: "text-bottom", marginRight: 4 }} />
+                Hifz Studio (+1–2)
+              </Link>
+              <Link href="/exam" className={stylesMap.tinyPill}>
+                <Award size={12} style={{ verticalAlign: "text-bottom", marginRight: 4 }} />
+                Exams (+1–2)
+              </Link>
+              <Link href="/circles" className={stylesMap.tinyPill}>
+                <Users size={12} style={{ verticalAlign: "text-bottom", marginRight: 4 }} />
+                Khatam Juz (+3)
+              </Link>
             </div>
           </div>
 

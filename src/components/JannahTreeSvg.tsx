@@ -315,38 +315,86 @@ export default function JannahTreeSvg({
           ) : null}
         </AnimatePresence>
 
-        {/* Streak Crescent Crown when streak >= 3 */}
-        {streakDays >= 3 ? (
+        {/* Level 3+ Soaring Birds & Sanctuary Sky Details */}
+        {forestLevel >= 3 ? (
           <motion.g
-            animate={{ y: [-1.5, 1.5, -1.5], opacity: [0.8, 1, 0.8] }}
-            transition={{ duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
+            animate={{ x: [-4, 6, -4], y: [0, -3, 0] }}
+            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+            opacity="0.72"
           >
-            <path d="M254 44 A8.5 8.5 0 1 0 266.5 53.5 A6.6 6.6 0 1 1 254 44 Z" fill="#d89a32" />
-            <circle cx="270" cy="45" r="1.7" fill="#d89a32" />
+            <path
+              d="M150 92 Q156 87 161 92 Q166 87 172 92"
+              fill="none"
+              stroke="var(--accent-gold)"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M342 84 Q347 80 351 84 Q355 80 360 84"
+              fill="none"
+              stroke="var(--accent-gold)"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
           </motion.g>
         ) : null}
 
-        {/* Sculpted Focal Trunk & Flared Roots */}
+        {/* Level 4+ Twin Sanctuary Lanterns inside Mihrab Arch */}
+        {forestLevel >= 4 ? (
+          <g opacity="0.88">
+            <line x1="146" y1="90" x2="146" y2="112" stroke="#d89a32" strokeWidth="1.2" />
+            <rect x="141" y="112" width="10" height="14" rx="4" fill="#d89a32" fillOpacity="0.85" />
+            <circle cx="146" cy="119" r="3" fill="#fff8e1" />
+            <line x1="374" y1="90" x2="374" y2="112" stroke="#d89a32" strokeWidth="1.2" />
+            <rect x="369" y="112" width="10" height="14" rx="4" fill="#d89a32" fillOpacity="0.85" />
+            <circle cx="374" cy="119" r="3" fill="#fff8e1" />
+          </g>
+        ) : null}
+
+        {/* Streak Crescent Crown when streak >= 3 */}
+        {streakDays >= 3 ? (
+          <motion.g
+            animate={{ y: [-1.5, 1.5, -1.5], opacity: [0.85, 1, 0.85] }}
+            transition={{ duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
+          >
+            <path d="M254 42 A8.5 8.5 0 1 0 266.5 51.5 A6.6 6.6 0 1 1 254 42 Z" fill="#d89a32" />
+            <circle cx="270" cy="43" r="1.7" fill="#d89a32" />
+          </motion.g>
+        ) : null}
+
+        {/* Botanical Stage-Consistent Focal Trunk & Roots */}
         {stageIndex === 0 ? (
-          <path d="M255 264 Q256 230 260 198 Q264 230 265 264 Z" fill="#7d512d" />
+          <>
+            <ellipse cx="260" cy="262" rx="18" ry="6" fill="#5f3d21" opacity="0.85" />
+            <path d="M257 262 Q258 238 260 214 Q262 238 263 262 Z" fill="#2c8f63" />
+          </>
+        ) : stageIndex === 1 ? (
+          <>
+            <path
+              d="M254 265 Q257 242 257 190 L263 190 Q263 242 266 265 Z"
+              fill="#7d512d"
+            />
+            <path d="M259 224 Q248 212 241 206" stroke="#7d512d" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+            <path d="M261 212 Q272 200 279 195" stroke="#7d512d" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+          </>
         ) : (
           <>
             <path
-              d="M242 265 Q252 256 254 224 Q255 190 253 158 L267 158 Q265 190 266 224 Q268 256 278 265 Q260 268 242 265 Z"
+              d="M242 265 Q252 256 254 224 Q255 190 253 156 L267 156 Q265 190 266 224 Q268 256 278 265 Q260 268 242 265 Z"
               fill="#7d512d"
             />
-            <path d="M257 264 Q258 225 258 162 L262 162 Q261 225 262 264 Z" fill="#93623a" />
+            <path d="M257 264 Q258 225 258 160 L262 160 Q261 225 262 264 Z" fill="#93623a" />
           </>
         )}
 
-        {/* Living Animated Canopy */}
+        {/* Living Animated Continuous Botanical Canopy (0 -> 1 -> 2 -> 3) */}
         <motion.g
           key={`canopy-water-${waterDropTick}`}
           initial={waterDropTick > 0 ? { scale: 1 } : false}
           animate={
             waterDropTick > 0
-              ? { scale: [1, 1.045, 1], rotate: [-1.1, 1.1, -1.1] }
-              : { rotate: [-1.1, 1.1, -1.1] }
+              ? { scale: [1, 1.045, 1], rotate: [-1.0, 1.0, -1.0] }
+              : { rotate: [-1.0, 1.0, -1.0] }
           }
           transition={{
             scale: { duration: 0.48, delay: 0.24, ease: [0.22, 1, 0.36, 1] },
@@ -355,54 +403,30 @@ export default function JannahTreeSvg({
           style={{ transformOrigin: "260px 250px" }}
         >
           <g
-            transform={`translate(260, 152) scale(${canopyScale}) translate(-260, -152)`}
+            transform={`translate(260, 180) scale(${
+              stageIndex === 0 ? 1 : stageIndex === 1 ? 0.96 : canopyScale
+            }) translate(-260, -180)`}
             style={{ transition: "transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)" }}
           >
             {stageIndex === 0 ? (
               <>
                 <path
-                  d="M260 196 C228 180 218 152 232 132 C252 138 262 166 260 196 Z"
+                  d="M260 222 C239 212 234 192 246 180 C258 186 262 204 260 222 Z"
                   fill="#26855d"
                   opacity={leafOpacity}
                 />
                 <path
-                  d="M260 196 C292 180 302 152 288 132 C268 138 258 166 260 196 Z"
+                  d="M260 222 C281 212 286 192 274 180 C262 186 258 204 260 222 Z"
                   fill="#1b6344"
                   opacity={leafOpacity}
                 />
+                <circle cx="260" cy="182" r="3.5" fill="#e5b55c" />
               </>
-            ) : stageIndex === 3 ? (
+            ) : stageIndex === 1 ? (
               <>
-                <path
-                  d="M260 128 Q196 100 170 144 Q212 128 260 136 Z"
-                  fill="#196142"
-                  opacity={leafOpacity}
-                />
-                <path
-                  d="M260 128 Q324 100 350 144 Q308 128 260 136 Z"
-                  fill="#196142"
-                  opacity={leafOpacity}
-                />
-                <path
-                  d="M260 122 Q198 68 182 108 Q222 98 260 128 Z"
-                  fill="#237d57"
-                  opacity={leafOpacity}
-                />
-                <path
-                  d="M260 122 Q322 68 338 108 Q298 98 260 128 Z"
-                  fill="#237d57"
-                  opacity={leafOpacity}
-                />
-                <path
-                  d="M260 124 Q230 56 260 50 Q290 56 260 124 Z"
-                  fill="#2c976a"
-                  opacity={0.95}
-                />
-                <path
-                  d="M214 142 C216 112 238 98 260 98 C282 98 304 112 306 142 C290 160 230 160 214 142 Z"
-                  fill="#196142"
-                  opacity={0.9}
-                />
+                <ellipse cx="241" cy="198" rx="18" ry="15" fill="#1d6546" opacity={leafOpacity} />
+                <ellipse cx="279" cy="190" rx="18" ry="15" fill="#237d57" opacity={leafOpacity} />
+                <ellipse cx="260" cy="172" rx="25" ry="22" fill="#2c976a" opacity={0.94} />
               </>
             ) : (
               <>
@@ -417,15 +441,25 @@ export default function JannahTreeSvg({
                   opacity={leafOpacity}
                 />
                 <path
-                  d="M210 142 C208 98 236 74 260 74 C284 74 312 98 310 142 C308 168 212 168 210 142 Z"
+                  d="M208 142 C206 96 236 72 260 72 C284 72 314 96 312 142 C310 168 210 168 208 142 Z"
                   fill="#237d57"
                   opacity={leafOpacity}
                 />
                 <path
-                  d="M228 112 C230 82 246 70 260 70 C274 70 290 82 292 112 C280 126 240 126 228 112 Z"
+                  d="M226 112 C228 80 246 68 260 68 C274 68 292 80 294 112 C282 126 238 126 226 112 Z"
                   fill="#2c976a"
-                  opacity={stageIndex >= 2 ? 0.94 : 0.78}
+                  opacity="0.94"
                 />
+                {stageIndex === 3 ? (
+                  <>
+                    <ellipse cx="260" cy="70" rx="22" ry="12" fill="#32a876" opacity="0.88" />
+                    <path
+                      d="M198 114 C190 96 208 82 224 94 Z M322 114 C330 96 312 82 296 94 Z"
+                      fill="#2c976a"
+                      opacity="0.88"
+                    />
+                  </>
+                ) : null}
                 <path
                   d="M259 164 Q244 146 232 136 M261 160 Q276 144 288 134"
                   fill="none"
@@ -437,40 +471,47 @@ export default function JannahTreeSvg({
               </>
             )}
 
-            {/* Solid Realistic Amber/Gold Fruits */}
-            {Array.from({ length: Math.min(currentDrops, dropsPerTree) }).map((_, i) => {
-              const [cx, cy] = FRUIT_COORDS[i % FRUIT_COORDS.length];
-              return (
-                <motion.g
-                  key={i}
-                  initial={{ scale: 0, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: "spring", stiffness: 360, damping: 20 }}
-                  style={{ transformOrigin: `${cx}px ${cy}px` }}
-                >
-                  <circle cx={cx} cy={cy} r="5.2" fill="#e5b55c" />
-                  <motion.circle
-                    cx={cx}
-                    cy={cy}
-                    r="9"
-                    fill="#d89a32"
-                    animate={{ opacity: [0.14, 0.3, 0.14] }}
-                    transition={{ duration: 2.6, repeat: Infinity, delay: i * 0.25 }}
-                  />
-                </motion.g>
-              );
-            })}
+            {/* Solid Realistic Amber/Gold Fruits only once sapling/tree grows (stage >= 2) */}
+            {stageIndex >= 2
+              ? Array.from({ length: Math.min(currentDrops, dropsPerTree) }).map((_, i) => {
+                  const [cx, cy] = FRUIT_COORDS[i % FRUIT_COORDS.length];
+                  return (
+                    <motion.g
+                      key={i}
+                      initial={{ scale: 0, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ type: "spring", stiffness: 360, damping: 20 }}
+                      style={{ transformOrigin: `${cx}px ${cy}px` }}
+                    >
+                      <circle cx={cx} cy={cy} r="5.2" fill="#e5b55c" />
+                      <motion.circle
+                        cx={cx}
+                        cy={cy}
+                        r="9"
+                        fill="#d89a32"
+                        animate={{ opacity: [0.14, 0.3, 0.14] }}
+                        transition={{ duration: 2.6, repeat: Infinity, delay: i * 0.25 }}
+                      />
+                    </motion.g>
+                  );
+                })
+              : null}
           </g>
         </motion.g>
 
-        {/* Visual Animated Water Drop Falling Onto Tree on Every Tap Dhikr */}
+        {/* Visual Animated Water Drop Falling Onto Active Plant Stage */}
         <AnimatePresence>
           {waterDropTick > 0 ? (
             <motion.g
               key={`water-drop-${waterDropTick}`}
-              initial={{ y: 24, opacity: 0, scale: 0.7 }}
+              initial={{ y: 20, opacity: 0, scale: 0.7 }}
               animate={{
-                y: [24, 96, 146],
+                y:
+                  stageIndex === 0
+                    ? [20, 118, 198]
+                    : stageIndex === 1
+                      ? [20, 102, 162]
+                      : [20, 88, 134],
                 opacity: [0, 1, 0],
                 scale: [0.7, 1.12, 0.85],
               }}

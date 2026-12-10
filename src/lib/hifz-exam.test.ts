@@ -134,6 +134,8 @@ describe("Hifz exam generators", () => {
     expect(nextQ?.kind).toBe("next-ayah");
     expect(nextQ?.correctOptionId).toBe("67:2");
     expect(nextQ?.options).toHaveLength(4);
+    expect(nextQ?.options.every((o) => o.secondary === "")).toBe(true);
+    expect(nextQ?.options.find((o) => o.id === "67:2")?.revealLabel).toBe("Ayah 67:2");
 
     const surahQ = buildSpotterChallenge(SAMPLE_VERSES, ch, [], 0, 1);
     expect(surahQ?.kind).toBe("surah-identify");

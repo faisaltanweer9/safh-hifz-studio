@@ -279,13 +279,13 @@ export function calculateOasisProgress(totalDrops: number): OasisProgress {
   const dropsToNextTree = DROPS_PER_TREE - currentTreeDrops;
 
   let stageIndex = 0;
-  let stageTitle = "Sacred Seed";
+  let stageTitle = "First Seed";
   if (currentTreeDrops >= 8) {
     stageIndex = 3;
-    stageTitle = "Flowering Date Palm";
+    stageTitle = "Flowering Palm";
   } else if (currentTreeDrops >= 5) {
     stageIndex = 2;
-    stageTitle = "Young Oasis Sapling";
+    stageTitle = "Young Sapling";
   } else if (currentTreeDrops >= 2) {
     stageIndex = 1;
     stageTitle = "Nurtured Sprout";
@@ -301,14 +301,14 @@ export function calculateOasisProgress(totalDrops: number): OasisProgress {
     stageIndex,
     stageTitle,
     hadithCue:
-      "Every sincere dhikr, recitation, and memorized ayah nurtures a living tree in your Jannah Oasis.",
+      "A calm visual reflection of daily Hifz review, dhikr habits, and steady consistency.",
   };
 }
 
 export const OASIS_LEVEL_TIERS: OasisLevelTier[] = [
   {
     level: 1,
-    biomeTitle: "Seedling Sanctuary",
+    biomeTitle: "Quiet Seedling",
     minTrees: 0,
     minStreakDays: 0,
     forestRangeLabel: "Focal Tree",
@@ -329,14 +329,14 @@ export const OASIS_LEVEL_TIERS: OasisLevelTier[] = [
   },
   {
     level: 4,
-    biomeTitle: "Rawdah Paradise Forest",
+    biomeTitle: "Deep-Rooted Sanctuary",
     minTrees: 6,
     minStreakDays: 14,
     forestRangeLabel: "7–9 Forest Trees",
   },
   {
     level: 5,
-    biomeTitle: "Firdaus Eternal Garden",
+    biomeTitle: "Steadfast Canopy",
     minTrees: 10,
     minStreakDays: 21,
     forestRangeLabel: "10+ Full Forest",
@@ -361,12 +361,12 @@ export function getOasisForestSummary(
 
   const nextTier = OASIS_LEVEL_TIERS.find((t) => t.level === currentTier.level + 1);
   const nextLevelHint = nextTier
-    ? `Need ${Math.max(0, nextTier.minTrees - safeTrees)} more tree${
+    ? `Log ${Math.max(0, nextTier.minTrees - safeTrees)} more garden tree${
         nextTier.minTrees - safeTrees === 1 ? "" : "s"
-      } (or ${nextTier.minStreakDays}-day streak) to unlock Level ${nextTier.level} · ${
+      } (or ${nextTier.minStreakDays}-day streak) to reach Stage ${nextTier.level} · ${
         nextTier.biomeTitle
       }.`
-    : "Peak Level 5 Firdaus Eternal Garden unlocked — keep growing your Oasis!";
+    : "All 5 symbolic consistency stages reached — keep tending your daily revision cadence.";
 
   const tiers: OasisLevelTier[] = OASIS_LEVEL_TIERS.map((tier) => ({
     ...tier,
@@ -427,6 +427,93 @@ const JUZ_SUMMARY_RANGES: Array<[string, string]> = [
   ["Al-Mulk 1 — Al-Mursalat 50", "Tabarakalladhi"],
   ["An-Naba 1 — An-Nas 6", "'Amma Yatasa'alun"],
 ];
+
+export function normalizeCircleId(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return cleaned || "ramadan-khatam";
+}
+
+function formatCircleTitle(circleId: string): string {
+  return circleId
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+export function createOpenKhatamCircle(
+  id = "ramadan-khatam",
+  name?: string,
+  organizer = "Safh Community",
+): KhatamCircleState {
+  const safeId = normalizeCircleId(id);
+  const resolvedName = name?.trim() || formatCircleTitle(safeId) || "Ramadan Khatam Circle";
+
+  return {
+    id: safeId,
+    name: resolvedName,
+    organizer: organizer.trim() || "Safh Community",
+    subtitle: "Share this circle code or invite link so friends & family claim and finish all 30 Juz together.",
+    slices: JUZ_SUMMARY_RANGES.map(([range, label], idx) => {
+      const juz = idx + 1;
+      return {
+        juz,
+        label,
+        range,
+        startChapterId: getJuzStartChapterId(juz),
+        claimedBy: null,
+        status: "open",
+      };
+    }),
+  };
+}
+
+export function applyCircleSliceAction(
+  circle: KhatamCircleState,
+  input: {
+    action: "claim" | "complete" | "release";
+    juzNumber: number;
+    participantName?: string;
+  },
+): KhatamCircleState {
+  const safeJuz = Math.max(1, Math.min(30, Math.floor(input.juzNumber)));
+  const actor = input.participantName?.trim() || "Guest Memorizer";
+  const now = new Date().toISOString();
+
+  return {
+    ...circle,
+    slices: circle.slices.map((slice) => {
+      if (slice.juz !== safeJuz) return slice;
+      if (input.action === "claim") {
+        return {
+          ...slice,
+          claimedBy: actor,
+          status: "claimed",
+          updatedAt: now,
+        };
+      }
+      if (input.action === "complete") {
+        return {
+          ...slice,
+          claimedBy: slice.claimedBy || actor,
+          status: "completed",
+          updatedAt: now,
+        };
+      }
+      return {
+        ...slice,
+        claimedBy: null,
+        status: "open",
+        updatedAt: now,
+      };
+    }),
+  };
+}
 
 export function createSeededKhatamCircle(
   id = "ramadan-global-1447",

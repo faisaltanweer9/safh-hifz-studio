@@ -61,6 +61,11 @@ interface SafhExamViewProps {
   treesPlanted: number;
   totalDrops: number;
   onAddDrops: (delta: number, reason: string) => void;
+  onRecordExamConsistency?: (
+    sessionId: string,
+    attemptedCount: number,
+    summaryLabel: string,
+  ) => void;
   onExamAccuracyChange?: (accuracyPct: number) => void;
   onToggleImmersiveSession?: (active: boolean) => void;
   onNotice: (text: string, tone?: "success" | "error") => void;
@@ -123,6 +128,7 @@ export function SafhExamView({
   onSelectChapter,
   reviews = {},
   onAddDrops,
+  onRecordExamConsistency,
   onExamAccuracyChange,
   onToggleImmersiveSession,
   onNotice,
@@ -753,14 +759,29 @@ export function SafhExamView({
 
   const handleLogOasisConsistency = useCallback(() => {
     if (!sessionId || recordedSessions.includes(sessionId)) return;
+    if (sessionSummary.attemptedCount < 3) {
+      onNotice("Complete at least 3 questions in a session to earn +2 Oasis drops.", "error");
+      return;
+    }
     const nextRecorded = [...recordedSessions, sessionId];
     setRecordedSessions(nextRecorded);
     writeJsonStorage(RECORDED_SESSIONS_STORAGE_KEY, nextRecorded);
-    onAddDrops(
-      1,
-      `Logged ${SKILL_DISPLAY_NAMES[activeSkill]} consistency in ${currentChapter?.nameSimple ?? "Hifz practice"} (+1 drop)`,
-    );
-  }, [sessionId, recordedSessions, onAddDrops, activeSkill, currentChapter?.nameSimple]);
+    const label = `${SKILL_DISPLAY_NAMES[activeSkill]} in ${currentChapter?.nameSimple ?? "Hifz practice"} (${sessionSummary.attemptedCount} attempts)`;
+    if (onRecordExamConsistency) {
+      onRecordExamConsistency(sessionId, sessionSummary.attemptedCount, label);
+    } else {
+      onAddDrops(2, `Logged ${label} (+2 drops)`);
+    }
+  }, [
+    sessionId,
+    recordedSessions,
+    sessionSummary.attemptedCount,
+    onNotice,
+    activeSkill,
+    currentChapter?.nameSimple,
+    onRecordExamConsistency,
+    onAddDrops,
+  ]);
 
   // Loading & error boundary when verses cannot be loaded
   if (view === "session" && !verses.length && hifzError) {

@@ -599,6 +599,10 @@
   padding: 20px 40px 48px;
 }
 
+.mainContainerFocusWide {
+  padding: 0;
+}
+
 .contentFrame {
   width: 100%;
   max-width: var(--content-max-width);
@@ -617,6 +621,16 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+.focusCanvasWide {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
 
 .focusTopBar {

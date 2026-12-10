@@ -41,11 +41,36 @@ export function filterVisibleTreeSlots(
   slots: OasisTreeSlot[],
   cameraX: number,
   viewportWidth: number,
-  padding = 140,
+  padding = 160,
 ): OasisTreeSlot[] {
-  const minVisibleX = cameraX - padding;
-  const maxVisibleX = cameraX + viewportWidth + padding;
-  return slots.filter((s) => s.worldX >= minVisibleX && s.worldX <= maxVisibleX);
+  const n = slots.length;
+  if (n === 0) return [];
+  if (n <= 16) {
+    const minVisibleX = cameraX - padding;
+    const maxVisibleX = cameraX + viewportWidth + padding;
+    return slots.filter((s) => s.worldX >= minVisibleX && s.worldX <= maxVisibleX);
+  }
+
+  // O(log N + visible) binary search window with ±40px jitter margin for smooth 500+ tree performance
+  const minVisibleX = cameraX - padding - 40;
+  const maxVisibleX = cameraX + viewportWidth + padding + 40;
+
+  let lo = 0;
+  let hi = n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (slots[mid]!.worldX < minVisibleX) lo = mid + 1;
+    else hi = mid;
+  }
+  const startIdx = Math.max(0, lo - 1);
+
+  const visible: OasisTreeSlot[] = [];
+  for (let i = startIdx; i < n; i++) {
+    const s = slots[i]!;
+    if (s.worldX > maxVisibleX) break;
+    if (s.worldX >= minVisibleX) visible.push(s);
+  }
+  return visible;
 }
 
 /** Hit-tests pointer click against visible tree canopies/trunks in screen coordinates. */

@@ -1,0 +1,808 @@
+/* Jannah Oasis — One Day, One Tree Sanctuary UI
+   Midnight Sanctuary & Parchment Daylight semantic tokens */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  width: 100%;
+}
+
+.rootFullscreen {
+  gap: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* Top Section Bar: 4 Dedicated Experiences */
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tabGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabGroup::-webkit-scrollbar {
+  display: none;
+}
+
+.tabBtn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    background-color 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tabBtn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.tabBtnActive {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border-color: var(--border-interactive);
+}
+
+.tabBadge {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.streakMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.streakStrong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Panoramic Botanical Stage */
+.stageFrame {
+  position: relative;
+  width: 100%;
+  height: 460px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-navigation);
+}
+
+.stageFrameFullscreen {
+  height: 100vh;
+  height: 100dvh;
+  border-radius: 0;
+  border: none;
+}
+
+.canvasFill {
+  width: 100%;
+  height: 100%;
+}
+
+/* Minimal Floating Landscape Controls */
+.hudTop {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.envGroup,
+.hudRightGroup {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-button);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-interactive);
+  box-shadow: var(--shadow-floating);
+}
+
+.envBtn {
+  min-height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.envBtn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.envBtnActive {
+  background: var(--accent-primary);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.envBtnActive:hover {
+  background: var(--accent-hover);
+  color: var(--accent-ink);
+}
+
+.hudActionBtn {
+  min-height: 32px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.hudActionBtn:hover {
+  background: var(--bg-hover);
+}
+
+/* Fullscreen Caption Overlay */
+.fullscreenCaption {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  right: 18px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.fullscreenCaptionPill {
+  pointer-events: auto;
+  padding: 10px 14px;
+  border-radius: var(--radius-panel);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-interactive);
+  box-shadow: var(--shadow-floating);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fullscreenTitle {
+  font-family: var(--font-instrument-serif), Georgia, serif;
+  font-size: 1.3rem;
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.fullscreenSub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Editorial Info Below Today's Tree */
+.todayBody {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 4px;
+}
+
+.todayHeaderRow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.dateLabel {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+  margin-bottom: 4px;
+}
+
+.editorialHeading {
+  font-family: var(--font-instrument-serif), Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  line-height: 1.14;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.speciesArabic {
+  font-family: var(--font-noto-arabic), var(--font-uthmanic-hafs), serif;
+  font-size: 0.72em;
+  color: var(--text-muted);
+  margin-inline-start: 10px;
+}
+
+.stageSummaryBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.dropCounter {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.stageLabel {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+/* Calm Linear-style Hairline Progress Bar */
+.progressTrack {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  transition: width 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.progressFillComplete {
+  background: var(--status-success);
+}
+
+.completionBanner {
+  padding: 12px 16px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-success);
+  background: var(--status-success-soft);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.editorialRule {
+  height: 1px;
+  background: var(--border-subtle);
+  width: 100%;
+}
+
+.detailStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.detailItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.detailEyebrow {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.detailValue {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.detailNote {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.contribList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.contribChip {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.actionRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.primaryActionLink {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius-button);
+  background: var(--accent-primary);
+  color: var(--accent-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 150ms ease;
+}
+
+.primaryActionLink:hover {
+  background: var(--accent-hover);
+}
+
+.secondaryActionBtn {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-button);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-interactive);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.secondaryActionBtn:hover {
+  background: var(--bg-hover);
+}
+
+.secondaryActionBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* My Forest Controls & Inspector */
+.forestNavBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.forestNavGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.forestNavCounter {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+}
+
+.treeInspector {
+  padding: 18px 20px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.treeInspectorTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.treeMetaTag {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.emptyForestCard {
+  padding: 48px 24px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+/* Dhikr Sanctuary */
+.dhikrWrap {
+  max-width: 660px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.phraseTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.phraseBtn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.phraseBtnActive {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.dhikrCard {
+  padding: 28px 24px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+}
+
+.dhikrArabic {
+  font-family: var(--font-uthmanic-hafs), var(--font-noto-arabic), serif;
+  font-size: clamp(1.9rem, 4vw, 2.5rem);
+  line-height: 1.7;
+  color: var(--text-primary);
+  direction: rtl;
+}
+
+.dhikrTranslit {
+  font-size: 0.96rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.dhikrMeaning {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  max-width: 48ch;
+}
+
+.dhikrTapTarget {
+  width: 184px;
+  height: 184px;
+  border-radius: 999px;
+  border: 2px solid var(--border-accent);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.dhikrTapTarget:hover {
+  border-color: var(--accent-primary);
+  background: var(--bg-elevated);
+}
+
+.dhikrTapTarget:active {
+  transform: scale(0.97);
+}
+
+.dhikrCountBig {
+  font-size: 2.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.dhikrCountSub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.dhikrStatsRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.dhikrStatBox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dhikrHistoryList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dhikrHistoryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.honestyNote {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* Growth Journey */
+.journeyWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.journeySummaryGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.journeyMetric {
+  padding: 14px 16px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.journeyMetricValue {
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.calendarCell {
+  min-height: 36px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.calendarCellCompleted {
+  border-color: var(--border-success);
+  background: var(--status-success-soft);
+  color: var(--status-success);
+  font-weight: 600;
+}
+
+.calendarCellToday {
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.speciesGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.speciesCard {
+  padding: 12px 14px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.speciesCardLocked {
+  opacity: 0.56;
+}
+
+.chapterGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.posterModalPreview {
+  max-width: 340px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--border-interactive);
+}
+
+/* Tablet */
+@media (max-width: 1199px) {
+  .stageFrame {
+    height: 390px;
+  }
+
+  .stageFrameFullscreen {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .journeySummaryGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .speciesGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile (< 768px) */
+@media (max-width: 767px) {
+  .stageFrame {
+    height: 330px;
+    border-radius: 12px;
+  }
+
+  .stageFrameFullscreen {
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .hudTop {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+  }
+
+  .envBtn,
+  .hudActionBtn {
+    min-height: 44px;
+    padding: 0 9px;
+  }
+
+  .tabBtn {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+
+  .detailStrip {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .stageSummaryBlock {
+    align-items: flex-start;
+  }
+
+  .speciesGrid,
+  .chapterGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .primaryActionLink,
+  .secondaryActionBtn {
+    min-height: 44px;
+  }
+}

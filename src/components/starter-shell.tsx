@@ -13,10 +13,27 @@ import SafhCirclesView from "@/components/SafhCirclesView";
 import SafhExamView from "@/components/SafhExamView";
 import SafhHifzStudio from "@/components/SafhHifzStudio";
 import SafhOasisView from "@/components/SafhOasisView";
-import OasisPoCView from "@/components/oasis/OasisPoCView";
 import SafhRoomsView from "@/components/SafhRoomsView";
 import { normalizeRoomId } from "@/lib/hifz-rooms";
 import { getLocalDateKey } from "@/lib/hifz-analytics";
+import {
+  applyRewardEvent,
+  commitOasisMutation,
+  createFreshDailyState,
+  loadOrMigrateOasisState,
+  recordDhikrRepetition,
+  rolloverIfNewDay,
+  subscribeOasisCrossTab,
+  undoLastDhikrRepetition,
+} from "@/lib/oasis/daily-engine";
+import {
+  buildExamSessionEventId,
+  buildHifzSessionEventId,
+  buildKhatamJuzEventId,
+  buildRevisionBatchEventId,
+  type RewardEventInput,
+} from "@/lib/oasis/reward-policy";
+import type { OasisStateV2 } from "@/lib/oasis/types";
 import {
   applyCircleSliceAction,
   computeKhatamGoalPlan,
@@ -161,9 +178,9 @@ export default function StarterShell() {
   );
   const [reviews, setReviews] = useState<Record<string, VerseReviewRecord>>({});
   const [shellFocusMode, setShellFocusMode] = useState(false);
-  const [totalDrops, setTotalDrops] = useState(0);
+  const [oasisState, setOasisState] = useState<OasisStateV2>(() => createFreshDailyState());
+  const [waterPulseKey, setWaterPulseKey] = useState(0);
   const [streakDays, setStreakDays] = useState(0);
-  const [streakCompletedToday, setStreakCompletedToday] = useState(false);
   const [khatamTargetDays, setKhatamTargetDays] = useState(10);
   const [circlesTab, setCirclesTab] = useState<"rooms" | "khatam">("rooms");
   const [oasisTab, setOasisTab] = useState<"sanctuary" | "analytics">("sanctuary");
@@ -208,20 +225,12 @@ export default function StarterShell() {
         setReviews(JSON.parse(savedReviews) as Record<string, VerseReviewRecord>);
       }
 
-      const savedDrops = localStorage.getItem(STORAGE_KEYS.drops);
-      if (savedDrops && Number.isFinite(Number(savedDrops))) {
-        setTotalDrops(Math.max(0, Math.floor(Number(savedDrops))));
-      }
+      const hydratedOasis = loadOrMigrateOasisState(new Date());
+      setOasisState(hydratedOasis);
 
       const savedStreak = localStorage.getItem(STORAGE_KEYS.streak);
       if (savedStreak && Number.isFinite(Number(savedStreak))) {
         setStreakDays(Math.max(0, Math.floor(Number(savedStreak))));
-      }
-
-      const todayKey = getLocalDateKey();
-      const savedStreakDate = localStorage.getItem(STORAGE_KEYS.streakDate);
-      if (savedStreakDate === todayKey) {
-        setStreakCompletedToday(true);
       }
 
       const savedKhatamDays = localStorage.getItem(STORAGE_KEYS.khatamDays);
@@ -302,11 +311,30 @@ export default function StarterShell() {
   }, []);
 
   useEffect(() => {
+    const unsubscribe = subscribeOasisCrossTab((remote) => {
+      setOasisState(remote);
+    });
+    const checkRollover = () => {
+      setOasisState((prev) => rolloverIfNewDay(prev, new Date()));
+    };
+    const handleVisibility = () => {
+      if (!document.hidden) checkRollover();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    const interval = window.setInterval(checkRollover, 60_000);
+    return () => {
+      unsubscribe();
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
     if (route === "oasis" && typeof window !== "undefined") {
       const tabParam = new URLSearchParams(window.location.search).get("tab");
       setOasisTab(tabParam === "analytics" ? "analytics" : "sanctuary");
     }
-    if (!pathname.startsWith("/oasis/poc") && route !== "exam" && route !== "home") {
+    if (route !== "oasis" && route !== "exam" && route !== "home") {
       setShellFocusMode(false);
     }
   }, [route, pathname]);
@@ -377,7 +405,7 @@ export default function StarterShell() {
 
   const markDailyStreakActive = (): number => {
     const todayKey = getLocalDateKey();
-    let alreadyLogged = streakCompletedToday;
+    let alreadyLogged = false;
     try {
       if (localStorage.getItem(STORAGE_KEYS.streakDate) === todayKey) {
         alreadyLogged = true;
@@ -386,14 +414,10 @@ export default function StarterShell() {
       // Ignore
     }
     if (alreadyLogged) {
-      if (!streakCompletedToday) {
-        setStreakCompletedToday(true);
-      }
       return streakDays;
     }
     const nextStreak = streakDays + 1;
     setStreakDays(nextStreak);
-    setStreakCompletedToday(true);
     try {
       localStorage.setItem(STORAGE_KEYS.streak, String(nextStreak));
       localStorage.setItem(STORAGE_KEYS.streakDate, todayKey);
@@ -419,29 +443,83 @@ export default function StarterShell() {
     });
   };
 
-  const handleAddDrops = (drops: number, label: string) => {
-    setTotalDrops((prev) => {
-      const next = prev + drops;
-      try {
-        localStorage.setItem(STORAGE_KEYS.drops, String(next));
-      } catch {
-        // Ignore
-      }
-      return next;
-    });
-    if (drops > 0) {
+  const awardOasisEvent = (
+    event: RewardEventInput,
+    successNotice?: string,
+    countAsQuranActivity = true,
+  ) => {
+    if (countAsQuranActivity) {
       markDailyStreakActive();
       recordDailyActivity(1);
     }
-    pushNotice(label, "success");
+    void commitOasisMutation((latest) => {
+      const result = applyRewardEvent(latest, event, new Date());
+      return { state: result.state, meta: result };
+    }).then(({ state, meta }) => {
+      setOasisState(state);
+      if (meta.awardedDrops > 0) {
+        setWaterPulseKey((k) => k + 1);
+      }
+      if (!meta.duplicate && meta.ineligible) {
+        pushNotice("Complete the minimum activity requirement before logging Oasis progress.", "error");
+        return;
+      }
+      if (!meta.duplicate && successNotice) {
+        pushNotice(
+          meta.awardedDrops > 0
+            ? successNotice
+            : `${event.summaryLabel} recorded (Today's tree is already 10/10).`,
+          "success",
+        );
+      }
+    });
   };
 
-  const handleCompleteStreak = () => {
-    if (streakCompletedToday) return;
-    const nextStreak = markDailyStreakActive();
-    handleAddDrops(
-      2,
-      `Masha'Allah! ${nextStreak}-day streak completed (+2 Barakah Drops & your Oasis forest grows!)`,
+  const handleSelectDhikrPhrase = (phraseId: string) => {
+    void commitOasisMutation((latest) => ({
+      state: {
+        ...latest,
+        dhikr: { ...latest.dhikr, selectedPhraseId: phraseId },
+      },
+      meta: null,
+    })).then(({ state }) => setOasisState(state));
+  };
+
+  const handleTapDhikr = () => {
+    void commitOasisMutation((latest) => {
+      const res = recordDhikrRepetition(latest, latest.dhikr.selectedPhraseId, new Date());
+      return { state: res.state, meta: res };
+    }).then(({ state, meta }) => {
+      setOasisState(state);
+      if (meta.awardedDrops > 0) {
+        setWaterPulseKey((k) => k + 1);
+        pushNotice(
+          "33 repetitions completed (+1 daily tree drop in Jannah Oasis).",
+          "success",
+        );
+      }
+    });
+  };
+
+  const handleUndoDhikr = () => {
+    void commitOasisMutation((latest) => ({
+      state: undoLastDhikrRepetition(latest),
+      meta: null,
+    })).then(({ state }) => setOasisState(state));
+  };
+
+  const handleLegacyExamDrops = (drops: number, label: string) => {
+    if (drops <= 0) return;
+    const todayKey = getLocalDateKey();
+    awardOasisEvent(
+      {
+        eventId: buildExamSessionEventId(`compat-${todayKey}-${label.slice(0, 24)}`),
+        category: "exam",
+        meaningfulUnits: 3,
+        summaryLabel: label,
+      },
+      label,
+      true,
     );
   };
 
@@ -479,25 +557,41 @@ export default function StarterShell() {
     );
     const updatedRecord: VerseReviewRecord = { ...record, verseKey };
 
-    setReviews((prev) => {
-      const next = { ...prev, [verseKey]: updatedRecord };
-      try {
-        localStorage.setItem(STORAGE_KEYS.reviews, JSON.stringify(next));
-      } catch {
-        // Ignore
-      }
-      return next;
-    });
+    const nextReviews = { ...reviews, [verseKey]: updatedRecord };
+    setReviews(nextReviews);
+    try {
+      localStorage.setItem(STORAGE_KEYS.reviews, JSON.stringify(nextReviews));
+    } catch {
+      // Ignore
+    }
+
+    const todayKey = getLocalDateKey();
+    const ratedTodayCount = Object.values(nextReviews).filter(
+      (r) => r.lastRatedAt.slice(0, 10) === todayKey,
+    ).length;
 
     if (dropsEarned > 0) {
       const [chStr, vStr] = verseKey.split(":");
       if (rating === "good" || rating === "mastered") {
         logReadingSessionIfSignedIn(Number(chStr) || 1, Number(vStr) || 1);
       }
-      handleAddDrops(
-        dropsEarned,
-        `${verseKey} rated "${rating}" (next review in ${updatedRecord.intervalDays}d · +${dropsEarned} Oasis drop${dropsEarned > 1 ? "s" : ""})`,
-      );
+      markDailyStreakActive();
+      recordDailyActivity(1);
+      if (ratedTodayCount >= 2) {
+        const batchIdx = Math.floor((ratedTodayCount - 2) / 4);
+        awardOasisEvent(
+          {
+            eventId: buildRevisionBatchEventId(todayKey, `batch-${batchIdx}`),
+            category: "revision",
+            meaningfulUnits: ratedTodayCount,
+            summaryLabel: `Revision session (${ratedTodayCount} ayahs)`,
+          },
+          `${verseKey} rated "${rating}" · Revision milestone (+2 daily Oasis drops)`,
+          false,
+        );
+      } else {
+        pushNotice(`${verseKey} rated "${rating}" (next review in ${updatedRecord.intervalDays}d).`, "success");
+      }
     } else {
       recordDailyActivity(1);
       pushNotice(`${verseKey} scheduled for quick re-test tomorrow.`, "success");
@@ -602,9 +696,15 @@ export default function StarterShell() {
       circleName: activeCircle.name,
     });
     logReadingSessionIfSignedIn(getJuzStartChapterId(juzNumber), 1);
-    handleAddDrops(
-      3,
-      `Masha'Allah! Juz ${juzNumber} completed (+3 Oasis drops & Khatam progress synced!)`,
+    awardOasisEvent(
+      {
+        eventId: buildKhatamJuzEventId(activeCircle.id, juzNumber),
+        category: "khatam",
+        meaningfulUnits: 1,
+        summaryLabel: `Juz ${juzNumber} completed`,
+      },
+      `Masha'Allah! Juz ${juzNumber} completed (+3 daily Oasis drops & Khatam progress synced!)`,
+      true,
     );
   };
 
@@ -899,7 +999,8 @@ export default function StarterShell() {
     await submitJson("/api/preferences", "POST", { payload });
   };
 
-  const treesPlanted = Math.floor(totalDrops / 10);
+  const treesPlanted = oasisState.completedTrees.length;
+  const totalDrops = oasisState.today.drops;
   const masteredCount = Object.values(reviews).filter((r) => r.masteryPercent >= 80).length;
   const activeSurahTitle =
     RAMADAN_HIFZ_PRESETS.find((p) => p.chapterId === activeHifzChapterId)?.title ??
@@ -1244,7 +1345,19 @@ export default function StarterShell() {
           reviews={reviews}
           treesPlanted={treesPlanted}
           totalDrops={totalDrops}
-          onAddDrops={handleAddDrops}
+          onAddDrops={handleLegacyExamDrops}
+          onRecordExamConsistency={(sessId, attemptsCount, label) => {
+            awardOasisEvent(
+              {
+                eventId: buildExamSessionEventId(sessId),
+                category: "exam",
+                meaningfulUnits: attemptsCount,
+                summaryLabel: label,
+              },
+              `${label} logged (+2 daily Oasis drops)`,
+              true,
+            );
+          }}
           onExamAccuracyChange={setExamAccuracy}
           onToggleImmersiveSession={setShellFocusMode}
           onNotice={pushNotice}
@@ -1253,55 +1366,51 @@ export default function StarterShell() {
       );
     }
 
-    if (route === "oasis" && pathname.startsWith("/oasis/poc")) {
-      return (
-        <OasisPoCView
-          totalDrops={totalDrops}
-          streakDays={streakDays}
-          onToggleFullscreen={setShellFocusMode}
-        />
-      );
-    }
-
     if (route === "oasis") {
+      const showFullscreenSanctuary = oasisTab === "sanctuary" && shellFocusMode;
       return (
         <div className={styles.studioStack}>
-          <div className={styles.segmentedRow}>
-            <button
-              type="button"
-              onClick={() => setOasisTab("sanctuary")}
-              className={`${styles.segBtn} ${
-                oasisTab === "sanctuary" ? styles.segBtnActive : ""
-              }`}
-            >
-              Jannah Oasis &amp; Milestones
-            </button>
-            <button
-              type="button"
-              onClick={() => setOasisTab("analytics")}
-              className={`${styles.segBtn} ${
-                oasisTab === "analytics" ? styles.segBtnActive : ""
-              }`}
-            >
-              Quran &amp; 30-Juz Heatmap
-            </button>
-            <Link href="/oasis/poc" className={styles.segBtn}>
-              Botanical PoC (v4)
-            </Link>
-          </div>
+          {!showFullscreenSanctuary ? (
+            <div className={styles.segmentedRow}>
+              <button
+                type="button"
+                onClick={() => setOasisTab("sanctuary")}
+                className={`${styles.segBtn} ${
+                  oasisTab === "sanctuary" ? styles.segBtnActive : ""
+                }`}
+              >
+                Jannah Oasis &amp; Milestones
+              </button>
+              <button
+                type="button"
+                onClick={() => setOasisTab("analytics")}
+                className={`${styles.segBtn} ${
+                  oasisTab === "analytics" ? styles.segBtnActive : ""
+                }`}
+              >
+                Quran &amp; 30-Juz Heatmap
+              </button>
+            </div>
+          ) : null}
 
           {oasisTab === "sanctuary" ? (
             <SafhOasisView
-              totalDrops={totalDrops}
-              masteredCount={masteredCount}
-              streakDays={streakDays}
-              streakCompletedToday={streakCompletedToday}
-              onCompleteStreak={handleCompleteStreak}
+              oasisState={oasisState}
+              theme={theme}
+              waterPulseKey={waterPulseKey}
+              masteredAyahs={masteredCount}
               activeSurahTitle={activeSurahTitle}
-              circleCompletedCount={circleStats.completed}
-              onAddDrops={handleAddDrops}
-              onNotice={pushNotice}
-              stylesMap={styles}
+              circleJuzCompleted={circleStats.completed}
+              fullscreen={showFullscreenSanctuary}
+              onFullscreenChange={setShellFocusMode}
+              onSelectDhikrPhrase={handleSelectDhikrPhrase}
+              onTapDhikr={handleTapDhikr}
+              onUndoDhikr={handleUndoDhikr}
+              onOpenQuranAnalytics={() => {
+                setShellFocusMode(false);
+                setOasisTab("analytics");
+              }}
+              onNotice={(msg) => pushNotice(msg, "success")}
             />
           ) : (
             <SafhAnalyticsView
@@ -1449,13 +1558,24 @@ export default function StarterShell() {
         onRateVerse={handleRateVerse}
         totalDrops={totalDrops}
         treesPlanted={treesPlanted}
-        streakDays={streakDays}
+        streakDays={oasisState.treeStreak.current}
         directedJuzNumber={khatamPlan.directedJuz?.juz ?? null}
         isLoggedIn={Boolean(data?.isLoggedIn)}
         remoteNotes={data?.notes?.items ?? []}
         isQuietCanvas={shellFocusMode}
         onToggleQuietCanvas={setShellFocusMode}
-        onRecordSessionConsistency={(label, drops) => handleAddDrops(drops, label)}
+        onRecordSessionConsistency={(label, ayahsStudied, sessionKey) => {
+          awardOasisEvent(
+            {
+              eventId: buildHifzSessionEventId(getLocalDateKey(), activeHifzChapterId, sessionKey),
+              category: "hifz",
+              meaningfulUnits: ayahsStudied,
+              summaryLabel: `Hifz Studio session (${ayahsStudied} ayahs)`,
+            },
+            label,
+            true,
+          );
+        }}
         onSaveBookmark={handleSaveStudioBookmark}
         onSaveNote={handleSaveStudioNote}
         onNotice={pushNotice}
@@ -1515,7 +1635,8 @@ export default function StarterShell() {
       onOpenProgress={() => setOasisTab("analytics")}
       onOpenSearch={handleOpenSearch}
       focusMode={shellFocusMode}
-      suppressFocusTopBar={route === "exam"}
+      wideFocusMode={route === "oasis" && oasisTab === "sanctuary"}
+      suppressFocusTopBar={route === "exam" || (route === "oasis" && oasisTab === "sanctuary")}
       onFocusModeChange={setShellFocusMode}
       noticeBanner={
         notice ? (

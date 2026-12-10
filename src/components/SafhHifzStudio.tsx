@@ -84,7 +84,11 @@ interface SafhHifzStudioProps {
   remoteNotes?: Array<{ id: string | null; ranges: string[]; body: string }>;
   isQuietCanvas?: boolean;
   onToggleQuietCanvas?: (next: boolean) => void;
-  onRecordSessionConsistency?: (label: string, drops: number) => void;
+  onRecordSessionConsistency?: (
+    label: string,
+    ayahsStudied: number,
+    sessionKey: string,
+  ) => void;
   onSaveBookmark: (chapterNumber: number, verseNumber: number) => Promise<void>;
   onSaveNote?: (verseKey: string, body: string) => Promise<boolean>;
   onNotice: (message: string, type?: "success" | "error") => void;
@@ -1095,11 +1099,12 @@ export default function SafhHifzStudio({
   };
 
   const handleRecordConsistencyOnce = () => {
-    if (consistencyLogged || guidedOutcome.ayahsStudied === 0) return;
+    if (consistencyLogged || guidedOutcome.ayahsStudied < 2) return;
     setConsistencyLogged(true);
     onRecordSessionConsistency?.(
-      `Guided Hifz session logged (${guidedOutcome.ayahsStudied} ayahs studied · ${guidedOutcome.independentRecalls} independent recalls).`,
-      guidedOutcome.independentRecalls > 0 ? 2 : 1,
+      `Guided Hifz session logged (${guidedOutcome.ayahsStudied} ayahs studied · ${guidedOutcome.independentRecalls} independent recalls · +2 Oasis drops).`,
+      guidedOutcome.ayahsStudied,
+      guidedSessionId || `${activeChapterId}-${rangeStart}-${rangeEnd}`,
     );
   };
 

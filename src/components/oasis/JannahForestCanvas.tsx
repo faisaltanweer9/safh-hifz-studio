@@ -31,6 +31,7 @@ interface JannahForestCanvasProps {
   slots: OasisTreeSlot[];
   selectedSlotIndex: number;
   environment: OasisEnvironmentMode;
+  viewMode?: "today" | "forest";
   waterSignal?: { key: number; slotIndex: number; growMorph: boolean } | null;
   focusRequest?: { key: number; slotIndex: number } | null;
   onSelectTree: (slotIndex: number) => void;
@@ -43,6 +44,7 @@ export default function JannahForestCanvas({
   slots,
   selectedSlotIndex,
   environment,
+  viewMode = "forest",
   waterSignal = null,
   focusRequest = null,
   onSelectTree,
@@ -63,6 +65,7 @@ export default function JannahForestCanvas({
     slots,
     selectedSlotIndex,
     environment,
+    viewMode,
     onSelectTree,
     onTelemetrySample,
   });
@@ -72,10 +75,11 @@ export default function JannahForestCanvas({
       slots,
       selectedSlotIndex,
       environment,
+      viewMode,
       onSelectTree,
       onTelemetrySample,
     };
-  }, [slots, selectedSlotIndex, environment, onSelectTree, onTelemetrySample]);
+  }, [slots, selectedSlotIndex, environment, viewMode, onSelectTree, onTelemetrySample]);
 
   // Focus selected tree smoothly when requested externally
   useEffect(() => {
@@ -131,7 +135,7 @@ export default function JannahForestCanvas({
       }
       sizeRef.current = { width, height, dpr };
 
-      if (!initialFramedRef.current) {
+      if (!initialFramedRef.current || propsRef.current.viewMode === "today") {
         initialFramedRef.current = true;
         const { slots: curSlots, selectedSlotIndex: sel } = propsRef.current;
         const bounds = computeCameraBounds(curSlots, width);
@@ -217,7 +221,7 @@ export default function JannahForestCanvas({
             swayOffset,
             isSelected: slot.slotIndex === curSelected,
             growthPulse: isActiveGrowTarget ? growthPulse : 0,
-            treeSeed: slot.seed,
+            variationSeed: slot.variationSeed,
           },
         );
       }
@@ -326,22 +330,28 @@ export default function JannahForestCanvas({
         swayOffset: 0,
         isSelected: slot.slotIndex === selectedSlotIndex,
         growthPulse: 0,
-        treeSeed: slot.seed,
+        variationSeed: slot.variationSeed,
       });
     }
   }, [slots, selectedSlotIndex, environment]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (viewMode === "today") return;
     e.currentTarget.setPointerCapture(e.pointerId);
     controllerRef.current.beginDrag(e.clientX);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (viewMode === "today") return;
     const bounds = computeCameraBounds(slots, sizeRef.current.width);
     controllerRef.current.moveDrag(e.clientX, bounds);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (viewMode === "today") {
+      if (slots[0]) onSelectTree(slots[0].slotIndex);
+      return;
+    }
     const ctrl = controllerRef.current;
     const bounds = computeCameraBounds(slots, sizeRef.current.width);
     const wasClick = ctrl.endDrag(bounds);
@@ -361,6 +371,7 @@ export default function JannahForestCanvas({
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    if (viewMode === "today") return;
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) {
       e.preventDefault();
       const delta = Math.abs(e.deltaX) > 0 ? e.deltaX : e.deltaY;
@@ -370,6 +381,7 @@ export default function JannahForestCanvas({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (viewMode === "today") return;
     const bounds = computeCameraBounds(slots, sizeRef.current.width);
     if (e.key === "ArrowLeft") {
       e.preventDefault();
@@ -427,7 +439,7 @@ export default function JannahForestCanvas({
           height: "100%",
           display: "block",
           touchAction: "pan-y",
-          cursor: "grab",
+          cursor: viewMode === "today" ? "pointer" : "grab",
         }}
       />
     </div>

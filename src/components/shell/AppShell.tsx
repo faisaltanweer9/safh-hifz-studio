@@ -24,6 +24,7 @@ interface AppShellProps {
   onOpenProgress: () => void;
   onOpenSearch: (query: string) => void;
   focusMode?: boolean;
+  wideFocusMode?: boolean;
   suppressFocusTopBar?: boolean;
   onFocusModeChange?: (next: boolean) => void;
   noticeBanner?: React.ReactNode;
@@ -44,6 +45,7 @@ export default function AppShell({
   onOpenProgress,
   onOpenSearch,
   focusMode: controlledFocusMode,
+  wideFocusMode = false,
   suppressFocusTopBar = false,
   onFocusModeChange,
   noticeBanner,
@@ -178,11 +180,23 @@ export default function AppShell({
 
           <main
             className={`${shellStyles.mainContainer} ${
-              focusMode ? shellStyles.mainContainerFocus : ""
+              focusMode
+                ? wideFocusMode
+                  ? shellStyles.mainContainerFocusWide
+                  : shellStyles.mainContainerFocus
+                : ""
             }`}
           >
             {/* Single persistent inner wrapper preserves learning/audio state across Focus toggles */}
-            <div className={focusMode ? shellStyles.focusCanvas : shellStyles.contentFrame}>
+            <div
+              className={
+                focusMode
+                  ? wideFocusMode
+                    ? shellStyles.focusCanvasWide
+                    : shellStyles.focusCanvas
+                  : shellStyles.contentFrame
+              }
+            >
               {focusMode && !suppressFocusTopBar ? (
                 <div className={shellStyles.focusTopBar}>
                   <span className={shellStyles.focusStatusHint}>

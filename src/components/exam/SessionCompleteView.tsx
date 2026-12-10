@@ -80,17 +80,22 @@ export function SessionCompleteView({
             type="button"
             className={styles.secondaryBtn}
             onClick={onLogOasisConsistency}
-            disabled={oasisLogged}
+            disabled={oasisLogged || summary.attemptedCount < 3}
           >
             {oasisLogged ? (
               <>
                 <CheckCircle2 size={16} />
-                Consistency logged (+1)
+                Consistency logged (+2)
+              </>
+            ) : summary.attemptedCount < 3 ? (
+              <>
+                <Sprout size={16} />
+                Complete 3+ exercises for Oasis (+2)
               </>
             ) : (
               <>
                 <Sprout size={16} />
-                Log practice consistency (+1)
+                Log practice consistency (+2)
               </>
             )}
           </button>

@@ -1,8 +1,11 @@
 import type {
   GrowthChapterInfo,
   GrowthStageInfo,
+  OasisCompletedTreeRecord,
+  OasisContributions,
   OasisSpeciesId,
   OasisSpeciesInfo,
+  OasisTodayTreeState,
   OasisTreeSlot,
   OasisV4Metrics,
 } from "./types";
@@ -37,11 +40,11 @@ export const GROWTH_CHAPTERS: GrowthChapterInfo[] = [
   },
   {
     id: 4,
-    title: "Rooted Sanctuary Tree",
+    title: "Jannah Tree",
     rangeLabel: "Stage 10/10",
     minLevel: 10,
     maxLevel: 10,
-    stagesLabel: "Rooted in your continuous landscape",
+    stagesLabel: "Rooted in your permanent forest",
   },
 ];
 
@@ -69,7 +72,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     ayahOrHadith:
       "مَنْ قَالَ: سُبْحَانَ اللَّهِ الْعَظِيمِ وَبِحَمْدِهِ غُرِسَتْ لَهُ نَخْلَةٌ فِي الْجَنَّةِ",
     reflectionEn:
-      "A symbol of tall endurance and steady remembrance reflected in daily Quran consistency.",
+      "A tall date palm symbolizing patient steadiness cultivated day by day.",
     accentHex: "#D4A853",
   },
   {
@@ -80,7 +83,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Surah Ar-Rahman (55:68)",
     ayahOrHadith: "فِيهِمَا فَاكِهَةٌ وَنَخْلٌ وَرُمَّانٌ",
     reflectionEn:
-      "Inspired by Ar-Rahman's imagery of abundant fruitfulness following patient cultivation.",
+      "Inspired by Surah Ar-Rahman's imagery of orchard abundance.",
     accentHex: "#E57373",
   },
   {
@@ -92,7 +95,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     ayahOrHadith:
       "يُوقَدُ مِن شَجَرَةٍ مُّبَارَكَةٍ زَيْتُونَةٍ لَّا شَرْقِيَّةٍ وَلَا غَرْبِيَّةٍ",
     reflectionEn:
-      "Balanced and steady, reflecting clarity built through quiet daily revision.",
+      "Balanced and evergreen, reflecting clarity built through regular revision.",
     accentHex: "#4ADE80",
   },
   {
@@ -103,7 +106,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Surah An-Naba (78:31-32)",
     ayahOrHadith: "إِنَّ لِلْمُتَّقِينَ مَفَازًا • حَدَائِقَ وَأَعْنَابًا",
     reflectionEn:
-      "Arched shade beside flowing water reminding you to link consecutive passages cleanly.",
+      "Arched trellis shade beside calm water reminding you to connect consecutive passages.",
     accentHex: "#C084FC",
   },
   {
@@ -114,7 +117,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Surah An-Najm (53:14-15)",
     ayahOrHadith: "عِندَ سِدْرَةِ الْمُنتَهَىٰ • عِندَهَا جَنَّةُ الْمَأْوَىٰ",
     reflectionEn:
-      "Broad branching structure symbolizing calm stillness and focused contemplation.",
+      "Broad branching structure inviting stillness and focused contemplation.",
     accentHex: "#2DD4BF",
   },
   {
@@ -125,7 +128,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Surah At-Tin (95:1)",
     ayahOrHadith: "وَالتِّينِ وَالزَّيْتُونِ",
     reflectionEn:
-      "A reminder of patient seasonal maturity across sustained Hifz cycles.",
+      "A reminder of patient maturity across sustained Hifz cycles.",
     accentHex: "#A78BFA",
   },
   {
@@ -136,7 +139,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Surah Al-Waqi'ah (56:29)",
     ayahOrHadith: "وَطَلْحٍ مَّنضُودٍ",
     reflectionEn:
-      "Layered umbrella boughs honoring structured, repeatable daily study.",
+      "Wide layered acacia boughs honoring steady daily study rhythm.",
     accentHex: "#FBBF24",
   },
   {
@@ -159,7 +162,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     ayahOrHadith:
       "وَظِلٍّ مَّمْدُودٍ • إِنَّ فِي الْجَنَّةِ لَشَجَرَةً يَسِيرُ الرَّاكِبُ فِي ظِلِّهَا مِائَةَ عَامٍ",
     reflectionEn:
-      "Long weeping boughs echoing unbroken calm over extended revision streaks.",
+      "Long cascading boughs echoing calm unbroken study consistency.",
     accentHex: "#10B981",
   },
   {
@@ -170,7 +173,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Surah Al-Insan (76:5)",
     ayahOrHadith: "إِنَّ الْأَبْرَارَ يَشْرَبُونَ مِن كَأْسٍ كَانَ مِزَاجُهَا كَافُورًا",
     reflectionEn:
-      "Cool pale bark and serene blossoms beside clear sanctuary water.",
+      "Pale silver bark and cool white blossoms beside clear water.",
     accentHex: "#7DD3FC",
   },
   {
@@ -193,7 +196,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Surah Al-Waqi'ah (56:89)",
     ayahOrHadith: "فَرَوْحٌ وَرَيْحَانٌ وَجَنَّتُ نَعِيمٍ",
     reflectionEn:
-      "Sculpted fragrant shrub symbolizing calm steadiness of heart and memory.",
+      "Sculpted fragrant shrub symbolizing calm steadiness of heart.",
     accentHex: "#38BDF8",
   },
   {
@@ -204,7 +207,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Surah Ar-Rahman (55:48)",
     ayahOrHadith: "ذَوَاتَا أَفْنَانٍ",
     reflectionEn:
-      "Twin upright evergreens representing Sabaq paired with Sabqi revision.",
+      "Twin evergreens representing new memorisation paired with steady revision.",
     accentHex: "#22C55E",
   },
   {
@@ -216,7 +219,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     ayahOrHadith:
       "أَنَّ الْجَنَّةَ طَيِّبَةُ التُّرْبَةِ عَذْبَةُ الْمَاءِ • وَأَنَّ غِرَاسَهَا سُبْحَانَ اللَّهِ وَالْحَمْدُ لِلَّهِ وَلَا إِلَهَ إِلَّا اللَّهُ وَاللَّهُ أَكْبَرُ",
     reflectionEn:
-      "Warm sunlit fronds honoring mindful pauses throughout the day.",
+      "Warm golden palm fronds honoring mindful remembrance pauses.",
     accentHex: "#EAB308",
   },
   {
@@ -228,10 +231,25 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     ayahOrHadith:
       "الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ طُوبَىٰ لَهُمْ وَحُسْنُ مَآبٍ",
     reflectionEn:
-      "The fifteen-species cycle capstone reflecting deep cumulative consistency.",
+      "Broad sunlit canopy marking each fifteen-species forest cycle.",
     accentHex: "#F59E0B",
   },
 ];
+
+export function getSpeciesById(id: OasisSpeciesId): OasisSpeciesInfo {
+  return (
+    OASIS_SPECIES_CATALOG.find((s) => s.id === id) ?? OASIS_SPECIES_CATALOG[0]!
+  );
+}
+
+export function hashStringSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 10000) / 10000;
+}
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -271,7 +289,6 @@ function shuffledCycleOrder(cycle: number, len: number): number[] {
   return order;
 }
 
-/** Deterministic O(1) species mapper matching Flutter GardenScreen cycle anti-repeat rules. */
 export function getTreeSpeciesForSlot(slotIndex: number): OasisSpeciesInfo {
   const len = OASIS_SPECIES_CATALOG.length;
   if (slotIndex < 0) return OASIS_SPECIES_CATALOG[0]!;
@@ -292,77 +309,112 @@ export function formatRomanTier(tier: number): string {
   return `T${tier}`;
 }
 
-export function getGrowthMetrics(plantedDrops: number): OasisV4Metrics {
-  const safeDrops = Math.max(0, Math.floor(plantedDrops));
-  const plantedTreesCount = Math.floor(safeDrops / OASIS_DROPS_PER_TREE);
-  const activeDropsInCurrentTree =
-    safeDrops === 0 ? 0 : safeDrops % OASIS_DROPS_PER_TREE;
-  const currentStage = Math.min(OASIS_MAX_STAGE, activeDropsInCurrentTree);
+export function getGrowthMetrics(dropsInTree: number): OasisV4Metrics {
+  const clampedDrops = Math.max(0, Math.min(OASIS_DROPS_PER_TREE, Math.floor(dropsInTree)));
+  const currentStage = clampedDrops;
   const currentStageInfo = GROWTH_STAGES[currentStage] ?? GROWTH_STAGES[0]!;
   const nextStageInfo =
     GROWTH_STAGES[Math.min(OASIS_MAX_STAGE, currentStage + 1)] ??
     GROWTH_STAGES[OASIS_MAX_STAGE]!;
 
   return {
-    plantedDrops: safeDrops,
-    plantedTreesCount,
-    activeDropsInCurrentTree,
+    plantedDrops: clampedDrops,
+    plantedTreesCount: clampedDrops >= OASIS_DROPS_PER_TREE ? 1 : 0,
+    activeDropsInCurrentTree: clampedDrops,
     dropsPerTree: OASIS_DROPS_PER_TREE,
     currentStage,
     currentStageInfo,
     nextStageInfo,
-    progressRatio: activeDropsInCurrentTree / OASIS_DROPS_PER_TREE,
-    dropsRemainingForTree: OASIS_DROPS_PER_TREE - activeDropsInCurrentTree,
+    progressRatio: clampedDrops / OASIS_DROPS_PER_TREE,
+    dropsRemainingForTree: OASIS_DROPS_PER_TREE - clampedDrops,
   };
 }
 
-export const TREE_WORLD_SPACING = 175;
-export const TREE_WORLD_LEFT_PADDING = 130;
+export const TREE_WORLD_SPACING = 190;
+export const TREE_WORLD_LEFT_PADDING = 150;
+
+export function emptyContributions(): OasisContributions {
+  return {
+    hifz: 0,
+    revision: 0,
+    exam: 0,
+    dhikr: 0,
+    khatam: 0,
+    legacy: 0,
+  };
+}
+
+export function formatOasisCalendarDate(dateKey: string): string {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  if (!y || !m || !d) return dateKey;
+  const date = new Date(y, m - 1, d);
+  return date.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+/** Builds a centered single-tree slot exclusively for the Today's Tree viewport. */
+export function buildSingleTodayTreeSlot(today: OasisTodayTreeState): OasisTreeSlot {
+  const species = getSpeciesById(today.speciesId);
+  return {
+    slotIndex: 0,
+    treeId: today.completedTreeId ?? `daily:${today.date}`,
+    treeNumber: 1,
+    species,
+    tier: 1,
+    tierRoman: "I",
+    status: today.completed ? "rooted" : "growing",
+    isLegacy: false,
+    completionDate: today.completed ? today.date : null,
+    stage: Math.max(0, Math.min(OASIS_MAX_STAGE, today.drops)),
+    dropsInTree: today.drops,
+    worldX: 480,
+    groundYRatio: 0.705,
+    scale: 1.15,
+    seed: today.variationSeed,
+    variationSeed: today.variationSeed,
+    contributingSummary: today.contributions,
+  };
+}
 
 /**
- * Builds deterministic spatial positions along the river meadow so completed trees stay
- * rooted at stable world coordinates while the active growing tree stands in clear view.
+ * Builds panoramic world slots strictly from historical completed trees
+ * (never including Today's active or completed tree before midnight rollover).
  */
-export function buildForestWorldSlots(
-  plantedTreesCount: number,
-  activeStage: number,
-  activeDropsInTree: number,
+export function buildHistoricalForestSlots(
+  records: OasisCompletedTreeRecord[],
 ): OasisTreeSlot[] {
-  const totalSlots = Math.max(1, plantedTreesCount + 1);
-  const slots: OasisTreeSlot[] = [];
+  return records.map((rec, idx) => {
+    const species = getSpeciesById(rec.speciesId);
+    const tier = getTierForSlot(idx);
+    const vary = rec.variationSeed;
+    // Organic riverbank depth & horizontal jitter avoiding mechanical grid repetition
+    const jitter = idx === 0 ? 0 : Math.sin(idx * 2.31 + vary * 4) * 28;
+    const worldX = TREE_WORLD_LEFT_PADDING + idx * TREE_WORLD_SPACING + jitter;
+    const groundYRatio = 0.655 + ((Math.sin(idx * 1.87 + vary * 3) + 1) * 0.5) * 0.055;
+    const scale = 0.84 + vary * 0.24;
 
-  for (let i = 0; i < totalSlots; i++) {
-    const isGrowing = i === plantedTreesCount;
-    const species = getTreeSpeciesForSlot(i);
-    const tier = getTierForSlot(i);
-    // Subtle organic horizontal stagger so the grove feels natural rather than a rigid ruler
-    const jitter = i === 0 ? 0 : Math.sin(i * 2.17) * 18;
-    const worldX = TREE_WORLD_LEFT_PADDING + i * TREE_WORLD_SPACING + jitter;
-    // Gently undulating meadow depth along the riverbank (growing tree on slight prominence)
-    const groundYRatio = isGrowing
-      ? 0.695
-      : 0.655 + ((Math.sin(i * 1.73) + 1) * 0.5) * 0.045;
-    const scale = isGrowing
-      ? 1.06
-      : 0.78 + ((Math.cos(i * 2.41) + 1) * 0.5) * 0.12;
-
-    slots.push({
-      slotIndex: i,
-      treeNumber: i + 1,
+    return {
+      slotIndex: idx,
+      treeId: rec.treeId,
+      treeNumber: idx + 1,
       species,
       tier,
       tierRoman: formatRomanTier(tier),
-      status: isGrowing ? "growing" : "rooted",
-      stage: isGrowing ? Math.max(0, Math.min(OASIS_MAX_STAGE, activeStage)) : OASIS_MAX_STAGE,
-      dropsInTree: isGrowing ? activeDropsInTree : OASIS_DROPS_PER_TREE,
+      status: "rooted",
+      isLegacy: rec.isLegacy,
+      completionDate: rec.completionDate,
+      stage: OASIS_MAX_STAGE,
+      dropsInTree: OASIS_DROPS_PER_TREE,
       worldX,
       groundYRatio,
       scale,
-      seed: i * 1.618 + 0.35,
-    });
-  }
-
-  return slots;
+      seed: idx * 1.618 + vary,
+      variationSeed: vary,
+      contributingSummary: rec.contributingSummary,
+    };
+  });
 }
-
-export type { OasisSpeciesId };

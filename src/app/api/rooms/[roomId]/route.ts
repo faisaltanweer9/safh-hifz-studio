@@ -13,9 +13,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   req: NextRequest,
-  context: { params: { roomId: string } },
+  context: { params: Promise<{ roomId: string }> },
 ) {
-  const roomId = normalizeRoomId(context.params.roomId);
+  const { roomId: rawRoomId } = await context.params;
+  const roomId = normalizeRoomId(rawRoomId);
   const roomName = req.nextUrl.searchParams.get("name") || undefined;
   const { room, persistence } = await getOrCreateRoom(roomId, roomName);
 
@@ -28,10 +29,11 @@ export async function GET(
 
 export async function POST(
   req: NextRequest,
-  context: { params: { roomId: string } },
+  context: { params: Promise<{ roomId: string }> },
 ) {
   try {
-    const roomId = normalizeRoomId(context.params.roomId);
+    const { roomId: rawRoomId } = await context.params;
+    const roomId = normalizeRoomId(rawRoomId);
     const body = (await req.json()) as {
       action?:
         | "create-room"

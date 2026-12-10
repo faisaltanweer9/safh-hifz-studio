@@ -16,7 +16,7 @@ interface AppHeaderProps {
   onEnterFocusMode: () => void;
   onOpenDrawer: () => void;
   onOpenSearch: (query: string) => void;
-  menuTriggerRef: React.RefObject<HTMLButtonElement>;
+  menuTriggerRef: React.RefObject<HTMLButtonElement | null>;
 }
 
 const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHeader(

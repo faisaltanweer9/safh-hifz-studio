@@ -166,3 +166,27 @@ Before marking the security-remediation branch ready for production deployment:
   - **Primary Path (`next@16.5.1` + async `params` + React 19 + ESLint 9 flat config + full E2E QA):** **3.0 – 4.5 hours**
   - *(Fallback `next@15.5.29` interim path keeping ESLint 8: **1.5 – 2.5 hours**, leaving `postcss@8.4.31` build-dep finding documented)*
   - **Dev Toolchain Cleanup (`vitest@5.1.2`, `@types/node`, `jsdom` transitives via `npm audit fix`):** **1.0 – 1.5 hours** *(separate post-gate PR)*
+
+---
+
+## 9. Executed Migration & Verification Record (`chore/security-next16`)
+
+- **Executed:** 2026-12-10 (`13:24` – `13:47` IST, ~23 minutes end-to-end)
+- **Branch:** `chore/security-next16` (branched from `feat/midnight-sanctuary-2a` checkpoint `b0465fb`, preserving `6da0af3` and `567db6b`)
+- **Version Upgrades Applied:**
+  - `next`: `14.2.35` → `16.5.1` (pulls `postcss@8.5.23`, `nanoid@3.3.20`)
+  - `react` & `react-dom`: `18.3.1` → `19.3.1` (`@types/react`: `18.x` → `19.3.3`, `@types/react-dom`: `18.x` → `19.3.0`)
+  - `eslint`: `8.57.1` → `9.39.5`, `eslint-config-next`: `14.2.35` → `16.5.1` (migrated `.eslintrc.json` → `eslint.config.mjs`)
+  - Transitives fixed via non-breaking `npm audit fix`: `source-map-js` `1.2.1 → 1.3.0`, `ws` `8.20.0 → 8.23.2`, `form-data` `4.0.5 → 4.0.7`, `cross-spawn` `7.0.6 → 7.1.2`, `brace-expansion` `1.1.13 → 1.1.22`, `hasown` `2.0.2 → 2.0.4`
+  - Unmodified (`vite`/`vitest` deferred to separate dev-tooling PR): `vitest@2.1.9` (accounts for all 6 remaining dev-only findings)
+- **Post-Migration Verification Results:**
+  - `npm audit --omit=dev`: **`0 vulnerabilities`** (`exit 0`, down from 4)
+  - `npm audit`: **6 dev-only vulnerabilities** (3 moderate, 1 high, 2 critical in `vitest@2.1.9` tree, down from 28)
+  - `npx tsc --noEmit`: **0 errors**
+  - `npm run lint` (`eslint .`): **0 errors** (7 warnings)
+  - `npm test`: **15 files / 76 tests passed** (73 existing + 3 async `context.params` regression tests)
+  - `npm run build`: **Succeeded (`Next.js 16.5.1 (Turbopack)`)**
+  - `npm run smoke:config` / `npm run sdk:status` / `npm run smoke:routes`: **All passed**
+  - Live `next start` browser QA (`http://localhost:4316`, `1440×900` & `390×844`): `/`, `/exam`, `/oasis`, `/circles`, `/read/67`, `/search` verified with zero console/page errors or 5xx responses
+  - **Remaining external verification items (unverified without live user login / `REDIS_URL` instance):** Live signed-in Quran ID OAuth2 callback code exchange & `/api/session/refresh` / `/api/auth/logout` with user credentials, and cross-device Redis (`REDIS_URL`) room/circle persistence (`file`/`memory` fallback verified locally).
+

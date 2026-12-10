@@ -9,10 +9,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   request: NextRequest,
-  context: { params: { chapterId: string } },
+  context: { params: Promise<{ chapterId: string }> },
 ) {
+  const { chapterId: rawChapterId } = await context.params;
   const sessionContext = await getSession(request);
-  const chapterId = parsePositiveInteger(context.params.chapterId);
+  const chapterId = parsePositiveInteger(rawChapterId);
 
   if (!chapterId || chapterId > 114) {
     return withSessionJson(

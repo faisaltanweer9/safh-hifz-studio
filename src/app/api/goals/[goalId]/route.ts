@@ -8,8 +8,9 @@ export const dynamic = "force-dynamic";
 
 export async function PUT(
   request: NextRequest,
-  context: { params: { goalId: string } },
+  context: { params: Promise<{ goalId: string }> },
 ) {
+  const { goalId } = await context.params;
   const sessionContext = await getSession(request);
   const scopeCheck = ensureUserScope(sessionContext.session, "goal");
 
@@ -30,7 +31,7 @@ export async function PUT(
   }
 
   const result = await runUserAction(sessionContext.session, (serverClient) =>
-    serverClient.auth.v1.goals.update(context.params.goalId, goalPayload),
+    serverClient.auth.v1.goals.update(goalId, goalPayload),
   );
 
   if (result.sessionExpired) {
@@ -57,8 +58,9 @@ export async function PUT(
 
 export async function DELETE(
   request: NextRequest,
-  context: { params: { goalId: string } },
+  context: { params: Promise<{ goalId: string }> },
 ) {
+  const { goalId } = await context.params;
   const sessionContext = await getSession(request);
   const scopeCheck = ensureUserScope(sessionContext.session, "goal");
 
@@ -67,7 +69,7 @@ export async function DELETE(
   }
 
   const result = await runUserAction(sessionContext.session, (serverClient) =>
-    serverClient.auth.v1.goals.remove(context.params.goalId),
+    serverClient.auth.v1.goals.remove(goalId),
   );
 
   if (result.sessionExpired) {
@@ -86,7 +88,7 @@ export async function DELETE(
   }
 
   return withSessionJson(sessionContext, {
-    deletedId: context.params.goalId,
+    deletedId: goalId,
     message: "Goal deleted.",
     ok: true,
   });

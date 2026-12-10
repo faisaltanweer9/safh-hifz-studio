@@ -8,8 +8,9 @@ export const dynamic = "force-dynamic";
 
 export async function DELETE(
   request: NextRequest,
-  context: { params: { noteId: string } },
+  context: { params: Promise<{ noteId: string }> },
 ) {
+  const { noteId } = await context.params;
   const sessionContext = await getSession(request);
   const scopeCheck = ensureUserScope(sessionContext.session, "note");
 
@@ -18,7 +19,7 @@ export async function DELETE(
   }
 
   const result = await runUserAction(sessionContext.session, (serverClient) =>
-    serverClient.auth.v1.notes.remove(context.params.noteId),
+    serverClient.auth.v1.notes.remove(noteId),
   );
 
   if (result.sessionExpired) {
@@ -37,7 +38,7 @@ export async function DELETE(
   }
 
   return withSessionJson(sessionContext, {
-    deletedId: context.params.noteId,
+    deletedId: noteId,
     message: "Note deleted.",
     ok: true,
   });

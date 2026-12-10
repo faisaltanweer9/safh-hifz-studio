@@ -9,10 +9,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   request: NextRequest,
-  context: { params: { verseKey: string } },
+  context: { params: Promise<{ verseKey: string }> },
 ) {
+  const { verseKey: rawVerseKey } = await context.params;
   const sessionContext = await getSession(request);
-  const decodedKey = decodeURIComponent(context.params.verseKey);
+  const decodedKey = decodeURIComponent(rawVerseKey);
   const verseKey = parseVerseKey(decodedKey);
 
   if (!verseKey) {

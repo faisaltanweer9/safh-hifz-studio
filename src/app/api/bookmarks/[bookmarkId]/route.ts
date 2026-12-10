@@ -8,8 +8,9 @@ export const dynamic = "force-dynamic";
 
 export async function DELETE(
   request: NextRequest,
-  context: { params: { bookmarkId: string } },
+  context: { params: Promise<{ bookmarkId: string }> },
 ) {
+  const { bookmarkId } = await context.params;
   const sessionContext = await getSession(request);
   const scopeCheck = ensureUserScope(sessionContext.session, "bookmark");
 
@@ -18,7 +19,7 @@ export async function DELETE(
   }
 
   const result = await runUserAction(sessionContext.session, (serverClient) =>
-    serverClient.auth.v1.bookmarks.remove(context.params.bookmarkId),
+    serverClient.auth.v1.bookmarks.remove(bookmarkId),
   );
 
   if (result.sessionExpired) {
@@ -37,7 +38,7 @@ export async function DELETE(
   }
 
   return withSessionJson(sessionContext, {
-    deletedId: context.params.bookmarkId,
+    deletedId: bookmarkId,
     message: "Bookmark deleted.",
     ok: true,
   });

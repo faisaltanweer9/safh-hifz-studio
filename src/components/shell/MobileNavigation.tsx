@@ -22,7 +22,7 @@ interface MobileNavigationProps {
   oasisTab: "sanctuary" | "analytics";
   drawerOpen: boolean;
   onCloseDrawer: () => void;
-  returnFocusRef: React.RefObject<HTMLButtonElement>;
+  returnFocusRef: React.RefObject<HTMLButtonElement | null>;
   keyboardOpen: boolean;
   focusMode: boolean;
   onOpenProgress: () => void;

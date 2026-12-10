@@ -7,9 +7,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   req: NextRequest,
-  context: { params: { circleId: string } },
+  context: { params: Promise<{ circleId: string }> },
 ) {
-  const circleId = normalizeCircleId(context.params.circleId);
+  const { circleId: rawCircleId } = await context.params;
+  const circleId = normalizeCircleId(rawCircleId);
   const circleName = req.nextUrl.searchParams.get("name") || undefined;
   const { circle, persistence } = await getOrCreateCircle(circleId, circleName);
 
@@ -22,10 +23,11 @@ export async function GET(
 
 export async function POST(
   req: NextRequest,
-  context: { params: { circleId: string } },
+  context: { params: Promise<{ circleId: string }> },
 ) {
   try {
-    const circleId = normalizeCircleId(context.params.circleId);
+    const { circleId: rawCircleId } = await context.params;
+    const circleId = normalizeCircleId(rawCircleId);
     const body = (await req.json()) as {
       action?: "create-circle" | "claim" | "complete" | "release";
       circleName?: string;

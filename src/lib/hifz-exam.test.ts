@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  appendExerciseAttempt,
   buildClozeWordChallenge,
+  buildListenSelectChallenge,
+  buildMutashabihatChallenge,
   buildSequenceTileChallenge,
   buildSpotterChallenge,
+  enqueueTargetedPracticeTask,
   normalizeArabicForComparison,
   scoreRecitationMatch,
 } from "@/lib/hifz-exam";
@@ -140,5 +144,81 @@ describe("Hifz exam generators", () => {
     const surahQ = buildSpotterChallenge(SAMPLE_VERSES, ch, [], 0, 1);
     expect(surahQ?.kind).toBe("surah-identify");
     expect(surahQ?.correctOptionId).toBe("67");
+  });
+
+  it("never fabricates cloze distractors when insufficient authentic words exist", () => {
+    const single = [{ ...SAMPLE_VERSES[0], textUthmani: "تَبَـٰرَكَ تَبَـٰرَكَ", textIndopak: "تبارك تبارك" }];
+    expect(buildClozeWordChallenge(single, 0, 1)).toBeNull();
+  });
+
+  it("builds listen-select challenge from authentic audio verses and hides key in arabicText", () => {
+    const challenge = buildListenSelectChallenge(SAMPLE_VERSES, 0, 2);
+    expect(challenge).not.toBeNull();
+    expect(challenge?.correctOptionId).toBe("67:1");
+    expect(challenge?.options).toHaveLength(4);
+    expect(challenge?.options.some((o) => o.id === "67:1")).toBe(true);
+    expect(challenge?.options.every((o) => !o.arabicText.includes("67:"))).toBe(true);
+
+    const noAudio = [{ ...SAMPLE_VERSES[0], audioUrl: null }, SAMPLE_VERSES[1]];
+    expect(buildListenSelectChallenge(noAudio, 0, 2)).toBeNull();
+  });
+
+  it("builds verified mutashabihat challenge only when real mutashabihat metadata exists", () => {
+    expect(buildMutashabihatChallenge(SAMPLE_VERSES, 0, 1)).toBeNull();
+
+    const withHint: HifzVerseItem[] = [
+      {
+        ...SAMPLE_VERSES[0],
+        mutashabihat: {
+          verseKey: "67:1",
+          similarVerseKey: "67:2",
+          note: "Observe the opening sequence distinction between Dominion and Creation.",
+          focusDifference: "تَبَـٰرَكَ ٱلَّذِى vs ٱلَّذِى خَلَقَ",
+        },
+      },
+      ...SAMPLE_VERSES.slice(1),
+    ];
+
+    const challenge = buildMutashabihatChallenge(withHint, 0, 1, "indopak");
+    expect(challenge).not.toBeNull();
+    expect(challenge?.correctOptionId).toBe("67:1");
+    expect(challenge?.similarVerseKey).toBe("67:2");
+    expect(challenge?.options.some((o) => o.id === "67:2")).toBe(true);
+    expect(challenge?.options[0]?.arabicText).not.toContain("ـ");
+  });
+
+  it("deduplicates exercise attempts and unresolved targeted practice tasks", () => {
+    const first = {
+      attemptId: "guided-1:memorise:67:1",
+      questionId: "verse-builder:67:1",
+      sessionId: "guided-1",
+      exerciseType: "verse-builder" as const,
+      verseKeys: ["67:1"],
+      evidenceType: "assisted-reconstruction" as const,
+      outcome: "incorrect" as const,
+      hintsUsed: 0,
+      revealedBeforeAnswer: false,
+      audioAssisted: false,
+      isFirstAttempt: true,
+      timestamp: "2026-12-10T10:00:00Z",
+    };
+    const once = appendExerciseAttempt([], first);
+    const dup = appendExerciseAttempt(once, { ...first, outcome: "correct" });
+    expect(dup).toHaveLength(1);
+    expect(dup[0]?.outcome).toBe("incorrect");
+
+    const q1 = enqueueTargetedPracticeTask([], {
+      verseKey: "67:1",
+      exerciseType: "verse-builder",
+      reason: "Needs sequence practice",
+      now: new Date("2026-12-10T10:00:00Z"),
+    });
+    const q2 = enqueueTargetedPracticeTask(q1, {
+      verseKey: "67:1",
+      exerciseType: "verse-builder",
+      reason: "Duplicate check",
+      now: new Date("2026-12-10T10:01:00Z"),
+    });
+    expect(q2).toHaveLength(1);
   });
 });

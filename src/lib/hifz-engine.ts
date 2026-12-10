@@ -722,7 +722,46 @@ export const GUIDED_STAGES: readonly GuidedStageDefinition[] = [
   },
 ] as const;
 
+export type HifzSessionTrack = "sabaq" | "sabqi" | "manzil";
+
+export interface HifzSessionTrackMeta {
+  id: HifzSessionTrack;
+  label: string;
+  subtitle: string;
+  suggestedAyahs: number;
+  suggestedRepetitions: number;
+  suggestedRecall: RecallLevel;
+}
+
+export const HIFZ_SESSION_TRACKS: readonly HifzSessionTrackMeta[] = [
+  {
+    id: "sabaq",
+    label: "Sabaq (New)",
+    subtitle: "Memorise new ayahs cleanly with guided loops and recall checks.",
+    suggestedAyahs: 3,
+    suggestedRepetitions: 5,
+    suggestedRecall: "first-words",
+  },
+  {
+    id: "sabqi",
+    label: "Sabqi (Recent)",
+    subtitle: "Strengthen recently memorised ayahs from the past week.",
+    suggestedAyahs: 5,
+    suggestedRepetitions: 3,
+    suggestedRecall: "blur",
+  },
+  {
+    id: "manzil",
+    label: "Manzil (Retention)",
+    subtitle: "Verify older memorised passages from memory.",
+    suggestedAyahs: 7,
+    suggestedRepetitions: 1,
+    suggestedRecall: "blindfold",
+  },
+] as const;
+
 export interface GuidedPracticeLog {
+  track?: HifzSessionTrack;
   studiedKeys: string[];
   assistedKeys: string[];
   independentKeys: string[];

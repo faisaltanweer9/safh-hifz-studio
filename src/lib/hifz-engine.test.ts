@@ -9,6 +9,7 @@ import {
   createOpenKhatamCircle,
   createSeededKhatamCircle,
   GUIDED_STAGES,
+  HIFZ_SESSION_TRACKS,
   getCircleStats,
   getJuzStartChapterId,
   getOasisForestSummary,
@@ -111,6 +112,7 @@ describe("computeNextSm2Review", () => {
 
     const outcome = computeGuidedSessionOutcome(
       {
+        track: "sabaq",
         studiedKeys: ["67:1", "67:2"],
         assistedKeys: ["67:2"],
         independentKeys: ["67:1"],
@@ -148,6 +150,12 @@ describe("computeNextSm2Review", () => {
       skippedStageCount: 1,
       nextScheduledDays: 1,
     });
+
+    expect(HIFZ_SESSION_TRACKS.map((t) => [t.id, t.suggestedAyahs, t.suggestedRepetitions])).toEqual([
+      ["sabaq", 3, 5],
+      ["sabqi", 5, 3],
+      ["manzil", 7, 1],
+    ]);
   });
 });
 

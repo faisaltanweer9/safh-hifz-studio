@@ -1,0 +1,23 @@
+# Safh — Volume 02: Hifz Studio
+Approved creative direction v1.0 | Phase 2B.2
+
+## Authority and scope
+This addendum extends the approved Volume 01 design foundation; retain existing design tokens, Quran integrity, API contracts, accessibility and motion rules. Adaptive Studio, Quiet Canvas, six-stage Guided Journey, Sabaq/Sabqi/Manzil, progressive recall, audio dock, knowledge inspector and gentle feedback are user-approved. Exercise architecture below is proposed implementation detail responding to the user's additional request. Do not replace existing README, AGENTS or learning-engine documentation.
+
+## Workspace
+Use existing root Hifz route and shared state. Independent and guided modes share Quran data, selected ayah, audio controller and review engine. Default inspector closed. Desktop header 56px (global), compact surah/session controls, learning toolbar, fluid Quran canvas max 800px, optional 300–340px inspector, audio dock 72–80px. Use 24–40px desktop spacing, 16px mobile padding. Switch inspector to overlay whenever canvas becomes cramped; mobile bottom sheet, audio dock 56–64px above navigation and safe area. Focus mode hides nonessential shell without remounting or losing playback, position or session. Visible exit and Escape with focus restoration. Preserve list and focus reading, authentic Uthmani and Indo-Pak fonts, user sizing, translations, word audio, notes, bookmarks and all existing features.
+
+## Visual system
+Midnight Sanctuary: nav #0D0F15, canvas #10121C, surface #181B28, elevated #222636, selected #343B50, accent #A7B5F5, accent ink #10121C, text #E5E7F0, muted #A3A9BC, success #7CD4B2, review #E9BA72, mistake #EE8B8B. Use approved Parchment Daylight tokens for light theme. Geist interface, Instrument Serif selected editorial headings only, authentic Quran fonts unchanged. Default Arabic 34–36px desktop subject to user preferences; no fixed-height clipping. No decorative gradients, excessive cards, confetti or spiritual rankings. Motion 150ms selection, 220ms instruction, 280ms layout, 320ms inspector, 650ms progress; no Quran glyph animation. Respect reduced motion.
+
+## Guided journey
+Session setup: choose Sabaq (new), Sabqi (recent), Manzil (older), ayah range, repetitions, recall method. Suggested editable defaults three ayahs and five repetitions, not religious requirements. Listen → Understand → Memorise → Recall → Verify → Retain. Allow skip/back/exit; preserve progress and distinguish skipped from completed. Listen uses existing reciter; Understand sourced translation/word meanings/Tafsir; Memorise uses loops; Recall hides text; Verify compares authentic text; Retain uses explicit confidence assessment and existing scheduler. Offer contextual exercises from shared engine where appropriate, never mandatory. Session summary reports actual studied, assisted, independent self-reported, revision needed, next review. Idempotent completion and Oasis event; no double count. Persist session safely with versioned backward-compatible metadata where feasible.
+
+## Recall and audio
+Preserve Study, First Words, Masked, Blindfold. Mask presentation only, retain stable word IDs and RTL ordering. Hidden text must not leak via accessibility names, translation, inspector, audio autoplay or answer labels. Explicit hints/reveal/audio assistance recorded. Keep one audio controller; dock exposes ayah, reciter, play/pause, prev/next, seek, repeat status. Advanced settings expose supported reciters, speeds, range and ayah loops. No initial autoplay; handle network errors, cancellation, stale responses and word/full audio conflicts. Opening panels must not restart playback. Pause answer-revealing playback on entry to independent recall.
+
+## Context inspector
+Words, translation, Tafsir, verified Mutashabihat, and More (Hadith, Q&A, Qiraat, bookmarks, notes). Existing integrations and source attribution only; honest empty/error/loading states. Do not invent content or unsupported resources. Accessible drawer/sheet, focus trap where modal, restore focus, independent scroll.
+
+## Implementation
+Reuse SafhHifzStudio and existing controllers; extract only useful components (Workspace, Header, Toolbar, Canvas, AudioDock, Inspector, GuidedSession, SessionSetup, Assessment, Summary). CSS Modules and existing Motion/Lucide. No wholesale state rewrite or new dependencies without approval. Shared exercise contract in MEMORY_EXERCISES_V1.md. P0 workspace, audio, inspector, existing feature parity; P1 guided flow and exercise integration. Defer adaptive masking and new speech scoring. Security migration and shell verification precede implementation.

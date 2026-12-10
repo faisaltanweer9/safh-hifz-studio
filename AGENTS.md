@@ -62,7 +62,7 @@ npm run sdk:status
 
 ## Safh Design Authority
 
-Safh is a Quran memorisation and retention workspace built on the Quran Foundation starter. Follow `docs/CREATIVE_DIRECTION.md`, `docs/DESIGN_SYSTEM.md`, `docs/SCREEN_SPECIFICATIONS.md`, and `docs/MOTION_GUIDELINES.md` for approved visual work (`Status: APPROVED — v1.0`). Historical audit and legacy visual instructions do not override these. Preserve all existing security, SDK, authentication, Quran integrity, and verification rules. No autonomous creative deviations or flagship redesign without owner approval. Report blockers and deviations explicitly.
+Safh is a Quran memorisation and retention workspace built on the Quran Foundation starter. Follow `docs/CREATIVE_DIRECTION.md`, `docs/DESIGN_SYSTEM.md`, `docs/SCREEN_SPECIFICATIONS.md`, and `docs/MOTION_GUIDELINES.md` for approved visual work (`Status: APPROVED — v1.0`), together with Phase 2B.2 addenda `docs/HIFZ_STUDIO_V1.md` and `docs/MEMORY_EXERCISES_V1.md`. Historical audit and legacy visual instructions do not override these. Preserve all existing security, SDK, authentication, Quran integrity, and verification rules. No autonomous creative deviations or flagship redesign without owner approval. Report blockers and deviations explicitly.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

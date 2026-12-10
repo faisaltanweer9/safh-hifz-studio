@@ -1,6 +1,87 @@
 import type { ChapterSummary, HifzVerseItem } from "@/lib/hifz-data";
+import type { ScriptVariant } from "@/lib/hifz-engine";
 
 export type ExamMode = "sequence" | "spotter" | "cloze" | "voice";
+
+export type ExerciseType =
+  | "verse-builder"
+  | "listen-select"
+  | "continue-ayah"
+  | "mutashabihat"
+  | "missing-words"
+  | "identify-surah"
+  | "ayah-match"
+  | "arrange-ayahs"
+  | "blind-recall"
+  | "recite-memory"
+  | "mistake-recovery"
+  | "mixed-challenge";
+
+export type ExerciseEvidenceType =
+  | "assisted-reconstruction"
+  | "auditory-recognition"
+  | "transition-recognition"
+  | "discrimination"
+  | "partial-retrieval"
+  | "independent-self-reported"
+  | "targeted-practice"
+  | "context-recognition"
+  | "association"
+  | "passage-reconstruction"
+  | "experimental-speech";
+
+export type ExerciseOutcome = "correct" | "incorrect" | "skipped" | "uncertain";
+
+export interface ExerciseAttemptRecord {
+  attemptId: string;
+  questionId: string;
+  exerciseType: ExerciseType;
+  verseKeys: string[];
+  outcome: ExerciseOutcome;
+  evidenceType: ExerciseEvidenceType;
+  hintsUsed: number;
+  revealedBeforeAnswer: boolean;
+  audioAssisted: boolean;
+  isFirstAttempt: boolean;
+  timestamp: string;
+  sessionId: string;
+}
+
+export interface TargetedPracticeTask {
+  id: string;
+  verseKey: string;
+  exerciseType: ExerciseType;
+  reason: string;
+  createdAt: string;
+  resolved: boolean;
+}
+
+export interface ListenSelectChallenge {
+  questionId: string;
+  verseKey: string;
+  audioUrl: string;
+  options: Array<{
+    id: string;
+    arabicText: string;
+    revealLabel: string;
+  }>;
+  correctOptionId: string;
+}
+
+export interface MutashabihatChallenge {
+  questionId: string;
+  verseKey: string;
+  similarVerseKey: string;
+  note: string;
+  focusDifference: string;
+  promptLabel: string;
+  options: Array<{
+    id: string;
+    arabicText: string;
+    revealLabel: string;
+  }>;
+  correctOptionId: string;
+}
 
 export interface SequenceTileChallenge {
   verseKey: string;
@@ -154,9 +235,14 @@ function seededShuffle<T>(items: T[], seed: number): T[] {
 export function buildSequenceTileChallenge(
   verse: HifzVerseItem,
   seed = 1,
+  scriptVariant: ScriptVariant = "uthmani",
 ): SequenceTileChallenge {
-  const words = verse.textUthmani.trim().split(/\s+/).filter(Boolean);
-  // Group words into 4 to 6 clean phrase chunks so Duolingo tile ordering stays brisk
+  const sourceText =
+    scriptVariant === "indopak" && verse.textIndopak.trim()
+      ? verse.textIndopak
+      : verse.textUthmani;
+  const words = sourceText.trim().split(/\s+/).filter(Boolean);
+  // Group words into 4 to 6 clean phrase chunks so tile ordering stays brisk
   const targetChunkCount = words.length <= 5 ? words.length : Math.min(6, Math.ceil(words.length / 2));
   const chunkSize = Math.max(1, Math.ceil(words.length / Math.max(1, targetChunkCount)));
 
@@ -191,11 +277,14 @@ export function buildClozeWordChallenge(
   verses: HifzVerseItem[],
   targetIndex: number,
   seed = 1,
+  scriptVariant: ScriptVariant = "uthmani",
 ): ClozeChallenge | null {
   if (verses.length === 0) return null;
   const safeIdx = ((targetIndex % verses.length) + verses.length) % verses.length;
   const verse = verses[safeIdx];
-  const words = verse.textUthmani.trim().split(/\s+/).filter(Boolean);
+  const getText = (v: HifzVerseItem) =>
+    scriptVariant === "indopak" && v.textIndopak.trim() ? v.textIndopak : v.textUthmani;
+  const words = getText(verse).trim().split(/\s+/).filter(Boolean);
   if (words.length < 2) return null;
 
   // Prefer substantive word (>= 3 chars normalized) away from index 0 when available
@@ -215,7 +304,7 @@ export function buildClozeWordChallenge(
 
   const distractorPool: string[] = [];
   for (const other of verses) {
-    const otherWords = other.textUthmani.trim().split(/\s+/).filter(Boolean);
+    const otherWords = getText(other).trim().split(/\s+/).filter(Boolean);
     for (const w of otherWords) {
       const wNorm = normalizeArabicForComparison(w);
       if (
@@ -228,15 +317,9 @@ export function buildClozeWordChallenge(
     }
   }
 
-  const fallbackDistractors = ["ٱلْعَـٰلَمِينَ", "ٱلرَّحِيمِ", "ٱلْمُفْلِحُونَ", "قَدِيرٌ", "عَلِيمٌ"];
-  for (const fb of fallbackDistractors) {
-    if (
-      distractorPool.length < 6 &&
-      normalizeArabicForComparison(fb) !== missingNorm &&
-      !distractorPool.includes(fb)
-    ) {
-      distractorPool.push(fb);
-    }
+  // Strictly authentic Quran words only: require at least 1 real distractor from loaded verses
+  if (distractorPool.length === 0) {
+    return null;
   }
 
   const pickedDistractors = seededShuffle(distractorPool, seed + chosenIndex * 13).slice(0, 3);
@@ -259,23 +342,34 @@ export function buildSpotterChallenge(
   allChapters: ChapterSummary[],
   targetIndex: number,
   seed = 1,
+  scriptVariant: ScriptVariant = "uthmani",
 ): SpotterChallenge | null {
   if (verses.length === 0) return null;
   const safeIdx = ((targetIndex % verses.length) + verses.length) % verses.length;
+  const getText = (v: HifzVerseItem) =>
+    scriptVariant === "indopak" && v.textIndopak.trim() ? v.textIndopak : v.textUthmani;
   const canDoNextAyah = verses.length >= 5 && safeIdx < verses.length - 1;
   const chooseNextAyah = canDoNextAyah && seed % 2 === 0;
 
   if (chooseNextAyah) {
     const anchor = verses[safeIdx];
     const nextVerse = verses[safeIdx + 1];
+    const nextNorm = normalizeArabicForComparison(getText(nextVerse));
     const distractors = seededShuffle(
-      verses.filter((v) => v.verseKey !== nextVerse.verseKey && v.verseKey !== anchor.verseKey),
+      verses.filter(
+        (v) =>
+          v.verseKey !== nextVerse.verseKey &&
+          v.verseKey !== anchor.verseKey &&
+          normalizeArabicForComparison(getText(v)) !== nextNorm,
+      ),
       seed + anchor.verseNumber * 7,
     ).slice(0, 3);
 
+    if (distractors.length === 0) return null;
+
     const options = seededShuffle([nextVerse, ...distractors], seed + 19).map((v) => ({
       id: v.verseKey,
-      primary: v.textUthmani,
+      primary: getText(v),
       secondary: "",
       revealLabel: `Ayah ${v.verseKey}`,
     }));
@@ -283,7 +377,7 @@ export function buildSpotterChallenge(
     return {
       kind: "next-ayah",
       promptLabel: `Which ayah immediately follows ${anchor.verseKey}?`,
-      anchorArabic: anchor.textUthmani,
+      anchorArabic: getText(anchor),
       anchorKey: anchor.verseKey,
       audioUrl: anchor.audioUrl,
       options,
@@ -318,10 +412,157 @@ export function buildSpotterChallenge(
   return {
     kind: "surah-identify",
     promptLabel: "Identify which Surah this ayah belongs to:",
-    anchorArabic: anchor.textUthmani,
+    anchorArabic: getText(anchor),
     anchorKey: `Hint: ${anchor.translationText ? anchor.translationText.slice(0, 72) + "..." : "Listen to the Qari clue"}`,
     audioUrl: anchor.audioUrl,
     options,
     correctOptionId: String(chapter.id),
   };
+}
+
+export function buildListenSelectChallenge(
+  verses: HifzVerseItem[],
+  targetIndex: number,
+  seed = 1,
+  scriptVariant: ScriptVariant = "uthmani",
+): ListenSelectChallenge | null {
+  if (verses.length < 2) return null;
+  const safeIdx = ((targetIndex % verses.length) + verses.length) % verses.length;
+  const target = verses[safeIdx];
+  if (!target?.audioUrl) return null;
+
+  const getText = (v: HifzVerseItem) =>
+    scriptVariant === "indopak" && v.textIndopak.trim() ? v.textIndopak : v.textUthmani;
+  const targetNorm = normalizeArabicForComparison(getText(target));
+
+  const distinctDistractors: HifzVerseItem[] = [];
+  const seenNorms = new Set<string>([targetNorm]);
+  for (const candidate of seededShuffle(verses, seed + target.verseNumber * 11)) {
+    if (candidate.verseKey === target.verseKey) continue;
+    const norm = normalizeArabicForComparison(getText(candidate));
+    if (!norm || seenNorms.has(norm)) continue;
+    seenNorms.add(norm);
+    distinctDistractors.push(candidate);
+    if (distinctDistractors.length >= 3) break;
+  }
+
+  if (distinctDistractors.length === 0) return null;
+
+  const options = seededShuffle([target, ...distinctDistractors], seed + 53).map((v) => ({
+    id: v.verseKey,
+    arabicText: getText(v),
+    revealLabel: `Ayah ${v.verseKey}`,
+  }));
+
+  return {
+    questionId: `listen-select:${target.verseKey}:${seed}`,
+    verseKey: target.verseKey,
+    audioUrl: target.audioUrl,
+    options,
+    correctOptionId: target.verseKey,
+  };
+}
+
+export function buildMutashabihatChallenge(
+  verses: HifzVerseItem[],
+  targetIndex: number,
+  seed = 1,
+  scriptVariant: ScriptVariant = "uthmani",
+): MutashabihatChallenge | null {
+  if (verses.length < 2) return null;
+  const ordered = [
+    ...verses.slice(targetIndex),
+    ...verses.slice(0, targetIndex),
+  ];
+  const anchor = ordered.find((v) => Boolean(v.mutashabihat));
+  if (!anchor?.mutashabihat) return null;
+
+  const getText = (v: HifzVerseItem) =>
+    scriptVariant === "indopak" && v.textIndopak.trim() ? v.textIndopak : v.textUthmani;
+  const anchorNorm = normalizeArabicForComparison(getText(anchor));
+
+  const similarVerse = verses.find(
+    (v) => v.verseKey === anchor.mutashabihat?.similarVerseKey,
+  );
+  const pool = seededShuffle(
+    verses.filter(
+      (v) =>
+        v.verseKey !== anchor.verseKey &&
+        v.verseKey !== similarVerse?.verseKey &&
+        normalizeArabicForComparison(getText(v)) !== anchorNorm,
+    ),
+    seed + anchor.verseNumber * 29,
+  );
+
+  const distractors: HifzVerseItem[] = [];
+  if (
+    similarVerse &&
+    normalizeArabicForComparison(getText(similarVerse)) !== anchorNorm
+  ) {
+    distractors.push(similarVerse);
+  }
+  for (const cand of pool) {
+    if (distractors.length >= 3) break;
+    distractors.push(cand);
+  }
+
+  if (distractors.length === 0) return null;
+
+  const options = seededShuffle([anchor, ...distractors], seed + 71).map((v) => ({
+    id: v.verseKey,
+    arabicText: getText(v),
+    revealLabel: `Ayah ${v.verseKey}`,
+  }));
+
+  return {
+    questionId: `mutashabihat:${anchor.verseKey}:${seed}`,
+    verseKey: anchor.verseKey,
+    similarVerseKey: anchor.mutashabihat.similarVerseKey,
+    note: anchor.mutashabihat.note,
+    focusDifference: anchor.mutashabihat.focusDifference,
+    promptLabel: `Which authentic ayah matches the verified Mutashabihat checkpoint paired with ${anchor.mutashabihat.similarVerseKey}?`,
+    options,
+    correctOptionId: anchor.verseKey,
+  };
+}
+
+export function appendExerciseAttempt(
+  existing: ExerciseAttemptRecord[],
+  candidate: ExerciseAttemptRecord,
+): ExerciseAttemptRecord[] {
+  if (existing.some((item) => item.attemptId === candidate.attemptId)) {
+    return existing;
+  }
+  return [...existing, candidate];
+}
+
+export function enqueueTargetedPracticeTask(
+  existing: TargetedPracticeTask[],
+  input: {
+    verseKey: string;
+    exerciseType: ExerciseType;
+    reason: string;
+    now?: Date;
+  },
+): TargetedPracticeTask[] {
+  const existingIdx = existing.findIndex(
+    (item) =>
+      !item.resolved &&
+      item.verseKey === input.verseKey &&
+      item.exerciseType === input.exerciseType,
+  );
+  if (existingIdx >= 0) {
+    return existing;
+  }
+  return [
+    {
+      id: `${input.verseKey}:${input.exerciseType}:${(input.now ?? new Date()).getTime()}`,
+      verseKey: input.verseKey,
+      exerciseType: input.exerciseType,
+      reason: input.reason,
+      createdAt: (input.now ?? new Date()).toISOString(),
+      resolved: false,
+    },
+    ...existing,
+  ];
 }

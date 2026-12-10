@@ -3,25 +3,43 @@
 import React from "react";
 import { Check, ChevronLeft, ChevronRight, FastForward, LogOut, Sparkles } from "lucide-react";
 
+import type { ChapterSummary, HifzVerseItem } from "@/lib/hifz-data";
 import {
   GUIDED_STAGES,
+  HIFZ_SESSION_TRACKS,
   type GuidedSessionOutcome,
   type GuidedSessionStageId,
+  type HifzSessionTrack,
+  type RecallLevel,
+  type ScriptVariant,
 } from "@/lib/hifz-engine";
+import type { ExerciseAttemptRecord, ExerciseType } from "@/lib/hifz-exam";
 
+import ContextualExerciseCard from "./ContextualExerciseCard";
 import s from "./HifzStudio.module.css";
 
 interface GuidedJourneyBarProps {
   active: boolean;
   completed: boolean;
+  sessionId: string;
+  sessionTrack: HifzSessionTrack;
+  guidedRecallMethod: RecallLevel;
   stageIndex: number;
   skippedStages: GuidedSessionStageId[];
   rangeStart: number;
   rangeEnd: number;
   loopTarget: number;
   totalVerses: number;
+  verses: HifzVerseItem[];
+  activeVerseIndex: number;
+  chapter: ChapterSummary | undefined;
+  chapters: ChapterSummary[];
+  scriptVariant: ScriptVariant;
   outcome: GuidedSessionOutcome;
   consistencyRecorded: boolean;
+  targetedCountForChapter: number;
+  onSelectTrack: (track: HifzSessionTrack) => void;
+  onChangeGuidedRecallMethod: (method: RecallLevel) => void;
   onChangeRangeStart: (n: number) => void;
   onChangeRangeEnd: (n: number) => void;
   onChangeLoopTarget: (n: number) => void;
@@ -32,20 +50,38 @@ interface GuidedJourneyBarProps {
   onSkipStage: () => void;
   onFinishSession: () => void;
   onRecordConsistency: () => void;
+  onPlayExerciseAudio: (audioUrl: string | null) => void;
+  onRecordAttempt: (attempt: ExerciseAttemptRecord) => void;
+  onCreateTargetedPractice: (input: {
+    verseKey: string;
+    exerciseType: ExerciseType;
+    reason: string;
+  }) => void;
   onExitGuided: () => void;
 }
 
 export default function GuidedJourneyBar({
   active,
   completed,
+  sessionId,
+  sessionTrack,
+  guidedRecallMethod,
   stageIndex,
   skippedStages,
   rangeStart,
   rangeEnd,
   loopTarget,
   totalVerses,
+  verses,
+  activeVerseIndex,
+  chapter,
+  chapters,
+  scriptVariant,
   outcome,
   consistencyRecorded,
+  targetedCountForChapter,
+  onSelectTrack,
+  onChangeGuidedRecallMethod,
   onChangeRangeStart,
   onChangeRangeEnd,
   onChangeLoopTarget,
@@ -56,18 +92,26 @@ export default function GuidedJourneyBar({
   onSkipStage,
   onFinishSession,
   onRecordConsistency,
+  onPlayExerciseAudio,
+  onRecordAttempt,
+  onCreateTargetedPractice,
   onExitGuided,
 }: GuidedJourneyBarProps) {
+  const activeTrackMeta =
+    HIFZ_SESSION_TRACKS.find((t) => t.id === sessionTrack) ?? HIFZ_SESSION_TRACKS[0];
+
   if (completed) {
     return (
       <section className={s.completionCard} aria-label="Guided session completion summary">
         <div className={s.journeyHeader}>
           <div>
-            <span className={s.sectionLabel}>GUIDED SESSION COMPLETE</span>
+            <span className={s.sectionLabel}>
+              GUIDED {activeTrackMeta.label.toUpperCase()} · SESSION COMPLETE
+            </span>
             <h2 className={s.completionHeading}>Honest Practice Summary</h2>
             <p className={s.journeySummary}>
-              Range {rangeStart}–{rangeEnd} · {loopTarget}× target repetitions · skipped stages do
-              not count as independent recall.
+              Range {rangeStart}–{rangeEnd} · {loopTarget}× target repetitions · skipped stages and
+              multiple-choice checks do not auto-mark verses Mastered.
             </p>
           </div>
           <div className={s.toolbarGroup}>
@@ -115,6 +159,13 @@ export default function GuidedJourneyBar({
             <span className={s.completionStatLabel}>Next Scheduled Review</span>
           </div>
         </div>
+
+        {targetedCountForChapter > 0 ? (
+          <p className={s.trackNote}>
+            {targetedCountForChapter} targeted practice item
+            {targetedCountForChapter === 1 ? "" : "s"} queued from missed checks for focused revisit.
+          </p>
+        ) : null}
       </section>
     );
   }
@@ -124,13 +175,30 @@ export default function GuidedJourneyBar({
       <section className={s.journeyCard} aria-label="Guided memorisation session setup">
         <div className={s.journeyHeader}>
           <div>
-            <span className={s.sectionLabel}>GUIDED SIX-STAGE SESSION</span>
-            <h2 className={s.journeyTitle}>Listen → Understand → Memorise → Recall → Verify → Retain</h2>
+            <span className={s.sectionLabel}>GUIDED SIX-STAGE SESSION · SABAQ, SABQI &amp; MANZIL</span>
+            <h2 className={s.journeyTitle}>
+              Listen → Understand → Memorise → Recall → Verify → Retain
+            </h2>
             <p className={s.journeySummary}>
-              Configure an ayah range and loop cadence. You can skip, revisit, or exit stages at
-              any time.
+              {activeTrackMeta.subtitle} Suggested editable defaults (3 ayahs, 5× loops) — adjust
+              freely.
             </p>
           </div>
+        </div>
+
+        <div className={s.trackRow} role="group" aria-label="Session track">
+          {HIFZ_SESSION_TRACKS.map((track) => (
+            <button
+              key={track.id}
+              type="button"
+              onClick={() => onSelectTrack(track.id)}
+              className={`${s.secondaryBtn} ${
+                sessionTrack === track.id ? s.secondaryBtnActive : ""
+              }`}
+            >
+              {track.label}
+            </button>
+          ))}
         </div>
 
         <div className={s.setupGrid}>
@@ -179,6 +247,29 @@ export default function GuidedJourneyBar({
               ))}
             </div>
           </div>
+          <div className={s.fieldGroup}>
+            <span className={s.fieldLabel}>Recall Method</span>
+            <div className={s.pillGroup}>
+              {(
+                [
+                  ["first-words", "First Words"],
+                  ["blur", "Masked"],
+                  ["blindfold", "Blindfold"],
+                ] as Array<[RecallLevel, string]>
+              ).map(([method, label]) => (
+                <button
+                  key={method}
+                  type="button"
+                  onClick={() => onChangeGuidedRecallMethod(method)}
+                  className={`${s.pillBtn} ${
+                    guidedRecallMethod === method ? s.pillBtnActive : ""
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <button type="button" onClick={onStartSession} className={s.primaryBtn}>
             Begin 6-Stage Session
           </button>
@@ -195,7 +286,8 @@ export default function GuidedJourneyBar({
       <div className={s.journeyHeader}>
         <div>
           <span className={s.sectionLabel}>
-            STAGE {currentStage.order} OF {GUIDED_STAGES.length} · AYAHS {rangeStart}–{rangeEnd}
+            {activeTrackMeta.label.toUpperCase()} · STAGE {currentStage.order} OF{" "}
+            {GUIDED_STAGES.length} · AYAHS {rangeStart}–{rangeEnd}
           </span>
           <h2 className={s.journeyTitle}>{currentStage.label}</h2>
           <p className={s.journeySummary}>{currentStage.summary}</p>
@@ -231,7 +323,12 @@ export default function GuidedJourneyBar({
               <ChevronRight size={14} />
             </button>
           )}
-          <button type="button" onClick={onExitGuided} className={s.secondaryBtn} aria-label="Exit guided journey">
+          <button
+            type="button"
+            onClick={onExitGuided}
+            className={s.secondaryBtn}
+            aria-label="Exit guided journey"
+          >
             <LogOut size={14} />
             Exit
           </button>
@@ -260,6 +357,20 @@ export default function GuidedJourneyBar({
           );
         })}
       </div>
+
+      <ContextualExerciseCard
+        key={`${sessionId}-${currentStage.id}-${activeVerseIndex}`}
+        stageId={currentStage.id}
+        verses={verses}
+        activeVerseIndex={activeVerseIndex}
+        chapter={chapter}
+        chapters={chapters}
+        scriptVariant={scriptVariant}
+        sessionId={sessionId}
+        onPlayAudioUrl={onPlayExerciseAudio}
+        onRecordAttempt={onRecordAttempt}
+        onCreateTargetedPractice={onCreateTargetedPractice}
+      />
     </section>
   );
 }

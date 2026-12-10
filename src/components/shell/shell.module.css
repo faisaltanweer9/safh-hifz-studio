@@ -496,6 +496,26 @@
   text-overflow: ellipsis;
 }
 
+.earlyAccessPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-soft);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transition: border-color var(--motion-micro) var(--ease-standard), color var(--motion-micro) var(--ease-standard);
+}
+
+.earlyAccessPill:hover {
+  border-color: var(--border-interactive);
+  color: var(--text-primary);
+}
+
 .headerRight {
   display: flex;
   align-items: center;
@@ -839,7 +859,8 @@
   .headerCrumbSep,
   .headerSearchForm,
   .desktopAccountPill,
-  .desktopFocusText {
+  .desktopFocusText,
+  .earlyAccessPill {
     display: none;
   }
 

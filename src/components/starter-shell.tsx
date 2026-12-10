@@ -9,6 +9,7 @@ import useSWR from "swr";
 import { starterConfig } from "../../starter.config";
 import AppShell from "@/components/shell/AppShell";
 import CirclesWorkspace from "@/components/circles/CirclesWorkspace";
+import FeedbackView from "@/components/feedback/FeedbackView";
 import PersonalProgressView from "@/components/progress/PersonalProgressView";
 import SafhExamView from "@/components/SafhExamView";
 import SafhHifzStudio from "@/components/SafhHifzStudio";
@@ -147,6 +148,7 @@ const getRouteFromPathname = (pathname: string): StarterRoute => {
   if (pathname.startsWith("/exam")) return "exam";
   if (pathname.startsWith("/oasis")) return "oasis";
   if (pathname.startsWith("/circles")) return "circles";
+  if (pathname.startsWith("/feedback")) return "feedback";
   if (pathname.startsWith("/read")) return "reader";
   if (pathname.startsWith("/search")) return "search";
   if (pathname.startsWith("/library")) return "library";
@@ -437,9 +439,15 @@ export default function StarterShell() {
         localStorage.removeItem(STORAGE_KEYS.reviews);
         localStorage.removeItem(STORAGE_KEYS.lastStudied);
         localStorage.removeItem(STORAGE_KEYS.exerciseAttempts);
+        localStorage.removeItem(STORAGE_KEYS.activityLog);
+        localStorage.removeItem(STORAGE_KEYS.streak);
+        localStorage.removeItem(STORAGE_KEYS.streakDate);
         localStorage.removeItem(DAILY_PLAN_STORAGE_KEY);
         localStorage.removeItem("safh_oasis_state_v3");
+        localStorage.removeItem("safh_oasis_state_v2");
         setReviews({});
+        setActivityLog({});
+        setStreakDays(0);
         setLastStudied(null);
         setExerciseAttempts([]);
         setOasisState(createFreshDailyState(new Date()));
@@ -1717,6 +1725,10 @@ export default function StarterShell() {
       );
     }
 
+    if (route === "feedback") {
+      return <FeedbackView theme={theme} onNotice={pushNotice} />;
+    }
+
     if (route === "circles") {
       return (
         <CirclesWorkspace
@@ -1848,7 +1860,9 @@ export default function StarterShell() {
                 : "Jannah Oasis"
               : route === "circles"
                 ? "Circles"
-                : route === "search"
+                : route === "feedback"
+                  ? "Feedback"
+                  : route === "search"
                   ? "Search"
                   : route === "library"
                     ? "Library"

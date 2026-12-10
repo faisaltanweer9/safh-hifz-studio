@@ -3,6 +3,7 @@ import type { StarterRoute } from "@/lib/page-model";
 export type PrimaryWorkspaceKey = "today" | "home" | "exam" | "oasis" | "circles";
 export type SupportingToolKey =
   | "progress"
+  | "feedback"
   | "library"
   | "goals"
   | "reflect"
@@ -33,6 +34,7 @@ export const PRIMARY_WORKSPACE_NAV: PrimaryNavItem[] = [
 
 export const SUPPORTING_TOOLS_NAV: SupportingNavItem[] = [
   { key: "progress", href: "/progress", label: "Personal Progress", routeKey: "progress" },
+  { key: "feedback", href: "/feedback", label: "Share Feedback", routeKey: "feedback" },
   { key: "library", href: "/library", label: "Library", routeKey: "library", requiresLogin: true },
   { key: "goals", href: "/goals", label: "Goals", routeKey: "goals", requiresLogin: true },
   { key: "reflect", href: "/reflect", label: "Reflections", routeKey: "reflect", requiresLogin: true },

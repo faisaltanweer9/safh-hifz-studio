@@ -70,6 +70,9 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
           <h1 className={shellStyles.headerCurrentCrumb} style={{ margin: 0 }}>
             {currentSectionLabel}
           </h1>
+          <Link href="/feedback" className={shellStyles.earlyAccessPill} title="Share Early Access feedback">
+            Early Access
+          </Link>
         </div>
       </div>
 

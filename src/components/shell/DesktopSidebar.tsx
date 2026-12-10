@@ -10,6 +10,7 @@ import {
   BookOpen,
   Bookmark,
   ChevronDown,
+  MessageSquarePlus,
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
@@ -67,6 +68,8 @@ export function renderSupportingIcon(key: SupportingToolKey) {
       return <Bookmark size={15} strokeWidth={1.65} />;
     case "progress":
       return <BarChart3 size={15} strokeWidth={1.65} />;
+    case "feedback":
+      return <MessageSquarePlus size={15} strokeWidth={1.65} />;
     case "goals":
       return <Target size={15} strokeWidth={1.65} />;
     case "reflect":

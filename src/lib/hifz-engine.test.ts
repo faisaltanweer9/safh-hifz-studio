@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   applyCircleSliceAction,
   calculateOasisProgress,
+  computeGuidedSessionOutcome,
   computeKhatamGoalPlan,
   computeNextSm2Review,
   createOpenKhatamCircle,
   createSeededKhatamCircle,
+  GUIDED_STAGES,
   getCircleStats,
   getJuzStartChapterId,
   getOasisForestSummary,
@@ -75,6 +77,77 @@ describe("computeNextSm2Review", () => {
     expect(again.record.repetitions).toBe(0);
     expect(isVerseDueForReview(again.record, now)).toBe(true);
     expect(isVerseDueForReview(undefined, now)).toBe(false);
+    expect(again.record.lastPracticeType).toBe("revision-needed");
+  });
+
+  it("distinguishes assisted vs independent recall without losing SM-2 scheduling", () => {
+    const now = new Date("2026-12-10T10:00:00Z");
+    const assisted = computeNextSm2Review(undefined, "good", now, {
+      assisted: true,
+      recallLevel: "blur",
+    });
+    expect(assisted.record.lastPracticeType).toBe("assisted-recall");
+    expect(assisted.record.assistedCount).toBe(1);
+    expect(assisted.record.independentCount).toBe(0);
+
+    const independent = computeNextSm2Review(assisted.record, "good", now, {
+      assisted: false,
+      recallLevel: "blindfold",
+    });
+    expect(independent.record.lastPracticeType).toBe("independent-recall");
+    expect(independent.record.independentCount).toBe(1);
+    expect(independent.record.assistedCount).toBe(1);
+  });
+
+  it("defines 6 guided stages and computes honest session completion metrics", () => {
+    expect(GUIDED_STAGES.map((stage) => stage.id)).toEqual([
+      "listen",
+      "understand",
+      "memorise",
+      "recall",
+      "verify",
+      "retain",
+    ]);
+
+    const outcome = computeGuidedSessionOutcome(
+      {
+        studiedKeys: ["67:1", "67:2"],
+        assistedKeys: ["67:2"],
+        independentKeys: ["67:1"],
+        revisionKeys: ["67:3"],
+        skippedStages: ["understand"],
+      },
+      {
+        "67:1": {
+          verseKey: "67:1",
+          intervalDays: 3,
+          easeFactor: 2.54,
+          repetitions: 2,
+          masteryPercent: 64,
+          lastRatedAt: "2026-12-10T10:00:00Z",
+          dueAt: "2026-12-13T10:00:00Z",
+        },
+        "67:3": {
+          verseKey: "67:3",
+          intervalDays: 1,
+          easeFactor: 2.3,
+          repetitions: 0,
+          masteryPercent: 15,
+          lastRatedAt: "2026-12-10T10:00:00Z",
+          dueAt: "2026-12-11T10:00:00Z",
+        },
+      },
+      ["67:1", "67:2", "67:3"],
+    );
+
+    expect(outcome).toEqual({
+      ayahsStudied: 3,
+      independentRecalls: 1,
+      assistedRecalls: 1,
+      revisionNeeded: 1,
+      skippedStageCount: 1,
+      nextScheduledDays: 1,
+    });
   });
 });
 

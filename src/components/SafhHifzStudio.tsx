@@ -12,26 +12,34 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Compass,
   Eye,
   EyeOff,
   Layers,
   LayoutList,
-  Pause,
-  Play,
+  Maximize2,
+  PanelRightOpen,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
 import useSWR from "swr";
 
 import {
+  computeGuidedSessionOutcome,
+  GUIDED_STAGES,
   isVerseDueForReview,
   maskArabicForRecall,
   RAMADAN_HIFZ_PRESETS,
   RECITER_OPTIONS,
   TRANSLATION_OPTIONS,
+  type GuidedPracticeLog,
+  type GuidedSessionStageId,
+  type PracticeAssessmentState,
   type RecallLevel,
   type ReviewRating,
   type ScriptVariant,
+  type Sm2ReviewOptions,
   type VerseReviewRecord,
 } from "@/lib/hifz-engine";
 import type {
@@ -41,25 +49,45 @@ import type {
   HifzWordItem,
   TafsirPayload,
 } from "@/lib/hifz-data";
+import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 
-import styles from "./starter-shell.module.css";
+import GuidedJourneyBar from "./hifz/GuidedJourneyBar";
+import HifzAudioDock from "./hifz/HifzAudioDock";
+import KnowledgeInspector, {
+  type InspectorTab,
+  type LocalVerseNote,
+} from "./hifz/KnowledgeInspector";
+import s from "./hifz/HifzStudio.module.css";
+import type legacyStyles from "./starter-shell.module.css";
 
 interface SafhHifzStudioProps {
   activeChapterId: number;
   onSelectChapter: (chapterId: number) => void;
   reviews: Record<string, VerseReviewRecord>;
-  onRateVerse: (verseKey: string, rating: ReviewRating) => void;
+  onRateVerse: (
+    verseKey: string,
+    rating: ReviewRating,
+    options?: Sm2ReviewOptions,
+  ) => void;
   totalDrops?: number;
   treesPlanted?: number;
   streakDays?: number;
   directedJuzNumber?: number | null;
   isLoggedIn: boolean;
+  remoteNotes?: Array<{ id: string | null; ranges: string[]; body: string }>;
+  isQuietCanvas?: boolean;
+  onToggleQuietCanvas?: (next: boolean) => void;
+  onRecordSessionConsistency?: (label: string, drops: number) => void;
   onSaveBookmark: (chapterNumber: number, verseNumber: number) => Promise<void>;
+  onSaveNote?: (verseKey: string, body: string) => Promise<boolean>;
   onNotice: (message: string, type?: "success" | "error") => void;
-  stylesMap: typeof styles;
+  stylesMap: typeof legacyStyles;
 }
 
 const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+const STUDIO_PREFS_KEY = "safh_studio_prefs_v1";
+const LAST_STUDIED_KEY = "safh_last_studied_v1";
+const LOCAL_NOTES_KEY = "safh_studio_notes_v1";
 
 const toArabicIndic = (num: number): string =>
   String(num)
@@ -75,16 +103,37 @@ const fetchJson = async <T,>(url: string): Promise<T> => {
   return res.json() as Promise<T>;
 };
 
+const ASSESSMENT_BADGE_COPY: Record<PracticeAssessmentState, string> = {
+  studied: "Studied",
+  "assisted-recall": "Assisted recall",
+  "independent-recall": "Independent recall",
+  "revision-needed": "Revision needed",
+  retained: "Retained",
+};
+
+const createEmptyPracticeLog = (): GuidedPracticeLog => ({
+  studiedKeys: [],
+  assistedKeys: [],
+  independentKeys: [],
+  revisionKeys: [],
+  skippedStages: [],
+});
+
 export default function SafhHifzStudio({
   activeChapterId,
   onSelectChapter,
   reviews,
   onRateVerse,
   isLoggedIn,
+  remoteNotes = [],
+  isQuietCanvas = false,
+  onToggleQuietCanvas,
+  onRecordSessionConsistency,
   onSaveBookmark,
+  onSaveNote,
   onNotice,
-  stylesMap,
 }: SafhHifzStudioProps) {
+  const [studioMode, setStudioMode] = useState<"adaptive" | "guided">("adaptive");
   const [recallLevel, setRecallLevel] = useState<RecallLevel>("visible");
   const [viewMode, setViewMode] = useState<"list" | "focus">("focus");
   const [showWbwGloss, setShowWbwGloss] = useState(false);
@@ -103,23 +152,45 @@ export default function SafhHifzStudio({
   const [reciterId, setReciterId] = useState("7");
   const [loopTarget, setLoopTarget] = useState(3);
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
+  const [rangeStart, setRangeStart] = useState(1);
+  const [rangeEnd, setRangeEnd] = useState(7);
+  const [rangeLoopEnabled, setRangeLoopEnabled] = useState(true);
+
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
+  const [assistedKeys, setAssistedKeys] = useState<Record<string, boolean>>({});
   const [activeVerseIndex, setActiveVerseIndex] = useState(0);
   const [activeWordPosition, setActiveWordPosition] = useState<number | null>(null);
   const [inspectedWord, setInspectedWord] = useState<{
     verseKey: string;
     word: HifzWordItem;
   } | null>(null);
-  const [openTafsirKey, setOpenTafsirKey] = useState<string | null>(null);
+
+  // Knowledge Inspector (closed by default on desktop; overlay sheet <1200px)
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("words");
+  const [isOverlayInspector, setIsOverlayInspector] = useState(false);
   const [tafsirCache, setTafsirCache] = useState<Record<string, TafsirPayload>>({});
   const [tafsirLoadingKey, setTafsirLoadingKey] = useState<string | null>(null);
+  const [tafsirErrors, setTafsirErrors] = useState<Record<string, string>>({});
+  const [localNotes, setLocalNotes] = useState<LocalVerseNote[]>([]);
+
   const [filterDueOnly, setFilterDueOnly] = useState(false);
   const [lastRated, setLastRated] = useState<Record<string, ReviewRating>>({});
 
-  const [rangeStart, setRangeStart] = useState(1);
-  const [rangeEnd, setRangeEnd] = useState(7);
+  // Single audio controller state
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isLoadingAudio, setIsLoadingAudio] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const [currentTimeSec, setCurrentTimeSec] = useState(0);
+  const [durationSec, setDurationSec] = useState(0);
   const [currentLoopCount, setCurrentLoopCount] = useState(1);
+
+  // Guided Six-Stage Journey state
+  const [guidedRunning, setGuidedRunning] = useState(false);
+  const [guidedCompleted, setGuidedCompleted] = useState(false);
+  const [guidedStageIdx, setGuidedStageIdx] = useState(0);
+  const [practiceLog, setPracticeLog] = useState<GuidedPracticeLog>(createEmptyPracticeLog);
+  const [consistencyLogged, setConsistencyLogged] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const wbwAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -157,9 +228,20 @@ export default function SafhHifzStudio({
     return verses.filter((v) => isVerseDueForReview(reviews[v.verseKey]));
   }, [verses, filterDueOnly, dueVerseCount, reviews]);
 
+  // Responsive inspector layout watcher (<1200px uses modal overlay/bottom sheet)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 1199px)");
+    const sync = () => setIsOverlayInspector(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  // Load persisted studio prefs, resume cursor, and local notes safely after mount
   useEffect(() => {
     try {
-      const savedPrefs = localStorage.getItem("safh_studio_prefs_v1");
+      const savedPrefs = localStorage.getItem(STUDIO_PREFS_KEY);
       if (savedPrefs) {
         const parsed = JSON.parse(savedPrefs) as {
           scriptVariant?: ScriptVariant;
@@ -181,14 +263,23 @@ export default function SafhHifzStudio({
         if (typeof parsed.showMutashabihat === "boolean") {
           setShowMutashabihat(parsed.showMutashabihat);
         }
-        if (typeof parsed.arabicFontRem === "number" && parsed.arabicFontRem >= 1.5 && parsed.arabicFontRem <= 3) {
+        if (
+          typeof parsed.arabicFontRem === "number" &&
+          parsed.arabicFontRem >= 1.5 &&
+          parsed.arabicFontRem <= 3
+        ) {
           setArabicFontRem(parsed.arabicFontRem);
         }
-        if (typeof parsed.translationFontRem === "number" && parsed.translationFontRem >= 0.8 && parsed.translationFontRem <= 1.5) {
+        if (
+          typeof parsed.translationFontRem === "number" &&
+          parsed.translationFontRem >= 0.8 &&
+          parsed.translationFontRem <= 1.5
+        ) {
           setTranslationFontRem(parsed.translationFontRem);
         }
       }
-      const savedLast = localStorage.getItem("safh_last_studied_v1");
+
+      const savedLast = localStorage.getItem(LAST_STUDIED_KEY);
       if (savedLast) {
         const parsedLast = JSON.parse(savedLast) as {
           chapterId?: number;
@@ -203,18 +294,27 @@ export default function SafhHifzStudio({
           });
         }
       }
+
+      const savedNotes = localStorage.getItem(LOCAL_NOTES_KEY);
+      if (savedNotes) {
+        const parsedNotes = JSON.parse(savedNotes) as LocalVerseNote[];
+        if (Array.isArray(parsedNotes)) {
+          setLocalNotes(parsedNotes);
+        }
+      }
     } catch {
-      // Ignore storage errors
+      // Ignore storage failures
     } finally {
       prefsLoadedRef.current = true;
     }
   }, []);
 
+  // Persist user studio prefs
   useEffect(() => {
     if (!prefsLoadedRef.current) return;
     try {
       localStorage.setItem(
-        "safh_studio_prefs_v1",
+        STUDIO_PREFS_KEY,
         JSON.stringify({
           scriptVariant,
           showTranslation,
@@ -225,7 +325,7 @@ export default function SafhHifzStudio({
         }),
       );
     } catch {
-      // Ignore storage errors
+      // Ignore storage failures
     }
   }, [
     scriptVariant,
@@ -236,8 +336,10 @@ export default function SafhHifzStudio({
     translationFontRem,
   ]);
 
+  // Reset chapter-specific cursors cleanly on Surah switch
   useEffect(() => {
     setRevealedKeys({});
+    setAssistedKeys({});
     const targetVerseNum = pendingResumeVerseRef.current;
     if (targetVerseNum && verses.length > 0) {
       const idx = Math.max(0, Math.min(verses.length - 1, targetVerseNum - 1));
@@ -248,12 +350,19 @@ export default function SafhHifzStudio({
     }
     setActiveWordPosition(null);
     setInspectedWord(null);
-    setOpenTafsirKey(null);
     setFilterDueOnly(false);
     setRangeStart(1);
     setRangeEnd(Math.min(7, verses.length || 7));
     setIsPlaying(false);
+    setAudioError(null);
+    setCurrentTimeSec(0);
+    setDurationSec(0);
     setCurrentLoopCount(1);
+    setGuidedRunning(false);
+    setGuidedCompleted(false);
+    setGuidedStageIdx(0);
+    setPracticeLog(createEmptyPracticeLog());
+    setConsistencyLogged(false);
     if (audioRef.current) {
       audioRef.current.pause();
     }
@@ -261,6 +370,7 @@ export default function SafhHifzStudio({
 
   const activeVerse: HifzVerseItem | undefined = verses[activeVerseIndex] ?? verses[0];
 
+  // Track last studied surah/ayah safely (passive study cursor only — never alters SM-2 grades)
   useEffect(() => {
     if (!prefsLoadedRef.current || !activeVerse || !hifzData?.chapter?.nameSimple) return;
     if (activeVerseIndex === 0 && activeChapterId === 67 && !lastStudied) return;
@@ -271,18 +381,42 @@ export default function SafhHifzStudio({
     };
     setLastStudied(entry);
     try {
-      localStorage.setItem("safh_last_studied_v1", JSON.stringify(entry));
+      localStorage.setItem(LAST_STUDIED_KEY, JSON.stringify(entry));
     } catch {
       // Ignore storage errors
     }
   }, [activeChapterId, activeVerse, activeVerseIndex, hifzData?.chapter?.nameSimple, lastStudied]);
 
+  // Sync guided stages cleanly to learning state (never mutates Quran text or clears audio)
+  const applyGuidedStagePreset = useCallback(
+    (stageId: GuidedSessionStageId) => {
+      if (stageId === "listen") {
+        setRecallLevel("visible");
+        setRevealedKeys({});
+      } else if (stageId === "understand") {
+        setRecallLevel("visible");
+        setInspectorTab("tafsir");
+      } else if (stageId === "memorise") {
+        setRecallLevel("first-words");
+        setRevealedKeys({});
+      } else if (stageId === "recall") {
+        setRecallLevel("blur");
+        setRevealedKeys({});
+      } else if (stageId === "verify") {
+        setRecallLevel("visible");
+      } else if (stageId === "retain") {
+        setRecallLevel("blur");
+      }
+    },
+    [],
+  );
+
   const displayedVerses = useMemo(() => {
-    if (viewMode === "focus") {
+    if (viewMode === "focus" || studioMode === "guided") {
       return activeVerse ? [activeVerse] : [];
     }
     return filteredVerses;
-  }, [viewMode, activeVerse, filteredVerses]);
+  }, [viewMode, studioMode, activeVerse, filteredVerses]);
 
   const masteredInChapter = useMemo(
     () => verses.filter((v) => (reviews[v.verseKey]?.masteryPercent ?? 0) >= 80).length,
@@ -299,20 +433,72 @@ export default function SafhHifzStudio({
     return found.name.split(" ").slice(-1)[0] || found.name;
   }, [reciterId]);
 
+  const loadTafsir = useCallback(
+    async (verseKey: string) => {
+      if (tafsirCache[verseKey]) return;
+      setTafsirLoadingKey(verseKey);
+      setTafsirErrors((prev) => {
+        const next = { ...prev };
+        delete next[verseKey];
+        return next;
+      });
+      try {
+        const payload = await fetchJson<TafsirPayload>(
+          `/api/tafsir/${encodeURIComponent(verseKey)}`,
+        );
+        setTafsirCache((prev) => ({ ...prev, [verseKey]: payload }));
+      } catch {
+        setTafsirErrors((prev) => ({
+          ...prev,
+          [verseKey]: `Could not load Tafsir for ${verseKey}.`,
+        }));
+      } finally {
+        setTafsirLoadingKey(null);
+      }
+    },
+    [tafsirCache],
+  );
+
+  const openInspectorForVerse = useCallback(
+    (verseKey: string, tab: InspectorTab) => {
+      const idx = verses.findIndex((v) => v.verseKey === verseKey);
+      if (idx >= 0) {
+        setActiveVerseIndex(idx);
+      }
+      setInspectorTab(tab);
+      setInspectorOpen(true);
+      if (tab === "tafsir") {
+        void loadTafsir(verseKey);
+      }
+    },
+    [verses, loadTafsir],
+  );
+
+  // Lazy-fetch tafsir when user switches to Tafsir tab while inspector is open
+  useEffect(() => {
+    if (inspectorOpen && inspectorTab === "tafsir" && activeVerse) {
+      void loadTafsir(activeVerse.verseKey);
+    }
+  }, [inspectorOpen, inspectorTab, activeVerse, loadTafsir]);
+
   const playVerseAtIndex = useCallback(
     (idx: number, resetLoop = true) => {
       const clamped = Math.max(0, Math.min(verses.length - 1, idx));
       const verse = verses[clamped];
       if (!verse?.audioUrl || !audioRef.current) {
-        onNotice("Audio track unavailable for this ayah.", "error");
+        setAudioError("Audio track unavailable for this ayah.");
+        setIsPlaying(false);
         return;
       }
 
       setActiveVerseIndex(clamped);
       setActiveWordPosition(null);
+      setAudioError(null);
+      setIsLoadingAudio(true);
       if (resetLoop) {
         setCurrentLoopCount(1);
       }
+
       const audio = audioRef.current;
       if (audio.src !== verse.audioUrl) {
         audio.src = verse.audioUrl;
@@ -320,16 +506,23 @@ export default function SafhHifzStudio({
       audio.playbackRate = playbackSpeed;
       audio
         .play()
-        .then(() => setIsPlaying(true))
-        .catch((err) => {
+        .then(() => {
+          setIsPlaying(true);
+          setIsLoadingAudio(false);
+          setPracticeLog((prev) => ({
+            ...prev,
+            studiedKeys: prev.studiedKeys.includes(verse.verseKey)
+              ? prev.studiedKeys
+              : [...prev.studiedKeys, verse.verseKey],
+          }));
+        })
+        .catch(() => {
           setIsPlaying(false);
-          onNotice(
-            `Audio playback blocked or unavailable (${(err as Error).message || "tap Play again"}).`,
-            "error",
-          );
+          setIsLoadingAudio(false);
+          setAudioError("Tap Play to resume audio.");
         });
     },
-    [verses, playbackSpeed, onNotice],
+    [verses, playbackSpeed],
   );
 
   useEffect(() => {
@@ -349,12 +542,30 @@ export default function SafhHifzStudio({
   }, [isPlaying, playVerseAtIndex, activeVerseIndex]);
 
   const toggleRevealVerse = useCallback((verseKey: string) => {
-    setRevealedKeys((prev) => ({
-      ...prev,
-      [verseKey]: !prev[verseKey],
-    }));
+    setRevealedKeys((prev) => {
+      const nextValue = !prev[verseKey];
+      if (nextValue) {
+        setAssistedKeys((a) => ({ ...a, [verseKey]: true }));
+      }
+      return {
+        ...prev,
+        [verseKey]: nextValue,
+      };
+    });
   }, []);
 
+  const revealAll = useCallback(() => {
+    const next: Record<string, boolean> = {};
+    const nextAssisted: Record<string, boolean> = {};
+    verses.forEach((v) => {
+      next[v.verseKey] = true;
+      nextAssisted[v.verseKey] = true;
+    });
+    setRevealedKeys(next);
+    setAssistedKeys((prev) => ({ ...prev, ...nextAssisted }));
+  }, [verses]);
+
+  // Keyboard shortcuts (desktop) without hijacking inputs
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -381,6 +592,8 @@ export default function SafhHifzStudio({
         recallLevel !== "visible"
       ) {
         toggleRevealVerse(activeVerse.verseKey);
+      } else if (event.key === "i" || event.key === "I") {
+        setInspectorOpen((prev) => !prev);
       }
     };
 
@@ -389,7 +602,12 @@ export default function SafhHifzStudio({
   }, [verses.length, activeVerse, recallLevel, togglePlayActive, toggleRevealVerse]);
 
   const handleTimeUpdate = () => {
-    if (!audioRef.current || !activeVerse?.segments?.length) return;
+    if (!audioRef.current) return;
+    setCurrentTimeSec(audioRef.current.currentTime || 0);
+    if (Number.isFinite(audioRef.current.duration)) {
+      setDurationSec(audioRef.current.duration);
+    }
+    if (!activeVerse?.segments?.length) return;
     const ms = audioRef.current.currentTime * 1000;
     const seg = activeVerse.segments.find(([, start, end]) => ms >= start && ms <= end);
     setActiveWordPosition(seg ? seg[0] : null);
@@ -412,7 +630,7 @@ export default function SafhHifzStudio({
 
     if (currentNumber < maxNumber && activeVerseIndex + 1 < verses.length) {
       playVerseAtIndex(activeVerseIndex + 1, true);
-    } else if (verses.length > 0) {
+    } else if (rangeLoopEnabled && verses.length > 0) {
       const startIndex = Math.max(
         0,
         verses.findIndex((v) => v.verseNumber >= minNumber),
@@ -423,929 +641,1048 @@ export default function SafhHifzStudio({
     }
   };
 
-  const handleWordClick = (verseKey: string, word: HifzWordItem, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleWordClick = (verseKey: string, word: HifzWordItem, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    const hidden =
+      recallLevel !== "visible" && !revealedKeys[verseKey];
+    if (hidden) {
+      onNotice("Reveal this ayah first to inspect word meanings (marks assisted recall).", "error");
+      return;
+    }
     setInspectedWord({ verseKey, word });
     if (word.audioUrl && wbwAudioRef.current) {
       wbwAudioRef.current.src = word.audioUrl;
       wbwAudioRef.current.play().catch(() => {
-        // Optional silent ignore
+        // Silent fallback if browser blocks rapid word audio
       });
     }
   };
 
-  const toggleTafsir = async (verseKey: string) => {
-    if (openTafsirKey === verseKey) {
-      setOpenTafsirKey(null);
-      return;
-    }
-    setOpenTafsirKey(verseKey);
-    if (tafsirCache[verseKey]) return;
-
-    setTafsirLoadingKey(verseKey);
-    try {
-      const payload = await fetchJson<TafsirPayload>(
-        `/api/tafsir/${encodeURIComponent(verseKey)}`,
-      );
-      setTafsirCache((prev) => ({ ...prev, [verseKey]: payload }));
-    } catch {
-      onNotice(`Could not load Tafsir for ${verseKey}.`, "error");
-    } finally {
-      setTafsirLoadingKey(null);
-    }
-  };
-
-  const revealAll = () => {
-    const next: Record<string, boolean> = {};
-    verses.forEach((v) => {
-      next[v.verseKey] = true;
+  const handleRateAyah = (verseKey: string, rating: ReviewRating) => {
+    const usedAssist = Boolean(assistedKeys[verseKey] || revealedKeys[verseKey]);
+    onRateVerse(verseKey, rating, {
+      assisted: usedAssist,
+      recallLevel,
     });
-    setRevealedKeys(next);
+    setLastRated((p) => ({ ...p, [verseKey]: rating }));
+
+    setPracticeLog((prev) => {
+      if (rating === "again") {
+        return {
+          ...prev,
+          revisionKeys: prev.revisionKeys.includes(verseKey)
+            ? prev.revisionKeys
+            : [...prev.revisionKeys, verseKey],
+        };
+      }
+      if (usedAssist || recallLevel === "visible") {
+        return {
+          ...prev,
+          assistedKeys: prev.assistedKeys.includes(verseKey)
+            ? prev.assistedKeys
+            : [...prev.assistedKeys, verseKey],
+        };
+      }
+      return {
+        ...prev,
+        independentKeys: prev.independentKeys.includes(verseKey)
+          ? prev.independentKeys
+          : [...prev.independentKeys, verseKey],
+      };
+    });
   };
 
-  const sourceBadgeText = isHifzLoading || isHifzValidating
-    ? "Syncing..."
-    : hifzData?.source === "quran-foundation-live"
-      ? "Live API"
-      : "Offline Pack";
+  const handleSaveNoteForVerse = async (verseKey: string, body: string) => {
+    const syncedRemotely = onSaveNote ? await onSaveNote(verseKey, body) : false;
+    if (!syncedRemotely) {
+      const entry: LocalVerseNote = {
+        id: `local-${Date.now()}`,
+        verseKey,
+        body,
+        createdAt: new Date().toISOString(),
+      };
+      setLocalNotes((prev) => {
+        const next = [entry, ...prev];
+        try {
+          localStorage.setItem(LOCAL_NOTES_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage error
+        }
+        return next;
+      });
+      onNotice(`Saved local Hifz note for ${verseKey}.`, "success");
+    }
+  };
+
+  const rangeVerseKeys = useMemo(() => {
+    const minN = Math.min(rangeStart, rangeEnd);
+    const maxN = Math.max(rangeStart, rangeEnd);
+    return verses
+      .filter((v) => v.verseNumber >= minN && v.verseNumber <= maxN)
+      .map((v) => v.verseKey);
+  }, [verses, rangeStart, rangeEnd]);
+
+  const guidedOutcome = useMemo(
+    () => computeGuidedSessionOutcome(practiceLog, reviews, rangeVerseKeys),
+    [practiceLog, reviews, rangeVerseKeys],
+  );
+
+  const startGuidedSession = () => {
+    const minN = Math.max(1, Math.min(rangeStart, rangeEnd));
+    const startIdx = Math.max(
+      0,
+      verses.findIndex((v) => v.verseNumber >= minN),
+    );
+    setActiveVerseIndex(startIdx);
+    setPracticeLog(createEmptyPracticeLog());
+    setGuidedStageIdx(0);
+    setGuidedCompleted(false);
+    setGuidedRunning(true);
+    setConsistencyLogged(false);
+    applyGuidedStagePreset("listen");
+  };
+
+  const stepToGuidedStage = (idx: number) => {
+    const clamped = Math.max(0, Math.min(GUIDED_STAGES.length - 1, idx));
+    setGuidedStageIdx(clamped);
+    applyGuidedStagePreset(GUIDED_STAGES[clamped].id);
+  };
+
+  const handleSkipGuidedStage = () => {
+    const current = GUIDED_STAGES[guidedStageIdx];
+    if (current) {
+      setPracticeLog((prev) => ({
+        ...prev,
+        skippedStages: prev.skippedStages.includes(current.id)
+          ? prev.skippedStages
+          : [...prev.skippedStages, current.id],
+      }));
+    }
+    if (guidedStageIdx >= GUIDED_STAGES.length - 1) {
+      setGuidedRunning(false);
+      setGuidedCompleted(true);
+    } else {
+      stepToGuidedStage(guidedStageIdx + 1);
+    }
+  };
+
+  const handleFinishGuidedSession = () => {
+    setGuidedRunning(false);
+    setGuidedCompleted(true);
+  };
+
+  const handleRecordConsistencyOnce = () => {
+    if (consistencyLogged || guidedOutcome.ayahsStudied === 0) return;
+    setConsistencyLogged(true);
+    onRecordSessionConsistency?.(
+      `Guided Hifz session logged (${guidedOutcome.ayahsStudied} ayahs studied · ${guidedOutcome.independentRecalls} independent recalls).`,
+      guidedOutcome.independentRecalls > 0 ? 2 : 1,
+    );
+  };
+
+  const sourceLabel =
+    isHifzLoading || isHifzValidating
+      ? "Syncing…"
+      : hifzData?.source === "quran-foundation-live"
+        ? "Quran Foundation Live"
+        : "Offline Pack";
+
+  const activeIsMaskedAndHidden = Boolean(
+    activeVerse && recallLevel !== "visible" && !revealedKeys[activeVerse.verseKey],
+  );
 
   return (
-    <div className={stylesMap.studioStack}>
+    <div className={`${s.studioRoot} ${isQuietCanvas ? s.studioRootQuiet : ""}`}>
+      {/* Single persistent HTMLAudioElement audio controller */}
       <audio
         ref={audioRef}
         onTimeUpdate={handleTimeUpdate}
+        onLoadedMetadata={handleTimeUpdate}
+        onDurationChange={handleTimeUpdate}
+        onWaiting={() => setIsLoadingAudio(true)}
+        onCanPlay={() => setIsLoadingAudio(false)}
+        onError={() => {
+          setIsPlaying(false);
+          setIsLoadingAudio(false);
+          setAudioError("Audio failed to load. Tap Play to retry.");
+        }}
         onEnded={handleAudioEnded}
         onPause={() => setIsPlaying(false)}
-        onPlay={() => setIsPlaying(true)}
+        onPlay={() => {
+          setIsPlaying(true);
+          setAudioError(null);
+        }}
       />
       <audio ref={wbwAudioRef} />
 
-      {/* Calm, Focused Surah Header */}
-      <section className={stylesMap.calmHeroCard}>
-        <div className={stylesMap.calmHeroTop}>
-          <div className={stylesMap.heroTitleCol}>
-            <h1 className={stylesMap.heroTitle}>
-              {hifzData?.chapter.nameSimple ?? "Al-Mulk"}{" "}
-              <span className={`arabic-script ${stylesMap.heroArabicTitle}`}>
-                {hifzData?.chapter.nameArabic ?? "الملك"}
-              </span>
-            </h1>
-            <p className={stylesMap.heroSubtitle}>
-              {hifzData?.chapter.translatedName ?? "The Sovereignty"} ·{" "}
-              {verses.length || hifzData?.chapter.versesCount || 30} ayahs ·{" "}
-              {masteredInChapter} mastered ({chapterMasteryPercent}%) ·{" "}
-              <span className={stylesMap.liveSourceBadge}>{sourceBadgeText}</span>
-            </p>
-          </div>
+      <div
+        className={`${s.workspaceGrid} ${
+          inspectorOpen && !isOverlayInspector ? s.workspaceGridWithInspector : ""
+        }`}
+      >
+        <div className={s.canvasColumn}>
+          {/* Compact Surah & Experience Header */}
+          <header className={s.studioHeader}>
+            <div className={s.headerTopRow}>
+              <div className={s.titleBlock}>
+                <div className={s.eyebrowRow}>
+                  <span>HIFZ STUDIO · THE ART OF REMEMBERING</span>
+                  <span className={s.sourceStatusChip}>{sourceLabel}</span>
+                </div>
+                <div className={s.surahTitleRow}>
+                  <h1 className={s.surahHeading}>
+                    {hifzData?.chapter.nameSimple ?? "Al-Mulk"}
+                  </h1>
+                  <span className={`arabic-script ${s.surahArabicName}`}>
+                    {hifzData?.chapter.nameArabic ?? "الملك"}
+                  </span>
+                </div>
+                <p className={s.surahMetaLine}>
+                  <span>{hifzData?.chapter.translatedName ?? "The Sovereignty"}</span>
+                  <span>·</span>
+                  <span>{verses.length || hifzData?.chapter.versesCount || 30} ayahs</span>
+                  <span>·</span>
+                  <span>
+                    {masteredInChapter} retained ({chapterMasteryPercent}%)
+                  </span>
+                </p>
+              </div>
 
-          <div className={stylesMap.calmSurahControls}>
-            <select
-              aria-label="Choose any of 114 Surahs"
-              className={stylesMap.selectControlCompact}
-              value={activeChapterId}
-              onChange={(e) => onSelectChapter(Number(e.target.value))}
-            >
-              {chapters.map((ch) => (
-                <option key={ch.id} value={ch.id}>
-                  {ch.id}. {ch.nameSimple} ({ch.versesCount}v)
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+              <div className={s.headerControls}>
+                <select
+                  aria-label="Choose any of 114 Surahs"
+                  className={s.selectCompact}
+                  value={activeChapterId}
+                  onChange={(e) => onSelectChapter(Number(e.target.value))}
+                >
+                  {chapters.map((ch) => (
+                    <option key={ch.id} value={ch.id}>
+                      {ch.id}. {ch.nameSimple} ({ch.versesCount}v)
+                    </option>
+                  ))}
+                </select>
 
-        {/* Continue Pill only when user switched away from another Surah/Ayah */}
-        {lastStudied &&
-        (lastStudied.chapterId !== activeChapterId ||
-          lastStudied.verseNumber !== (activeVerse?.verseNumber ?? 1)) ? (
-          <div className={stylesMap.presetScrollRow} style={{ marginTop: 10 }}>
-            <button
-              type="button"
-              className={stylesMap.continuePill}
-              onClick={() => {
-                if (lastStudied.chapterId === activeChapterId) {
-                  setActiveVerseIndex(Math.max(0, lastStudied.verseNumber - 1));
-                } else {
-                  pendingResumeVerseRef.current = lastStudied.verseNumber;
-                  onSelectChapter(lastStudied.chapterId);
-                }
-              }}
-              title="Jump back to your last studied ayah"
-            >
-              <Clock size={12} />
-              Continue: {lastStudied.nameSimple} · {lastStudied.chapterId}:{lastStudied.verseNumber}
-            </button>
-          </div>
-        ) : null}
+                <div className={s.experienceSwitcher} role="group" aria-label="Workspace mode">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStudioMode("adaptive");
+                      setGuidedRunning(false);
+                      setGuidedCompleted(false);
+                    }}
+                    className={`${s.expBtn} ${studioMode === "adaptive" ? s.expBtnActive : ""}`}
+                  >
+                    <Layers size={13} />
+                    Adaptive
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStudioMode("guided")}
+                    className={`${s.expBtn} ${studioMode === "guided" ? s.expBtnActive : ""}`}
+                  >
+                    <Compass size={13} />
+                    Guided
+                  </button>
+                  {onToggleQuietCanvas ? (
+                    <button
+                      type="button"
+                      onClick={() => onToggleQuietCanvas(!isQuietCanvas)}
+                      className={`${s.expBtn} ${isQuietCanvas ? s.expBtnActive : ""}`}
+                      aria-pressed={isQuietCanvas}
+                      title="Toggle Quiet Canvas focus mode"
+                    >
+                      <Maximize2 size={13} />
+                      Quiet
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
 
-        <div className={stylesMap.progressTrack} style={{ height: 4, marginTop: 10 }}>
-          <div
-            className={stylesMap.progressFill}
-            style={{ width: `${Math.max(2, chapterMasteryPercent)}%` }}
-          />
-        </div>
-      </section>
-
-      {/* Single Calm Studio Bar */}
-      <section className={stylesMap.calmToolbar}>
-        <div className={stylesMap.calmToolbarMain}>
-          <div className={stylesMap.segmentedRow}>
-            <button
-              type="button"
-              onClick={togglePlayActive}
-              className={stylesMap.primaryCta}
-              style={{ padding: "8px 14px" }}
-            >
-              {isPlaying ? <Pause size={14} /> : <Play size={14} />}
-              {isPlaying ? "Pause" : "Play"}
-            </button>
-
-            {viewMode === "focus" && verses.length > 0 ? (
-              <div className={stylesMap.inlineBadgeGroup} style={{ padding: "3px 5px", gap: 4 }}>
+            {lastStudied &&
+            (lastStudied.chapterId !== activeChapterId ||
+              lastStudied.verseNumber !== (activeVerse?.verseNumber ?? 1)) ? (
+              <div className={s.continueStrip}>
                 <button
                   type="button"
-                  disabled={activeVerseIndex <= 0}
-                  onClick={() => setActiveVerseIndex((prev) => Math.max(0, prev - 1))}
-                  className={stylesMap.tinyPill}
-                  aria-label="Previous ayah"
+                  className={s.continueBtn}
+                  onClick={() => {
+                    if (lastStudied.chapterId === activeChapterId) {
+                      setActiveVerseIndex(Math.max(0, lastStudied.verseNumber - 1));
+                    } else {
+                      pendingResumeVerseRef.current = lastStudied.verseNumber;
+                      onSelectChapter(lastStudied.chapterId);
+                    }
+                  }}
                 >
-                  <ChevronLeft size={14} />
-                </button>
-                <span style={{ fontSize: "0.78rem", fontWeight: 700, padding: "0 4px" }}>
-                  Ayah {(activeVerse?.verseNumber ?? activeVerseIndex + 1)} / {verses.length}
-                </span>
-                <button
-                  type="button"
-                  disabled={activeVerseIndex >= verses.length - 1}
-                  onClick={() =>
-                    setActiveVerseIndex((prev) => Math.min(verses.length - 1, prev + 1))
-                  }
-                  className={stylesMap.tinyPill}
-                  aria-label="Next ayah"
-                >
-                  <ChevronRight size={14} />
+                  <Clock size={12} />
+                  Continue: {lastStudied.nameSimple} · {lastStudied.chapterId}:
+                  {lastStudied.verseNumber}
                 </button>
               </div>
-            ) : (
-              <span className={stylesMap.loopCounterChip}>
-                {activeReciterShort} · {loopTarget}× · {activeVerse?.verseKey ?? `${activeChapterId}:1`}
-              </span>
-            )}
-          </div>
-
-          <div className={stylesMap.inlineBadgeGroup} style={{ padding: "3px 5px", gap: 3 }}>
-            {(
-              [
-                ["visible", "Study"],
-                ["first-words", "First Words"],
-                ["blur", "Masked"],
-                ["blindfold", "Blindfold"],
-              ] as Array<[RecallLevel, string]>
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => {
-                  setRecallLevel(key);
-                  setRevealedKeys({});
-                }}
-                className={`${stylesMap.tinyPill} ${
-                  recallLevel === key ? stylesMap.tinyPillActive : ""
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-
-            {recallLevel !== "visible" ? (
-              <>
-                <button type="button" onClick={revealAll} className={stylesMap.tinyPill}>
-                  Reveal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRevealedKeys({})}
-                  className={stylesMap.tinyPill}
-                  aria-label="Reset reveal"
-                >
-                  <RotateCcw size={12} style={{ verticalAlign: "middle" }} />
-                </button>
-              </>
             ) : null}
-          </div>
 
-          <div className={stylesMap.segmentedRow}>
-            <button
-              type="button"
-              onClick={() => setOptionsOpen((prev) => !prev)}
-              className={`${stylesMap.segBtn} ${optionsOpen ? stylesMap.segBtnActive : ""}`}
-              aria-expanded={optionsOpen}
-            >
-              <SlidersHorizontal size={13} />
-              Options
-            </button>
-          </div>
-        </div>
+            <div className={s.chapterProgressTrack}>
+              <div
+                className={s.chapterProgressFill}
+                style={{ width: `${Math.max(2, chapterMasteryPercent)}%` }}
+              />
+            </div>
+          </header>
 
-        {/* Clean Collapsible Recitation & Typography Options Panel */}
-        <AnimatePresence initial={false}>
-          {optionsOpen ? (
-            <motion.div
-              key="studio-options"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              style={{ overflow: "hidden" }}
-            >
-              <div className={stylesMap.optionsDrawer}>
-                <div className={stylesMap.optionBlock}>
-                  <span className={stylesMap.controlLabel}>SCRIPT &amp; DISPLAY TOGGLES</span>
-                  <div className={stylesMap.segmentedRow}>
+          {/* Learning-Mode Toolbar */}
+          <section className={s.toolbarCard} aria-label="Study and recall controls">
+            <div className={s.toolbarRow}>
+              <div className={s.toolbarGroup}>
+                {verses.length > 0 ? (
+                  <div className={s.pillGroup}>
                     <button
                       type="button"
-                      onClick={() => setScriptVariant("uthmani")}
-                      className={`${stylesMap.segBtn} ${
-                        scriptVariant === "uthmani" ? stylesMap.segBtnActive : ""
-                      }`}
+                      disabled={activeVerseIndex <= 0}
+                      onClick={() => setActiveVerseIndex((prev) => Math.max(0, prev - 1))}
+                      className={s.pillBtn}
+                      aria-label="Previous ayah"
                     >
-                      Uthmani
+                      <ChevronLeft size={14} />
+                    </button>
+                    <span className={s.ayahStepStatus}>
+                      Ayah {activeVerse?.verseNumber ?? activeVerseIndex + 1} / {verses.length}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={activeVerseIndex >= verses.length - 1}
+                      onClick={() =>
+                        setActiveVerseIndex((prev) => Math.min(verses.length - 1, prev + 1))
+                      }
+                      className={s.pillBtn}
+                      aria-label="Next ayah"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                ) : null}
+
+                <div className={s.pillGroup} role="group" aria-label="Recall level">
+                  {(
+                    [
+                      ["visible", "Study"],
+                      ["first-words", "First Words"],
+                      ["blur", "Masked"],
+                      ["blindfold", "Blindfold"],
+                    ] as Array<[RecallLevel, string]>
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setRecallLevel(key);
+                        setRevealedKeys({});
+                      }}
+                      className={`${s.pillBtn} ${recallLevel === key ? s.pillBtnActive : ""}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {recallLevel !== "visible" ? (
+                  <>
+                    <button type="button" onClick={revealAll} className={s.secondaryBtn}>
+                      <Eye size={13} />
+                      Reveal All
                     </button>
                     <button
                       type="button"
-                      onClick={() => setScriptVariant("indopak")}
-                      className={`${stylesMap.segBtn} ${
-                        scriptVariant === "indopak" ? stylesMap.segBtnActive : ""
-                      }`}
+                      onClick={() => setRevealedKeys({})}
+                      className={s.secondaryBtn}
+                      aria-label="Reset revealed ayahs"
+                      title="Hide all revealed ayahs"
                     >
-                      IndoPak
+                      <RotateCcw size={13} />
                     </button>
-                    <select
-                      aria-label="Choose translation"
-                      className={stylesMap.selectControlCompact}
-                      value={translationId}
-                      onChange={(e) => setTranslationId(Number(e.target.value))}
-                    >
-                      {TRANSLATION_OPTIONS.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className={stylesMap.switchList}>
-                    <div className={stylesMap.switchRow}>
-                      <span>Translation Meaning</span>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={showTranslation}
-                        aria-label="Toggle translation meaning"
-                        onClick={() => setShowTranslation((prev) => !prev)}
-                        className={`${stylesMap.toggleSwitch} ${
-                          showTranslation ? stylesMap.toggleSwitchOn : ""
-                        }`}
-                      >
-                        <span className={stylesMap.toggleThumb} />
-                      </button>
-                    </div>
-                    <div className={stylesMap.switchRow}>
-                      <span>Word-by-Word Gloss</span>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={showWbwGloss}
-                        aria-label="Toggle word by word gloss"
-                        onClick={() => setShowWbwGloss((prev) => !prev)}
-                        className={`${stylesMap.toggleSwitch} ${
-                          showWbwGloss ? stylesMap.toggleSwitchOn : ""
-                        }`}
-                      >
-                        <span className={stylesMap.toggleThumb} />
-                      </button>
-                    </div>
-                    <div className={stylesMap.switchRow}>
-                      <span>Mutashabihat Guard</span>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={showMutashabihat}
-                        aria-label="Toggle Mutashabihat Guard"
-                        onClick={() => setShowMutashabihat((prev) => !prev)}
-                        className={`${stylesMap.toggleSwitch} ${
-                          showMutashabihat ? stylesMap.toggleSwitchOn : ""
-                        }`}
-                      >
-                        <span className={stylesMap.toggleThumb} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={stylesMap.optionBlock}>
-                  <span className={stylesMap.controlLabel}>TYPOGRAPHY &amp; AUDIO LOOP</span>
-                  <div className={stylesMap.fontSliderRow}>
-                    <div className={stylesMap.fontSliderHeader}>
-                      <span>Arabic Size</span>
-                      <span>{arabicFontRem.toFixed(2)}rem</span>
-                    </div>
-                    <input
-                      aria-label="Arabic font size"
-                      type="range"
-                      min={1.6}
-                      max={2.8}
-                      step={0.05}
-                      value={arabicFontRem}
-                      onChange={(e) => setArabicFontRem(Number(e.target.value))}
-                      className={stylesMap.rangeSlider}
-                    />
-                  </div>
-                  <div className={stylesMap.fontSliderRow}>
-                    <div className={stylesMap.fontSliderHeader}>
-                      <span>Translation Size</span>
-                      <span>{translationFontRem.toFixed(2)}rem</span>
-                    </div>
-                    <input
-                      aria-label="Translation font size"
-                      type="range"
-                      min={0.85}
-                      max={1.35}
-                      step={0.05}
-                      value={translationFontRem}
-                      onChange={(e) => setTranslationFontRem(Number(e.target.value))}
-                      className={stylesMap.rangeSlider}
-                    />
-                  </div>
-                  <div className={stylesMap.segmentedRow}>
-                    <select
-                      aria-label="Select Qari reciter"
-                      className={stylesMap.selectControlCompact}
-                      value={reciterId}
-                      onChange={(e) => setReciterId(e.target.value)}
-                    >
-                      {RECITER_OPTIONS.map((reciter) => (
-                        <option key={reciter.id} value={reciter.id}>
-                          {reciter.name}
-                        </option>
-                      ))}
-                    </select>
-
-                    <div className={stylesMap.inlineBadgeGroup}>
-                      <span>Loop</span>
-                      {[1, 3, 5, 10].map((count) => (
-                        <button
-                          key={count}
-                          type="button"
-                          onClick={() => setLoopTarget(count)}
-                          className={`${stylesMap.tinyPill} ${
-                            loopTarget === count ? stylesMap.tinyPillActive : ""
-                          }`}
-                        >
-                          {count}×
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className={stylesMap.inlineBadgeGroup}>
-                      <span>Speed</span>
-                      {[0.75, 1.0, 1.25].map((speed) => (
-                        <button
-                          key={speed}
-                          type="button"
-                          onClick={() => setPlaybackSpeed(speed)}
-                          className={`${stylesMap.tinyPill} ${
-                            playbackSpeed === speed ? stylesMap.tinyPillActive : ""
-                          }`}
-                        >
-                          {speed}×
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className={stylesMap.inlineBadgeGroup}>
-                      <span>Ayahs</span>
-                      <input
-                        aria-label="Range start ayah"
-                        className={stylesMap.rangeInput}
-                        type="number"
-                        min={1}
-                        max={Math.max(1, verses.length)}
-                        value={rangeStart}
-                        onChange={(e) => setRangeStart(Math.max(1, Number(e.target.value) || 1))}
-                      />
-                      <span>–</span>
-                      <input
-                        aria-label="Range end ayah"
-                        className={stylesMap.rangeInput}
-                        type="number"
-                        min={1}
-                        max={Math.max(1, verses.length)}
-                        value={rangeEnd}
-                        onChange={(e) =>
-                          setRangeEnd(Math.max(1, Number(e.target.value) || verses.length || 1))
-                        }
-                      />
-                    </div>
-                  </div>
-                  <div className={stylesMap.segmentedRow}>
-                    <div className={stylesMap.inlineBadgeGroup} style={{ padding: "3px 5px", gap: 3 }}>
-                      <button
-                        type="button"
-                        onClick={() => setViewMode("focus")}
-                        className={`${stylesMap.tinyPill} ${
-                          viewMode === "focus" ? stylesMap.tinyPillActive : ""
-                        }`}
-                      >
-                        <Layers size={13} style={{ verticalAlign: "middle", marginRight: 4 }} />
-                        Focus
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setViewMode("list")}
-                        className={`${stylesMap.tinyPill} ${
-                          viewMode === "list" ? stylesMap.tinyPillActive : ""
-                        }`}
-                      >
-                        <LayoutList size={13} style={{ verticalAlign: "middle", marginRight: 4 }} />
-                        List
-                      </button>
-                    </div>
-                    {dueVerseCount > 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setViewMode("list");
-                          setFilterDueOnly((prev) => !prev);
-                        }}
-                        className={`${stylesMap.segBtn} ${filterDueOnly ? stylesMap.segBtnActive : ""}`}
-                      >
-                        <Clock size={13} />
-                        {filterDueOnly ? "Show All" : `${dueVerseCount} Due`}
-                      </button>
-                    ) : null}
-                    <Link
-                      href="/oasis?tab=analytics"
-                      className={stylesMap.segBtn}
-                    >
-                      <BarChart3 size={13} />
-                      Heatmap
-                    </Link>
-                  </div>
-                  <div className={stylesMap.presetScrollRow}>
-                    {RAMADAN_HIFZ_PRESETS.slice(0, 6).map((preset) => (
-                      <button
-                        key={preset.chapterId}
-                        type="button"
-                        onClick={() => onSelectChapter(preset.chapterId)}
-                        className={`${stylesMap.quietChip} ${
-                          activeChapterId === preset.chapterId ? stylesMap.quietChipActive : ""
-                        }`}
-                      >
-                        {preset.chapterId}. {preset.title}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                  </>
+                ) : null}
               </div>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-      </section>
 
-      {/* Centered Serene Bismillah Header */}
-      {activeChapterId !== 1 &&
-      activeChapterId !== 9 &&
-      (viewMode === "list" || activeVerseIndex === 0) ? (
-        <div className={`arabic-script ${stylesMap.bismillahHeader}`} aria-label="Bismillah">
-          بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ
-        </div>
-      ) : null}
-
-      {/* Calm Ayah List / Focus Card */}
-      <section className={stylesMap.verseList}>
-        {isHifzLoading && verses.length === 0 ? (
-          <div className={stylesMap.emptyCard}>Syncing Surah with Quran Foundation...</div>
-        ) : (
-          displayedVerses.map((verse) => {
-            const actualIndex = verses.findIndex((v) => v.verseKey === verse.verseKey);
-            const arabicRaw =
-              scriptVariant === "indopak" ? verse.textIndopak : verse.textUthmani;
-            const revealed = Boolean(revealedKeys[verse.verseKey]);
-            const masked = maskArabicForRecall(arabicRaw, recallLevel, revealed);
-            const review = reviews[verse.verseKey];
-            const isCurrent = actualIndex === activeVerseIndex;
-            const showWbwWords =
-              (recallLevel === "visible" || revealed) && verse.words && verse.words.length > 0;
-            const tafsir = tafsirCache[verse.verseKey];
-            const isTafsirOpen = openTafsirKey === verse.verseKey;
-
-            return (
-              <article
-                key={verse.verseKey}
-                onClick={() => setActiveVerseIndex(actualIndex)}
-                className={`${stylesMap.ayahCard} ${
-                  isCurrent ? stylesMap.ayahCardActive : ""
-                }`}
-              >
-                <div className={stylesMap.ayahCardHeader}>
-                  <div className={stylesMap.ayahBadges}>
-                    <span className={stylesMap.verseKeyBadge}>{verse.verseKey}</span>
-                    {review ? (
-                      <span className={stylesMap.calmMasteryText}>
-                        <CheckCircle2 size={12} /> {review.masteryPercent}% · {review.intervalDays}d
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <div className={stylesMap.ayahTopActions}>
-                    <button
-                      type="button"
-                      className={stylesMap.iconBtn}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playVerseAtIndex(actualIndex, true);
-                      }}
-                    >
-                      <Play size={13} /> Listen
-                    </button>
-                    <button
-                      type="button"
-                      className={`${stylesMap.iconBtn} ${
-                        isTafsirOpen ? stylesMap.iconBtnActive : ""
-                      }`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void toggleTafsir(verse.verseKey);
-                      }}
-                    >
-                      <BookOpenText size={13} /> Tafsir
-                    </button>
-                    {recallLevel !== "visible" ? (
-                      <button
-                        type="button"
-                        className={stylesMap.iconBtn}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleRevealVerse(verse.verseKey);
-                        }}
-                      >
-                        {revealed ? <EyeOff size={13} /> : <Eye size={13} />}
-                        {revealed ? "Hide" : "Reveal"}
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className={stylesMap.iconBtn}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void onSaveBookmark(activeChapterId, verse.verseNumber);
-                      }}
-                      title={isLoggedIn ? "Bookmark in Quran Foundation" : "Save locally"}
-                    >
-                      <Bookmark size={13} />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Arabic Quran Stage */}
-                <div
-                  className={stylesMap.arabicStage}
-                  onClick={(e) => {
-                    if (recallLevel !== "visible") {
-                      e.stopPropagation();
-                      toggleRevealVerse(verse.verseKey);
-                    }
-                  }}
-                  role={recallLevel !== "visible" ? "button" : undefined}
-                  tabIndex={recallLevel !== "visible" ? 0 : undefined}
-                  onKeyDown={(e) => {
-                    if (recallLevel !== "visible" && (e.key === "Enter" || e.key === " ")) {
-                      e.preventDefault();
-                      toggleRevealVerse(verse.verseKey);
-                    }
-                  }}
+              <div className={s.toolbarGroup}>
+                <button
+                  type="button"
+                  onClick={() => setInspectorOpen((prev) => !prev)}
+                  className={`${s.secondaryBtn} ${inspectorOpen ? s.secondaryBtnActive : ""}`}
+                  aria-expanded={inspectorOpen}
                 >
-                  {showWbwWords ? (
-                    <div className={stylesMap.wordFlowRtl}>
-                      {verse.words.map((word, wordIdx) => {
-                        const isWordHighlighted =
-                          isCurrent && isPlaying && activeWordPosition === word.position;
-                        const isInspected =
-                          inspectedWord?.verseKey === verse.verseKey &&
-                          inspectedWord.word.position === word.position;
-                        const isLastWord = wordIdx === verse.words.length - 1;
+                  <PanelRightOpen size={14} />
+                  Inspector
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOptionsOpen((prev) => !prev)}
+                  className={`${s.secondaryBtn} ${optionsOpen ? s.secondaryBtnActive : ""}`}
+                  aria-expanded={optionsOpen}
+                >
+                  <SlidersHorizontal size={14} />
+                  Options
+                </button>
+              </div>
+            </div>
 
-                        const tokenBtn = (
-                          <motion.button
-                            key={word.position}
+            <AnimatePresence initial={false}>
+              {optionsOpen ? (
+                <motion.div
+                  key="studio-options-drawer"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: MOTION_DURATION.standard, ease: MOTION_EASE.standard }}
+                  style={{ overflow: "hidden" }}
+                >
+                  <div className={s.optionsPanel}>
+                    <div className={s.optionsCol}>
+                      <span className={s.sectionLabel}>SCRIPT, READING MODE &amp; TRANSLATION</span>
+                      <div className={s.toolbarGroup}>
+                        <div className={s.pillGroup}>
+                          <button
                             type="button"
-                            whileTap={{ scale: 0.95 }}
-                            onClick={(e) => handleWordClick(verse.verseKey, word, e)}
-                            className={`${stylesMap.wordTokenBtn} ${
-                              isWordHighlighted ? stylesMap.wordTokenActive : ""
-                            } ${isInspected ? stylesMap.wordTokenSelected : ""}`}
-                            title={
-                              word.translation
-                                ? `${word.transliteration} — ${word.translation} (Tap to hear)`
-                                : "Tap to hear word"
-                            }
+                            onClick={() => setScriptVariant("uthmani")}
+                            className={`${s.pillBtn} ${
+                              scriptVariant === "uthmani" ? s.pillBtnActive : ""
+                            }`}
                           >
-                            <span
+                            Uthmani
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setScriptVariant("indopak")}
+                            className={`${s.pillBtn} ${
+                              scriptVariant === "indopak" ? s.pillBtnActive : ""
+                            }`}
+                          >
+                            IndoPak
+                          </button>
+                        </div>
+
+                        <div className={s.pillGroup}>
+                          <button
+                            type="button"
+                            onClick={() => setViewMode("focus")}
+                            className={`${s.pillBtn} ${
+                              viewMode === "focus" ? s.pillBtnActive : ""
+                            }`}
+                          >
+                            Focus
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setViewMode("list")}
+                            className={`${s.pillBtn} ${
+                              viewMode === "list" ? s.pillBtnActive : ""
+                            }`}
+                          >
+                            <LayoutList size={13} />
+                            List
+                          </button>
+                        </div>
+                      </div>
+
+                      <select
+                        aria-label="Choose translation"
+                        className={s.selectCompact}
+                        style={{ maxWidth: "none" }}
+                        value={translationId}
+                        onChange={(e) => setTranslationId(Number(e.target.value))}
+                      >
+                        {TRANSLATION_OPTIONS.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      <div className={s.switchRow}>
+                        <span>Translation Meaning</span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={showTranslation}
+                          aria-label="Toggle translation meaning"
+                          onClick={() => setShowTranslation((prev) => !prev)}
+                          className={`${s.toggleSwitch} ${
+                            showTranslation ? s.toggleSwitchOn : ""
+                          }`}
+                        >
+                          <span className={s.toggleThumb} />
+                        </button>
+                      </div>
+
+                      <div className={s.switchRow}>
+                        <span>Word-by-Word Gloss</span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={showWbwGloss}
+                          aria-label="Toggle word by word gloss"
+                          onClick={() => setShowWbwGloss((prev) => !prev)}
+                          className={`${s.toggleSwitch} ${
+                            showWbwGloss ? s.toggleSwitchOn : ""
+                          }`}
+                        >
+                          <span className={s.toggleThumb} />
+                        </button>
+                      </div>
+
+                      <div className={s.switchRow}>
+                        <span>Mutashabihat Guard</span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={showMutashabihat}
+                          aria-label="Toggle Mutashabihat Guard"
+                          onClick={() => setShowMutashabihat((prev) => !prev)}
+                          className={`${s.toggleSwitch} ${
+                            showMutashabihat ? s.toggleSwitchOn : ""
+                          }`}
+                        >
+                          <span className={s.toggleThumb} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className={s.optionsCol}>
+                      <span className={s.sectionLabel}>TYPOGRAPHY, REVISION &amp; PRESETS</span>
+                      <div className={s.sliderBlock}>
+                        <div className={s.sliderLabelRow}>
+                          <span>Arabic Font Size</span>
+                          <span>{arabicFontRem.toFixed(2)}rem</span>
+                        </div>
+                        <input
+                          aria-label="Arabic font size"
+                          type="range"
+                          min={1.6}
+                          max={2.8}
+                          step={0.05}
+                          value={arabicFontRem}
+                          onChange={(e) => setArabicFontRem(Number(e.target.value))}
+                          className={s.rangeSlider}
+                        />
+                      </div>
+
+                      <div className={s.sliderBlock}>
+                        <div className={s.sliderLabelRow}>
+                          <span>Translation Font Size</span>
+                          <span>{translationFontRem.toFixed(2)}rem</span>
+                        </div>
+                        <input
+                          aria-label="Translation font size"
+                          type="range"
+                          min={0.85}
+                          max={1.35}
+                          step={0.05}
+                          value={translationFontRem}
+                          onChange={(e) => setTranslationFontRem(Number(e.target.value))}
+                          className={s.rangeSlider}
+                        />
+                      </div>
+
+                      <div className={s.toolbarGroup}>
+                        {dueVerseCount > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewMode("list");
+                              setFilterDueOnly((prev) => !prev);
+                            }}
+                            className={`${s.secondaryBtn} ${
+                              filterDueOnly ? s.secondaryBtnActive : ""
+                            }`}
+                          >
+                            <Clock size={13} />
+                            {filterDueOnly ? "Show All" : `${dueVerseCount} Due for Review`}
+                          </button>
+                        ) : null}
+                        <Link href="/oasis?tab=analytics" className={s.secondaryBtn}>
+                          <BarChart3 size={13} />
+                          30-Juz Heatmap
+                        </Link>
+                      </div>
+
+                      <div className={s.presetRow}>
+                        {RAMADAN_HIFZ_PRESETS.slice(0, 6).map((preset) => (
+                          <button
+                            key={preset.chapterId}
+                            type="button"
+                            onClick={() => onSelectChapter(preset.chapterId)}
+                            className={`${s.pillBtn} ${
+                              activeChapterId === preset.chapterId ? s.pillBtnActive : ""
+                            }`}
+                          >
+                            {preset.chapterId}. {preset.title}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </section>
+
+          {/* Guided Six-Stage Memorisation Controller */}
+          {studioMode === "guided" ? (
+            <GuidedJourneyBar
+              active={guidedRunning}
+              completed={guidedCompleted}
+              stageIndex={guidedStageIdx}
+              skippedStages={practiceLog.skippedStages}
+              rangeStart={rangeStart}
+              rangeEnd={rangeEnd}
+              loopTarget={loopTarget}
+              totalVerses={verses.length}
+              outcome={guidedOutcome}
+              consistencyRecorded={consistencyLogged}
+              onChangeRangeStart={setRangeStart}
+              onChangeRangeEnd={setRangeEnd}
+              onChangeLoopTarget={setLoopTarget}
+              onStartSession={startGuidedSession}
+              onSelectStage={stepToGuidedStage}
+              onPrevStage={() => stepToGuidedStage(guidedStageIdx - 1)}
+              onNextStage={() => stepToGuidedStage(guidedStageIdx + 1)}
+              onSkipStage={handleSkipGuidedStage}
+              onFinishSession={handleFinishGuidedSession}
+              onRecordConsistency={handleRecordConsistencyOnce}
+              onExitGuided={() => {
+                setStudioMode("adaptive");
+                setGuidedRunning(false);
+                setGuidedCompleted(false);
+              }}
+            />
+          ) : null}
+
+          {/* Centered Bismillah (preserved strictly unmutated) */}
+          {activeChapterId !== 1 &&
+          activeChapterId !== 9 &&
+          (viewMode === "list" || studioMode === "guided" || activeVerseIndex === 0) ? (
+            <div className={`arabic-script ${s.bismillah}`} aria-label="Bismillah">
+              بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ
+            </div>
+          ) : null}
+
+          {/* Central Quran Canvas */}
+          <section className={s.verseStack} aria-label="Quran canvas">
+            {isHifzLoading && verses.length === 0 ? (
+              <p className={s.emptyNotice}>Syncing Surah with Quran Foundation…</p>
+            ) : (
+              displayedVerses.map((verse) => {
+                const actualIndex = verses.findIndex((v) => v.verseKey === verse.verseKey);
+                const arabicRaw =
+                  scriptVariant === "indopak" ? verse.textIndopak : verse.textUthmani;
+                const revealed = Boolean(revealedKeys[verse.verseKey]);
+                const masked = maskArabicForRecall(arabicRaw, recallLevel, revealed);
+                const isRecallLocked = recallLevel !== "visible" && !revealed;
+                const review = reviews[verse.verseKey];
+                const isCurrent = actualIndex === activeVerseIndex;
+                const showWbwWords =
+                  !isRecallLocked && verse.words && verse.words.length > 0;
+                const assessmentState: PracticeAssessmentState =
+                  review?.lastPracticeType ?? "studied";
+
+                return (
+                  <article
+                    key={verse.verseKey}
+                    onClick={() => setActiveVerseIndex(actualIndex)}
+                    className={`${s.ayahSurface} ${isCurrent ? s.ayahSurfaceActive : ""}`}
+                  >
+                    <div className={s.ayahHeader}>
+                      <div className={s.ayahMetaGroup}>
+                        <span className={s.verseKeyPill}>{verse.verseKey}</span>
+                        {review ? (
+                          <span
+                            className={`${s.assessmentTag} ${
+                              assessmentState === "revision-needed"
+                                ? s.assessmentTagMistake
+                                : assessmentState === "assisted-recall"
+                                  ? s.assessmentTagReview
+                                  : s.assessmentTagSuccess
+                            }`}
+                          >
+                            <CheckCircle2 size={12} />
+                            {ASSESSMENT_BADGE_COPY[assessmentState]} · {review.masteryPercent}% ·{" "}
+                            {review.intervalDays}d
+                          </span>
+                        ) : (
+                          <span className={s.assessmentTag}>
+                            <Sparkles size={12} />
+                            Unscheduled
+                          </span>
+                        )}
+                      </div>
+
+                      <div className={s.ayahActionsRow}>
+                        <button
+                          type="button"
+                          className={s.actionBtn}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            playVerseAtIndex(actualIndex, true);
+                          }}
+                        >
+                          Listen
+                        </button>
+                        <button
+                          type="button"
+                          className={`${s.actionBtn} ${
+                            inspectorOpen && isCurrent && inspectorTab === "tafsir"
+                              ? s.actionBtnActive
+                              : ""
+                          }`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openInspectorForVerse(verse.verseKey, "tafsir");
+                          }}
+                        >
+                          <BookOpenText size={13} />
+                          Tafsir &amp; Context
+                        </button>
+                        {recallLevel !== "visible" ? (
+                          <button
+                            type="button"
+                            className={s.actionBtn}
+                            aria-label={
+                              revealed
+                                ? `Hide ayah ${verse.verseKey}`
+                                : `Reveal hidden ayah ${verse.verseKey}`
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleRevealVerse(verse.verseKey);
+                            }}
+                          >
+                            {revealed ? <EyeOff size={13} /> : <Eye size={13} />}
+                            {revealed ? "Hide" : "Reveal"}
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className={s.actionBtn}
+                          aria-label={`Bookmark ayah ${verse.verseKey}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void onSaveBookmark(activeChapterId, verse.verseNumber);
+                          }}
+                          title={isLoggedIn ? "Bookmark in Quran Foundation" : "Save locally"}
+                        >
+                          <Bookmark size={13} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Sacred Arabic Stage (unanimated glyphs, script-faithful presentation) */}
+                    <div className={s.arabicCanvas}>
+                      {showWbwWords ? (
+                        <div className={s.wordFlow}>
+                          {verse.words.map((word, wordIdx) => {
+                            const isWordHighlighted =
+                              isCurrent && isPlaying && activeWordPosition === word.position;
+                            const isInspected =
+                              inspectedWord?.verseKey === verse.verseKey &&
+                              inspectedWord.word.position === word.position;
+                            const isLastWord = wordIdx === verse.words.length - 1;
+
+                            const tokenBtn = (
+                              <button
+                                key={word.position}
+                                type="button"
+                                onClick={(e) => handleWordClick(verse.verseKey, word, e)}
+                                className={`${s.wordBtn} ${
+                                  isWordHighlighted ? s.wordBtnPlaying : ""
+                                } ${isInspected ? s.wordBtnSelected : ""}`}
+                                aria-label={`Word ${word.position} in ${verse.verseKey}`}
+                              >
+                                <span
+                                  className={`${
+                                    scriptVariant === "indopak"
+                                      ? "arabic-script-indopak"
+                                      : "arabic-script"
+                                  } ${s.wordText}`}
+                                  style={{ fontSize: `${arabicFontRem}rem` }}
+                                >
+                                  {scriptVariant === "indopak"
+                                    ? word.textIndopak
+                                    : word.textUthmani}
+                                </span>
+                                {showWbwGloss && word.translation ? (
+                                  <span className={s.wordGloss}>{word.translation}</span>
+                                ) : null}
+                              </button>
+                            );
+
+                            if (!isLastWord) {
+                              return tokenBtn;
+                            }
+
+                            return (
+                              <span key={word.position} className={s.lastWordPair}>
+                                {tokenBtn}
+                                <span
+                                  className={`arabic-script ${s.ayahMarker}`}
+                                  aria-label={`Ayah ${verse.verseNumber}`}
+                                >
+                                  {toArabicIndic(verse.verseNumber)}
+                                </span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className={s.maskedBox}>
+                          {masked.visiblePrefix ? (
+                            <p
                               className={`${
                                 scriptVariant === "indopak"
                                   ? "arabic-script-indopak"
                                   : "arabic-script"
-                              } ${stylesMap.wordArabicSpan}`}
+                              } ${s.arabicLine}`}
                               style={{ fontSize: `${arabicFontRem}rem` }}
                             >
-                              {scriptVariant === "indopak"
-                                ? word.textIndopak
-                                : word.textUthmani}
-                            </span>
-                            {showWbwGloss && word.translation ? (
-                              <span className={stylesMap.wordGlossLabel}>{word.translation}</span>
-                            ) : null}
-                          </motion.button>
-                        );
+                              {masked.visiblePrefix}{" "}
+                            </p>
+                          ) : null}
 
-                        if (!isLastWord) {
-                          return tokenBtn;
-                        }
-
-                        return (
-                          <span key={word.position} className={stylesMap.lastWordWithRosette}>
-                            {tokenBtn}
-                            <span
-                              className={`arabic-script ${stylesMap.ayahRosette}`}
-                              aria-label={`Ayah ${verse.verseNumber}`}
-                            >
-                              {toArabicIndic(verse.verseNumber)}
-                            </span>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className={stylesMap.maskedVerseLayout}>
-                      <p
-                        className={`${
-                          scriptVariant === "indopak"
-                            ? "arabic-script-indopak"
-                            : "arabic-script"
-                        } ${stylesMap.arabicVerseText}`}
-                        style={{ fontSize: `${arabicFontRem}rem` }}
-                      >
-                        {masked.visiblePrefix ? <span>{masked.visiblePrefix} </span> : null}
-                      </p>
-                      {masked.isHidden ? (
-                        <div className={stylesMap.cleanMaskPlaceholder}>
-                          <span>
-                            {recallLevel === "first-words"
-                              ? "Recite the rest of this ayah from memory..."
-                              : recallLevel === "blur"
-                                ? "Ayah hidden for recall test..."
-                                : "Blindfold Exam — recite aloud"}
-                          </span>
-                          <strong>Tap to reveal &amp; verify</strong>
+                          {masked.isHidden ? (
+                            <div className={s.recallPrompt}>
+                              <div className={s.recallPromptText}>
+                                <strong>
+                                  {recallLevel === "first-words"
+                                    ? "Recite the continuation from memory"
+                                    : recallLevel === "blur"
+                                      ? "Ayah masked for active recall"
+                                      : "Blindfold recall — recite from heart"}
+                                </strong>
+                                <span>
+                                  Revealing marks this attempt as assisted recall in your log.
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                className={s.secondaryBtn}
+                                aria-label={`Reveal hidden ayah ${verse.verseKey}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleRevealVerse(verse.verseKey);
+                                }}
+                              >
+                                <Eye size={14} />
+                                Reveal &amp; Verify
+                              </button>
+                            </div>
+                          ) : null}
                         </div>
-                      ) : null}
+                      )}
                     </div>
-                  )}
-                </div>
 
-                {/* Word-by-Word Insight Bar */}
-                <AnimatePresence mode="wait">
-                  {inspectedWord?.verseKey === verse.verseKey ? (
-                    <motion.div
-                      key={`wbw-${verse.verseKey}-${inspectedWord.word.position}`}
-                      initial={{ opacity: 0, y: -4, scale: 0.99 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -4, scale: 0.99 }}
-                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                      className={stylesMap.wbwBar}
-                    >
-                      <button
-                        type="button"
-                        onClick={(e) =>
-                          handleWordClick(verse.verseKey, inspectedWord.word, e)
-                        }
-                        className={stylesMap.wbwReplayBtn}
-                        title="Replay word pronunciation"
-                      >
-                        <Play size={12} />
-                        <span
-                          className={`${
-                            scriptVariant === "indopak"
-                              ? "arabic-script-indopak"
-                              : "arabic-script"
-                          } ${stylesMap.wbwArabic}`}
-                        >
-                          {scriptVariant === "indopak"
-                            ? inspectedWord.word.textIndopak
-                            : inspectedWord.word.textUthmani}
-                        </span>
-                      </button>
-                      <div className={stylesMap.wbwMeaningCenter}>
-                        <strong>{inspectedWord.word.translation || "Word insight"}</strong>
-                        {inspectedWord.word.transliteration ? (
-                          <span className={stylesMap.wbwTranslit}>
-                            {" "}
-                            · <em>{inspectedWord.word.transliteration}</em>
-                          </span>
+                    {/* Meaning & Mutashabihat Guard (masked during active recall to avoid spoilers) */}
+                    {isRecallLocked ? (
+                      <p className={s.translationHiddenNote}>
+                        Translation &amp; word glosses hidden during active recall.
+                      </p>
+                    ) : (
+                      <>
+                        {inspectedWord?.verseKey === verse.verseKey ? (
+                          <div className={s.wbwInlineBar}>
+                            <div>
+                              <strong>{inspectedWord.word.translation || "Word insight"}</strong>
+                              {inspectedWord.word.transliteration ? (
+                                <span className={s.audioSub}>
+                                  {" "}
+                                  · {inspectedWord.word.transliteration}
+                                </span>
+                              ) : null}
+                            </div>
+                            <button
+                              type="button"
+                              className={s.secondaryBtn}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openInspectorForVerse(verse.verseKey, "words");
+                              }}
+                            >
+                              Full WBW in Inspector
+                            </button>
+                          </div>
                         ) : null}
-                      </div>
-                      <small className={stylesMap.muted}>Tap word to replay</small>
-                    </motion.div>
-                  ) : showWbwWords && viewMode === "focus" ? (
-                    <div className={stylesMap.wbwHintRow}>
-                      Tap any word above for pronunciation &amp; root meaning, or toggle{" "}
-                      <strong>WBW Gloss</strong>.
-                    </div>
-                  ) : null}
-                </AnimatePresence>
 
-                {showTranslation ? (
-                  <p
-                    className={stylesMap.translationText}
-                    style={{ fontSize: `${translationFontRem}rem` }}
-                  >
-                    {verse.translationText ||
-                      "Loading translation from Quran Foundation..."}
-                  </p>
-                ) : null}
+                        {showTranslation ? (
+                          <p
+                            className={s.translationBlock}
+                            style={{ fontSize: `${translationFontRem}rem` }}
+                          >
+                            {verse.translationText ||
+                              "Loading translation from Quran Foundation…"}
+                          </p>
+                        ) : null}
 
-                {/* Expandable Tafsir Drawer */}
-                <AnimatePresence initial={false}>
-                  {isTafsirOpen ? (
-                    <motion.div
-                      key={`tafsir-${verse.verseKey}`}
-                      initial={{ opacity: 0, height: 0, y: -4 }}
-                      animate={{ opacity: 1, height: "auto", y: 0 }}
-                      exit={{ opacity: 0, height: 0, y: -4 }}
-                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                      style={{ overflow: "hidden" }}
-                      className={stylesMap.tafsirDrawer}
-                    >
-                      <div className={stylesMap.tafsirHeader}>
-                        <strong>
-                          <BookOpenText size={14} style={{ verticalAlign: "middle", marginRight: 6 }} />
-                          {tafsir?.tafsirName ?? "Tafsir Ibn Kathir"}
-                        </strong>
+                        {showMutashabihat && verse.mutashabihat ? (
+                          <div className={s.mutashabihatNotice}>
+                            <div className={s.mutashabihatHeading}>
+                              <AlertTriangle size={13} />
+                              <span>
+                                Mutashabihat Guard · cf. {verse.mutashabihat.similarVerseKey}
+                              </span>
+                            </div>
+                            <p className={s.mutashabihatBody}>{verse.mutashabihat.note}</p>
+                            <p
+                              className="arabic-script"
+                              style={{ margin: 0, fontSize: "1.05rem", color: "var(--text-primary)" }}
+                            >
+                              {verse.mutashabihat.focusDifference}
+                            </p>
+                          </div>
+                        ) : null}
+                      </>
+                    )}
+
+                    {/* Explicit Learning Assessment & SM-2 Grading */}
+                    <div className={s.gradeBar}>
+                      <span className={s.gradeInfo}>
+                        {lastRated[verse.verseKey] && review
+                          ? `Rated ${lastRated[verse.verseKey]} (${
+                              ASSESSMENT_BADGE_COPY[review.lastPracticeType ?? "studied"]
+                            }) · Next review in ${review.intervalDays}d`
+                          : review
+                            ? `SM-2 · ${review.masteryPercent}% mastery (${review.intervalDays}d interval)`
+                            : "Grade recall when ready (listening alone never marks memorised)"}
+                      </span>
+
+                      <div className={s.gradeBtns}>
                         <button
                           type="button"
-                          onClick={() => setOpenTafsirKey(null)}
-                          className={stylesMap.tinyPill}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRateAyah(verse.verseKey, "again");
+                          }}
+                          className={`${s.gradeBtn} ${
+                            lastRated[verse.verseKey] === "again" ? s.gradeBtnAgainActive : ""
+                          }`}
                         >
-                          Close
+                          Again
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRateAyah(verse.verseKey, "hard");
+                          }}
+                          className={`${s.gradeBtn} ${
+                            lastRated[verse.verseKey] === "hard" ? s.gradeBtnHardActive : ""
+                          }`}
+                        >
+                          Hard (+1)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRateAyah(verse.verseKey, "good");
+                          }}
+                          className={`${s.gradeBtn} ${
+                            lastRated[verse.verseKey] === "good" ? s.gradeBtnGoodActive : ""
+                          }`}
+                        >
+                          Good (+1)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRateAyah(verse.verseKey, "mastered");
+                          }}
+                          className={`${s.gradeBtn} ${
+                            lastRated[verse.verseKey] === "mastered" ? s.gradeBtnMasteredActive : ""
+                          }`}
+                        >
+                          Mastered (+2)
                         </button>
                       </div>
-                      {tafsirLoadingKey === verse.verseKey ? (
-                        <p className={stylesMap.muted}>Loading authentic Tafsir...</p>
-                      ) : (
-                        <>
-                          {(tafsir?.paragraphs ?? []).map((p, pIdx) => (
-                            <p key={pIdx} className={stylesMap.tafsirParagraph}>
-                              {p}
-                            </p>
-                          ))}
-
-                          {tafsir?.hadiths && tafsir.hadiths.length > 0 ? (
-                            <div className={stylesMap.insightSubSection}>
-                              <span className={stylesMap.controlLabel}>
-                                AUTHENTIC HADITH REFERENCES
-                              </span>
-                              {tafsir.hadiths.map((h, hIdx) => (
-                                <div key={hIdx} className={stylesMap.insightItem}>
-                                  <strong>
-                                    {h.collection} #{h.hadithNumber} · {h.title}
-                                  </strong>
-                                  <p>{h.excerpt}</p>
-                                </div>
-                              ))}
-                            </div>
-                          ) : null}
-
-                          {tafsir?.answers && tafsir.answers.length > 0 ? (
-                            <div className={stylesMap.insightSubSection}>
-                              <span className={stylesMap.controlLabel}>AYAH Q&amp;A</span>
-                              {tafsir.answers.map((ans, aIdx) => (
-                                <div key={aIdx} className={stylesMap.insightItem}>
-                                  <strong>{ans.question}</strong>
-                                  <p>{ans.answer}</p>
-                                </div>
-                              ))}
-                            </div>
-                          ) : null}
-
-                          {tafsir?.qiraatJunctures && tafsir.qiraatJunctures.length > 0 ? (
-                            <div className={stylesMap.insightSubSection}>
-                              <span className={stylesMap.controlLabel}>
-                                QIRA&apos;AT JUNCTURES
-                              </span>
-                              {tafsir.qiraatJunctures.map((q, qIdx) => (
-                                <div key={qIdx} className={stylesMap.insightItem}>
-                                  <strong className="arabic-script" style={{ fontSize: "1.1rem" }}>
-                                    {q.variants.join(" · ")}
-                                  </strong>
-                                  <p>{q.explanation}</p>
-                                </div>
-                              ))}
-                            </div>
-                          ) : null}
-                        </>
-                      )}
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
-
-                {/* Quiet Mutashabihat Guard */}
-                {showMutashabihat && verse.mutashabihat ? (
-                  <div className={stylesMap.mutashabihatCalm}>
-                    <div className={stylesMap.mutashabihatTitle}>
-                      <AlertTriangle size={13} />
-                      <span>
-                        Mutashabihat Guard · cf. {verse.mutashabihat.similarVerseKey}
-                      </span>
                     </div>
-                    <p>{verse.mutashabihat.note}</p>
-                    <p className={`arabic-script ${stylesMap.mutashabihatArabic}`}>
-                      {verse.mutashabihat.focusDifference}
-                    </p>
-                  </div>
-                ) : null}
+                  </article>
+                );
+              })
+            )}
+          </section>
+        </div>
 
-                {/* Calm Neutral SM-2 Recall Rating */}
-                <div className={stylesMap.gradeDock}>
-                  <span className={stylesMap.gradePrompt}>
-                    {lastRated[verse.verseKey] && review
-                      ? `Rated ${lastRated[verse.verseKey]} · Next review in ${review.intervalDays}d`
-                      : review
-                        ? `Recall · ${review.masteryPercent}% mastery (${review.intervalDays}d)`
-                        : "Rate your recall"}
-                  </span>
-                  <div className={stylesMap.gradeButtons}>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setLastRated((p) => ({ ...p, [verse.verseKey]: "again" }));
-                        onRateVerse(verse.verseKey, "again");
-                      }}
-                      className={`${stylesMap.calmGradeBtn} ${stylesMap.calmGradeAgain} ${
-                        lastRated[verse.verseKey] === "again" ? stylesMap.calmGradeAgainActive : ""
-                      }`}
-                    >
-                      Again
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setLastRated((p) => ({ ...p, [verse.verseKey]: "hard" }));
-                        onRateVerse(verse.verseKey, "hard");
-                      }}
-                      className={`${stylesMap.calmGradeBtn} ${
-                        lastRated[verse.verseKey] === "hard" ? stylesMap.calmGradeNeutralActive : ""
-                      }`}
-                    >
-                      Hard (+1)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setLastRated((p) => ({ ...p, [verse.verseKey]: "good" }));
-                        onRateVerse(verse.verseKey, "good");
-                      }}
-                      className={`${stylesMap.calmGradeBtn} ${stylesMap.calmGradeGood} ${
-                        lastRated[verse.verseKey] === "good" ? stylesMap.calmGradeGoodActive : ""
-                      }`}
-                    >
-                      Good (+1)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setLastRated((p) => ({ ...p, [verse.verseKey]: "mastered" }));
-                        onRateVerse(verse.verseKey, "mastered");
-                      }}
-                      className={`${stylesMap.calmGradeBtn} ${stylesMap.calmGradeMastered} ${
-                        lastRated[verse.verseKey] === "mastered"
-                          ? stylesMap.calmGradeMasteredActive
-                          : ""
-                      }`}
-                    >
-                      Mastered (+2)
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-          })
-        )}
-      </section>
+        {/* Optional Contextual Knowledge Inspector (closed by default on desktop; sheet <1200px) */}
+        <AnimatePresence>
+          {inspectorOpen ? (
+            <KnowledgeInspector
+              open={inspectorOpen}
+              isOverlayMode={isOverlayInspector}
+              activeTab={inspectorTab}
+              verse={activeVerse}
+              chapterId={activeChapterId}
+              scriptVariant={scriptVariant}
+              isRecallHidden={activeIsMaskedAndHidden}
+              inspectedWord={
+                inspectedWord?.verseKey === activeVerse?.verseKey ? inspectedWord.word : null
+              }
+              tafsir={activeVerse ? tafsirCache[activeVerse.verseKey] : undefined}
+              isTafsirLoading={Boolean(activeVerse && tafsirLoadingKey === activeVerse.verseKey)}
+              tafsirError={activeVerse ? (tafsirErrors[activeVerse.verseKey] ?? null) : null}
+              isLoggedIn={isLoggedIn}
+              localNotes={localNotes}
+              remoteNotes={remoteNotes}
+              onSelectTab={setInspectorTab}
+              onClose={() => setInspectorOpen(false)}
+              onRevealVerse={() => {
+                if (activeVerse) toggleRevealVerse(activeVerse.verseKey);
+              }}
+              onPlayWord={(word) => {
+                if (activeVerse) handleWordClick(activeVerse.verseKey, word);
+              }}
+              onRetryTafsir={(key) => void loadTafsir(key)}
+              onSaveBookmark={onSaveBookmark}
+              onSaveNote={handleSaveNoteForVerse}
+            />
+          ) : null}
+        </AnimatePresence>
+      </div>
+
+      {/* Persistent Single Audio Dock */}
+      <HifzAudioDock
+        chapterName={hifzData?.chapter.nameSimple ?? "Al-Mulk"}
+        verseKey={activeVerse?.verseKey ?? `${activeChapterId}:1`}
+        reciterId={reciterId}
+        reciterShortName={activeReciterShort}
+        isPlaying={isPlaying}
+        isLoadingAudio={isLoadingAudio}
+        audioError={audioError}
+        currentTimeSec={currentTimeSec}
+        durationSec={durationSec}
+        currentLoopCount={currentLoopCount}
+        loopTarget={loopTarget}
+        playbackSpeed={playbackSpeed}
+        rangeStart={rangeStart}
+        rangeEnd={rangeEnd}
+        rangeLoopEnabled={rangeLoopEnabled}
+        totalVerses={verses.length}
+        canPrev={activeVerseIndex > 0}
+        canNext={activeVerseIndex < verses.length - 1}
+        isQuietCanvas={isQuietCanvas}
+        onTogglePlay={togglePlayActive}
+        onPrevAyah={() => setActiveVerseIndex((prev) => Math.max(0, prev - 1))}
+        onNextAyah={() => setActiveVerseIndex((prev) => Math.min(verses.length - 1, prev + 1))}
+        onSeek={(sec) => {
+          if (audioRef.current) {
+            audioRef.current.currentTime = sec;
+            setCurrentTimeSec(sec);
+          }
+        }}
+        onSelectReciter={setReciterId}
+        onSelectLoopTarget={setLoopTarget}
+        onSelectSpeed={setPlaybackSpeed}
+        onChangeRangeStart={setRangeStart}
+        onChangeRangeEnd={setRangeEnd}
+        onToggleRangeLoop={() => setRangeLoopEnabled((prev) => !prev)}
+      />
     </div>
   );
 }

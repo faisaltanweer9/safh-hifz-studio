@@ -27,6 +27,7 @@ import {
   RAMADAN_HIFZ_PRESETS,
   type KhatamCircleState,
   type ReviewRating,
+  type Sm2ReviewOptions,
   type VerseReviewRecord,
 } from "@/lib/hifz-engine";
 import {
@@ -158,6 +159,7 @@ export default function StarterShell() {
     () => Number(starterConfig.defaults.chapterId) || 67,
   );
   const [reviews, setReviews] = useState<Record<string, VerseReviewRecord>>({});
+  const [shellFocusMode, setShellFocusMode] = useState(false);
   const [totalDrops, setTotalDrops] = useState(22);
   const [streakDays, setStreakDays] = useState(5);
   const [streakCompletedToday, setStreakCompletedToday] = useState(false);
@@ -451,7 +453,11 @@ export default function StarterShell() {
     });
   };
 
-  const handleRateVerse = (verseKey: string, rating: ReviewRating) => {
+  const handleRateVerse = (
+    verseKey: string,
+    rating: ReviewRating,
+    options?: Sm2ReviewOptions,
+  ) => {
     const existing = reviews[verseKey] ?? {
       verseKey,
       intervalDays: 0,
@@ -461,7 +467,12 @@ export default function StarterShell() {
       lastRatedAt: new Date().toISOString(),
       dueAt: new Date().toISOString(),
     };
-    const { record, dropsEarned } = computeNextSm2Review(existing, rating);
+    const { record, dropsEarned } = computeNextSm2Review(
+      existing,
+      rating,
+      new Date(),
+      options,
+    );
     const updatedRecord: VerseReviewRecord = { ...record, verseKey };
 
     setReviews((prev) => {
@@ -501,6 +512,14 @@ export default function StarterShell() {
       `Saved ${chapterNumber}:${verseNumber} locally. Sign in with Quran ID anytime to sync.`,
       "success",
     );
+  };
+
+  const handleSaveStudioNote = async (verseKey: string, body: string): Promise<boolean> => {
+    if (!data?.isLoggedIn) {
+      return false;
+    }
+    const saved = await submitJson("/api/notes", "POST", { body, verseKey });
+    return Boolean(saved);
   };
 
   const persistCircle = (nextCircle: KhatamCircleState) => {
@@ -1413,7 +1432,12 @@ export default function StarterShell() {
         streakDays={streakDays}
         directedJuzNumber={khatamPlan.directedJuz?.juz ?? null}
         isLoggedIn={Boolean(data?.isLoggedIn)}
+        remoteNotes={data?.notes?.items ?? []}
+        isQuietCanvas={shellFocusMode}
+        onToggleQuietCanvas={setShellFocusMode}
+        onRecordSessionConsistency={(label, drops) => handleAddDrops(drops, label)}
         onSaveBookmark={handleSaveStudioBookmark}
+        onSaveNote={handleSaveStudioNote}
         onNotice={pushNotice}
         stylesMap={styles}
       />
@@ -1470,6 +1494,8 @@ export default function StarterShell() {
       onRefreshSession={() => void refreshUserSession()}
       onOpenProgress={() => setOasisTab("analytics")}
       onOpenSearch={handleOpenSearch}
+      focusMode={shellFocusMode}
+      onFocusModeChange={setShellFocusMode}
       noticeBanner={
         notice ? (
           <div

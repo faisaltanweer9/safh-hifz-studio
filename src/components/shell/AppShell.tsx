@@ -23,6 +23,8 @@ interface AppShellProps {
   onRefreshSession: () => void;
   onOpenProgress: () => void;
   onOpenSearch: (query: string) => void;
+  focusMode?: boolean;
+  onFocusModeChange?: (next: boolean) => void;
   noticeBanner?: React.ReactNode;
   children: React.ReactNode;
 }
@@ -40,13 +42,31 @@ export default function AppShell({
   onRefreshSession,
   onOpenProgress,
   onOpenSearch,
+  focusMode: controlledFocusMode,
+  onFocusModeChange,
   noticeBanner,
   children,
 }: AppShellProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [focusMode, setFocusMode] = useState(false);
+  const [uncontrolledFocusMode, setUncontrolledFocusMode] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  const focusMode =
+    typeof controlledFocusMode === "boolean"
+      ? controlledFocusMode
+      : uncontrolledFocusMode;
+
+  const setFocusMode = useCallback(
+    (next: boolean) => {
+      if (onFocusModeChange) {
+        onFocusModeChange(next);
+      } else {
+        setUncontrolledFocusMode(next);
+      }
+    },
+    [onFocusModeChange],
+  );
 
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const focusTriggerRef = useRef<HTMLButtonElement>(null);
@@ -121,7 +141,7 @@ export default function AppShell({
       wasFocusedModeRef.current = false;
       focusTriggerRef.current?.focus();
     }
-  }, [focusMode, drawerOpen]);
+  }, [focusMode, drawerOpen, setFocusMode]);
 
   return (
     <MotionConfig reducedMotion="user">

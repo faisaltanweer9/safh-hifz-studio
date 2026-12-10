@@ -2,6 +2,13 @@ export type RecallLevel = "visible" | "first-words" | "blur" | "blindfold";
 export type ScriptVariant = "uthmani" | "indopak";
 export type ReviewRating = "again" | "hard" | "good" | "mastered";
 
+export type PracticeAssessmentState =
+  | "studied"
+  | "assisted-recall"
+  | "independent-recall"
+  | "revision-needed"
+  | "retained";
+
 export interface VerseReviewRecord {
   verseKey: string;
   intervalDays: number;
@@ -10,6 +17,9 @@ export interface VerseReviewRecord {
   masteryPercent: number;
   lastRatedAt: string;
   dueAt: string;
+  lastPracticeType?: PracticeAssessmentState;
+  independentCount?: number;
+  assistedCount?: number;
 }
 
 export interface MutashabihatHint {
@@ -200,15 +210,23 @@ export function maskArabicForRecall(
   };
 }
 
+export interface Sm2ReviewOptions {
+  assisted?: boolean;
+  recallLevel?: RecallLevel;
+}
+
 export function computeNextSm2Review(
   prev: VerseReviewRecord | undefined,
   rating: ReviewRating,
   now = new Date(),
+  options: Sm2ReviewOptions = {},
 ): { record: VerseReviewRecord; dropsEarned: number } {
   const prevEase = prev?.easeFactor ?? 2.5;
   const prevInterval = prev?.intervalDays ?? 0;
   const prevReps = prev?.repetitions ?? 0;
   const prevMastery = prev?.masteryPercent ?? 20;
+  const prevIndependent = prev?.independentCount ?? 0;
+  const prevAssisted = prev?.assistedCount ?? 0;
 
   let easeFactor = prevEase;
   let intervalDays = 1;
@@ -245,6 +263,24 @@ export function computeNextSm2Review(
   }
 
   const dueDate = new Date(now.getTime() + intervalDays * 24 * 60 * 60 * 1000);
+  const usedAssistance = Boolean(options.assisted) || options.recallLevel === "visible";
+
+  let lastPracticeType: PracticeAssessmentState;
+  let independentCount = prevIndependent;
+  let assistedCount = prevAssisted;
+
+  if (rating === "again") {
+    lastPracticeType = "revision-needed";
+  } else if (usedAssistance) {
+    lastPracticeType = "assisted-recall";
+    assistedCount += 1;
+  } else if (prevReps >= 2 && rating !== "hard" && masteryPercent >= 80) {
+    lastPracticeType = "retained";
+    independentCount += 1;
+  } else {
+    lastPracticeType = "independent-recall";
+    independentCount += 1;
+  }
 
   return {
     dropsEarned,
@@ -256,6 +292,9 @@ export function computeNextSm2Review(
       masteryPercent,
       lastRatedAt: now.toISOString(),
       dueAt: dueDate.toISOString(),
+      lastPracticeType,
+      independentCount,
+      assistedCount,
     },
   };
 }
@@ -626,5 +665,109 @@ export function computeKhatamGoalPlan(
       targetAmount: dailyPagesNeeded,
       type: "PAGES",
     },
+  };
+}
+
+export type GuidedSessionStageId =
+  | "listen"
+  | "understand"
+  | "memorise"
+  | "recall"
+  | "verify"
+  | "retain";
+
+export interface GuidedStageDefinition {
+  id: GuidedSessionStageId;
+  order: number;
+  label: string;
+  summary: string;
+}
+
+export const GUIDED_STAGES: readonly GuidedStageDefinition[] = [
+  {
+    id: "listen",
+    order: 1,
+    label: "Listen",
+    summary: "Hear your target range with steady recitation cadence before reciting.",
+  },
+  {
+    id: "understand",
+    order: 2,
+    label: "Understand",
+    summary: "Connect translation, word meanings, and Tafsir context.",
+  },
+  {
+    id: "memorise",
+    order: 3,
+    label: "Memorise",
+    summary: "Practise the range with First Words prompts and deliberate loops.",
+  },
+  {
+    id: "recall",
+    order: 4,
+    label: "Recall",
+    summary: "Recite without visible meaning hints; reveals mark assisted recall.",
+  },
+  {
+    id: "verify",
+    order: 5,
+    label: "Verify",
+    summary: "Reveal Mushaf text and Mutashabihat checkpoints to confirm accuracy.",
+  },
+  {
+    id: "retain",
+    order: 6,
+    label: "Retain",
+    summary: "Grade each ayah honestly so the SM-2 scheduler sets next review.",
+  },
+] as const;
+
+export interface GuidedPracticeLog {
+  studiedKeys: string[];
+  assistedKeys: string[];
+  independentKeys: string[];
+  revisionKeys: string[];
+  skippedStages: GuidedSessionStageId[];
+}
+
+export interface GuidedSessionOutcome {
+  ayahsStudied: number;
+  independentRecalls: number;
+  assistedRecalls: number;
+  revisionNeeded: number;
+  skippedStageCount: number;
+  nextScheduledDays: number | null;
+}
+
+export function computeGuidedSessionOutcome(
+  log: GuidedPracticeLog,
+  reviews: Record<string, VerseReviewRecord>,
+  rangeVerseKeys: string[],
+): GuidedSessionOutcome {
+  const independentSet = new Set(log.independentKeys);
+  const assistedSet = new Set(log.assistedKeys);
+  const revisionSet = new Set(log.revisionKeys);
+  const studiedSet = new Set([
+    ...log.studiedKeys,
+    ...log.independentKeys,
+    ...log.assistedKeys,
+    ...log.revisionKeys,
+  ]);
+
+  let minInterval: number | null = null;
+  for (const key of rangeVerseKeys) {
+    const rec = reviews[key];
+    if (rec && Number.isFinite(rec.intervalDays)) {
+      minInterval = minInterval === null ? rec.intervalDays : Math.min(minInterval, rec.intervalDays);
+    }
+  }
+
+  return {
+    ayahsStudied: studiedSet.size,
+    independentRecalls: independentSet.size,
+    assistedRecalls: assistedSet.size,
+    revisionNeeded: revisionSet.size,
+    skippedStageCount: log.skippedStages.length,
+    nextScheduledDays: minInterval,
   };
 }

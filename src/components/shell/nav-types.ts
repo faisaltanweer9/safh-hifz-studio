@@ -6,7 +6,6 @@ export type SupportingToolKey =
   | "progress"
   | "goals"
   | "reflect"
-  | "search"
   | "settings";
 
 export interface PrimaryNavItem {
@@ -36,7 +35,6 @@ export const SUPPORTING_TOOLS_NAV: SupportingNavItem[] = [
   { key: "progress", href: "/oasis?tab=analytics", label: "Progress", routeKey: "oasis" },
   { key: "goals", href: "/goals", label: "Goals", routeKey: "goals", requiresLogin: true },
   { key: "reflect", href: "/reflect", label: "Reflections", routeKey: "reflect", requiresLogin: true },
-  { key: "search", href: "/search", label: "Search", routeKey: "search" },
   { key: "settings", href: "/settings", label: "Settings", routeKey: "settings", requiresLogin: true },
 ];
 

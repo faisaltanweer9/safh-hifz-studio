@@ -1,14 +1,12 @@
 "use client";
 
-import { LogIn, LogOut, Moon, RefreshCw, Sun, UploadCloud } from "lucide-react";
+import { LogIn, LogOut, RefreshCw, UploadCloud } from "lucide-react";
 
 import type { AccountPanelState } from "./nav-types";
 import shellStyles from "./shell.module.css";
 
 interface AccountMenuProps {
   account: AccountPanelState;
-  theme: "dark" | "light";
-  onToggleTheme: () => void;
   onSyncProgress: () => void;
   onRefreshSession: () => void;
   onNavigate?: () => void;
@@ -16,96 +14,90 @@ interface AccountMenuProps {
 
 export default function AccountMenu({
   account,
-  theme,
-  onToggleTheme,
   onSyncProgress,
   onRefreshSession,
   onNavigate,
 }: AccountMenuProps) {
-  return (
-    <div className={shellStyles.accountBox}>
-      <div className={shellStyles.accountHeaderRow}>
-        <div className={shellStyles.accountBadgeRow}>
-          <span
-            className={`${shellStyles.statusIndicator} ${
-              account.isLoggedIn ? shellStyles.statusIndicatorConnected : ""
-            }`}
-            aria-hidden="true"
-          />
-          <span className={shellStyles.accountTitle}>
-            {account.isLoading
-              ? "Checking session..."
-              : account.isLoggedIn
-                ? "Quran ID Connected"
-                : "Guest Mode"}
-          </span>
+  if (account.isLoading) {
+    return (
+      <div className={shellStyles.accountSection} aria-live="polite">
+        <div className={shellStyles.accountStatusRow}>
+          <span className={`${shellStyles.statusIndicator} ${shellStyles.statusIndicatorPending}`} aria-hidden="true" />
+          <span className={shellStyles.accountMutedLabel}>Connecting account…</span>
         </div>
+      </div>
+    );
+  }
 
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className={shellStyles.railIconBtn}
-          aria-label={theme === "dark" ? "Switch to Parchment Daylight" : "Switch to Midnight Sanctuary"}
-          title={theme === "dark" ? "Switch to Parchment Daylight" : "Switch to Midnight Sanctuary"}
-        >
-          {theme === "dark" ? <Sun size={16} strokeWidth={1.75} /> : <Moon size={16} strokeWidth={1.75} />}
-        </button>
+  return (
+    <div className={shellStyles.accountSection}>
+      <div className={shellStyles.accountStatusRow}>
+        <span
+          className={`${shellStyles.statusIndicator} ${
+            account.isLoggedIn ? shellStyles.statusIndicatorConnected : ""
+          }`}
+          aria-hidden="true"
+        />
+        <span className={shellStyles.accountTitle}>
+          {account.isLoggedIn ? "Quran ID" : "Guest mode"}
+        </span>
       </div>
 
-      <p className={shellStyles.accountSubtitle}>
-        {account.isLoggedIn
-          ? account.sessionSummary ?? "Synced with Quran Foundation"
-          : "All Hifz, Practice & Circle tools work locally without sign-in."}
-      </p>
-
-      {account.showLogin ? (
-        <a
-          href="/api/auth/start"
-          onClick={onNavigate}
-          className={shellStyles.accountActionBtn}
-        >
-          <LogIn size={16} strokeWidth={1.75} />
-          <span>Sign in with Quran ID</span>
-        </a>
+      {account.isLoggedIn && account.sessionSummary ? (
+        <p className={shellStyles.accountSubtitle}>{account.sessionSummary}</p>
       ) : null}
 
-      {account.showRefresh ? (
-        <>
-          <button
-            type="button"
-            onClick={() => {
-              onNavigate?.();
-              onSyncProgress();
-            }}
-            className={shellStyles.accountActionBtn}
+      <div className={shellStyles.accountActionsCompact}>
+        {account.showLogin ? (
+          <a
+            href="/api/auth/start"
+            onClick={onNavigate}
+            className={shellStyles.accountCompactBtn}
           >
-            <UploadCloud size={16} strokeWidth={1.75} />
-            <span>Sync Progress</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onNavigate?.();
-              onRefreshSession();
-            }}
-            className={shellStyles.accountSecondaryBtn}
-          >
-            <RefreshCw size={15} strokeWidth={1.75} />
-            <span>Refresh session</span>
-          </button>
-        </>
-      ) : null}
+            <LogIn size={14} strokeWidth={1.75} />
+            <span>Sign in with Quran ID</span>
+          </a>
+        ) : null}
 
-      {account.showLogout ? (
-        <a
-          href="/api/auth/logout"
-          onClick={onNavigate}
-          className={shellStyles.accountSecondaryBtn}
-        >
-          <LogOut size={15} strokeWidth={1.75} />
-          <span>Sign out</span>
-        </a>
-      ) : null}
+        {account.showRefresh ? (
+          <div className={shellStyles.accountInlineRow}>
+            <button
+              type="button"
+              onClick={() => {
+                onNavigate?.();
+                onSyncProgress();
+              }}
+              className={shellStyles.accountCompactBtn}
+            >
+              <UploadCloud size={14} strokeWidth={1.75} />
+              <span>Sync</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onNavigate?.();
+                onRefreshSession();
+              }}
+              aria-label="Refresh session"
+              title="Refresh session"
+              className={shellStyles.accountCompactIconBtn}
+            >
+              <RefreshCw size={14} strokeWidth={1.75} />
+            </button>
+            {account.showLogout ? (
+              <a
+                href="/api/auth/logout"
+                onClick={onNavigate}
+                aria-label="Sign out"
+                title="Sign out"
+                className={shellStyles.accountCompactIconBtn}
+              >
+                <LogOut size={14} strokeWidth={1.75} />
+              </a>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

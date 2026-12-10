@@ -126,23 +126,23 @@ export default function KnowledgeInspector({
   const panelInner = (
     <>
       <div className={s.inspectorHeader}>
-        <h2 className={s.inspectorTitle}>Knowledge Inspector · {verse.verseKey}</h2>
+        <h2 className={s.inspectorTitle}>Context · {verse.verseKey}</h2>
         <button
           type="button"
-          className={s.pillBtn}
+          className={s.actionIconOnlyBtn}
           onClick={onClose}
           aria-label="Close knowledge inspector"
         >
-          <X size={15} />
+          <X size={16} />
         </button>
       </div>
 
       <div className={s.inspectorTabs} role="tablist" aria-label="Knowledge inspector sections">
         {(
           [
-            ["words", "Meaning & Words"],
-            ["tafsir", "Tafsir & Context"],
-            ["notes", "Bookmarks & Notes"],
+            ["words", "Words"],
+            ["tafsir", "Tafsir"],
+            ["notes", "Notes"],
           ] as Array<[InspectorTab, string]>
         ).map(([tabKey, label]) => (
           <button
@@ -162,8 +162,8 @@ export default function KnowledgeInspector({
         {activeTab === "words" ? (
           isRecallHidden ? (
             <div className={s.inspectorBlock}>
-              <p className={s.emptyNotice}>
-                Translation and word-by-word meanings are hidden while this ayah is masked for
+              <p className={s.inspectorMutedLine}>
+                Translation and word-by-word meanings stay hidden while this ayah is masked for
                 independent recall.
               </p>
               <button type="button" onClick={onRevealVerse} className={s.secondaryBtn}>
@@ -178,59 +178,51 @@ export default function KnowledgeInspector({
                 {verse.translationText || "Translation unavailable for this ayah."}
               </p>
 
-              {inspectedWord ? (
-                <div className={s.wbwInlineBar}>
-                  <div>
-                    <strong>{inspectedWord.translation || "Word insight"}</strong>
-                    {inspectedWord.transliteration ? (
-                      <div className={s.audioSub}>{inspectedWord.transliteration}</div>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    className={s.secondaryBtn}
-                    onClick={() => onPlayWord(inspectedWord)}
-                  >
-                    <Play size={12} />
-                    Hear word
-                  </button>
-                </div>
-              ) : null}
+              <div className={s.inspectorHairline} />
 
               <span className={s.sectionLabel}>WORD-BY-WORD ({verse.words.length})</span>
               {verse.words.length === 0 ? (
-                <p className={s.emptyNotice}>
+                <p className={s.inspectorMutedLine}>
                   Word-by-word breakdown is unavailable for this ayah offline.
                 </p>
               ) : (
-                <div className={s.wordListGrid}>
-                  {verse.words.map((word) => (
-                    <button
-                      key={word.position}
-                      type="button"
-                      onClick={() => onPlayWord(word)}
-                      className={s.wordRowBtn}
-                    >
-                      <div>
-                        <div style={{ fontSize: "0.82rem", fontWeight: 500 }}>
-                          {word.translation || "—"}
-                        </div>
-                        {word.transliteration ? (
-                          <div className={s.audioSub}>{word.transliteration}</div>
-                        ) : null}
-                      </div>
-                      <span
-                        className={
-                          scriptVariant === "indopak"
-                            ? "arabic-script-indopak"
-                            : "arabic-script"
-                        }
-                        style={{ fontSize: "1.25rem" }}
+                <div className={s.wordListEditorial}>
+                  {verse.words.map((word) => {
+                    const isSelectedWord =
+                      inspectedWord?.position === word.position;
+                    return (
+                      <button
+                        key={word.position}
+                        type="button"
+                        onClick={() => onPlayWord(word)}
+                        className={`${s.wordRowEditorial} ${
+                          isSelectedWord ? s.wordRowEditorialSelected : ""
+                        }`}
                       >
-                        {scriptVariant === "indopak" ? word.textIndopak : word.textUthmani}
-                      </span>
-                    </button>
-                  ))}
+                        <div className={s.wordRowMeta}>
+                          <span className={s.wordRowMeaning}>
+                            {word.translation || "—"}
+                          </span>
+                          {word.transliteration ? (
+                            <span className={s.audioSub}>{word.transliteration}</span>
+                          ) : null}
+                        </div>
+                        <span className={s.wordRowArabicWrap}>
+                          <span
+                            className={
+                              scriptVariant === "indopak"
+                                ? "arabic-script-indopak"
+                                : "arabic-script"
+                            }
+                            style={{ fontSize: "1.28rem", lineHeight: 1.9 }}
+                          >
+                            {scriptVariant === "indopak" ? word.textIndopak : word.textUthmani}
+                          </span>
+                          <Play size={12} className={s.wordRowPlayIcon} aria-hidden="true" />
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -260,7 +252,11 @@ export default function KnowledgeInspector({
             </span>
 
             {isTafsirLoading ? (
-              <p className={s.emptyNotice}>Loading authentic Tafsir &amp; references…</p>
+              <div className={s.skeletonStack} aria-label="Loading Tafsir">
+                <div className={s.skeletonLine} style={{ width: "86%" }} />
+                <div className={s.skeletonLine} style={{ width: "94%" }} />
+                <div className={s.skeletonLine} style={{ width: "70%" }} />
+              </div>
             ) : tafsirError ? (
               <div className={s.errorBox}>
                 <span>{tafsirError}</span>
@@ -274,7 +270,7 @@ export default function KnowledgeInspector({
                 </button>
               </div>
             ) : !tafsir || tafsir.paragraphs.length === 0 ? (
-              <p className={s.emptyNotice}>
+              <p className={s.inspectorMutedLine}>
                 No Tafsir excerpt returned for {verse.verseKey}.
               </p>
             ) : (
@@ -285,10 +281,12 @@ export default function KnowledgeInspector({
               ))
             )}
 
+            <div className={s.inspectorHairline} />
+
             <span className={s.sectionLabel}>AUTHENTIC HADITH REFERENCES</span>
             {tafsir?.hadiths && tafsir.hadiths.length > 0 ? (
               tafsir.hadiths.map((hadith, idx) => (
-                <div key={idx} className={s.noteCard}>
+                <div key={idx} className={s.editorialRow}>
                   <strong style={{ fontSize: "0.8rem" }}>
                     {hadith.collection} #{hadith.hadithNumber} · {hadith.title}
                   </strong>
@@ -296,25 +294,33 @@ export default function KnowledgeInspector({
                 </div>
               ))
             ) : (
-              <p className={s.emptyNotice}>No Hadith references returned for {verse.verseKey}.</p>
+              <p className={s.inspectorMutedLine}>
+                No Hadith references returned for {verse.verseKey}.
+              </p>
             )}
+
+            <div className={s.inspectorHairline} />
 
             <span className={s.sectionLabel}>QURAN Q&amp;A</span>
             {tafsir?.answers && tafsir.answers.length > 0 ? (
               tafsir.answers.map((ans, idx) => (
-                <div key={idx} className={s.noteCard}>
+                <div key={idx} className={s.editorialRow}>
                   <strong style={{ fontSize: "0.8rem" }}>{ans.question}</strong>
                   <p className={s.inspectorCopy}>{ans.answer}</p>
                 </div>
               ))
             ) : (
-              <p className={s.emptyNotice}>No Quran Q&amp;A entries returned for {verse.verseKey}.</p>
+              <p className={s.inspectorMutedLine}>
+                No Quran Q&amp;A entries returned for {verse.verseKey}.
+              </p>
             )}
+
+            <div className={s.inspectorHairline} />
 
             <span className={s.sectionLabel}>QIRA&apos;AT JUNCTURES</span>
             {tafsir?.qiraatJunctures && tafsir.qiraatJunctures.length > 0 ? (
               tafsir.qiraatJunctures.map((qiraat, idx) => (
-                <div key={idx} className={s.noteCard}>
+                <div key={idx} className={s.editorialRow}>
                   <strong className="arabic-script" style={{ fontSize: "1.05rem" }}>
                     {qiraat.variants.join(" · ")}
                   </strong>
@@ -322,7 +328,9 @@ export default function KnowledgeInspector({
                 </div>
               ))
             ) : (
-              <p className={s.emptyNotice}>No Qira&apos;at juncture notes returned for {verse.verseKey}.</p>
+              <p className={s.inspectorMutedLine}>
+                No Qira&apos;at juncture notes returned for {verse.verseKey}.
+              </p>
             )}
           </div>
         ) : null}
@@ -338,6 +346,8 @@ export default function KnowledgeInspector({
               <Bookmark size={14} />
               {isLoggedIn ? `Bookmark ${verse.verseKey} to Quran ID` : `Bookmark ${verse.verseKey} locally`}
             </button>
+
+            <div className={s.inspectorHairline} />
 
             <span className={s.sectionLabel}>PERSONAL HIZB / HIFZ NOTE</span>
             <form onSubmit={handleNoteSubmit} className={s.inspectorBlock}>
@@ -359,10 +369,10 @@ export default function KnowledgeInspector({
             </form>
 
             {matchingNotes.length === 0 ? (
-              <p className={s.emptyNotice}>No saved notes for {verse.verseKey} yet.</p>
+              <p className={s.inspectorMutedLine}>No saved notes for {verse.verseKey} yet.</p>
             ) : (
               matchingNotes.map((note) => (
-                <div key={note.id} className={s.noteCard}>
+                <div key={note.id} className={s.editorialRow}>
                   <span className={s.sectionLabel}>{note.sourceLabel}</span>
                   <p className={s.inspectorCopy}>{note.body}</p>
                 </div>

@@ -153,11 +153,8 @@ export default function AppShell({
             collapsed={sidebarCollapsed}
             onToggleCollapse={handleToggleCollapse}
             onOpenProgress={onOpenProgress}
-            onOpenSearch={onOpenSearch}
             onOpenAccountMenu={() => setDrawerOpen(true)}
             account={account}
-            theme={theme}
-            onToggleTheme={onToggleTheme}
             onSyncProgress={onSyncProgress}
             onRefreshSession={onRefreshSession}
           />
@@ -169,7 +166,6 @@ export default function AppShell({
               ref={focusTriggerRef}
               menuTriggerRef={menuTriggerRef}
               currentSectionLabel={currentSectionLabel}
-              account={account}
               theme={theme}
               onToggleTheme={onToggleTheme}
               onEnterFocusMode={() => setFocusMode(true)}
@@ -235,8 +231,6 @@ export default function AppShell({
           focusMode={focusMode}
           onOpenProgress={onOpenProgress}
           account={account}
-          theme={theme}
-          onToggleTheme={onToggleTheme}
           onSyncProgress={onSyncProgress}
           onRefreshSession={onRefreshSession}
         />

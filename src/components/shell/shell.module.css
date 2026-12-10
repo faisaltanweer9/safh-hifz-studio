@@ -203,20 +203,61 @@
 }
 
 .railItemActive {
-  background: var(--bg-selected);
+  background: var(--bg-soft);
   color: var(--text-primary);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .railItemActive::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
   background: var(--accent-primary);
+}
+
+.railItemSubtle {
+  height: 32px;
+  font-size: 0.82rem;
+  padding-left: 12px;
+}
+
+.toolsDisclosureBtn {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-button);
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: color var(--motion-micro) var(--ease-standard);
+}
+
+.toolsDisclosureBtn:hover {
+  color: var(--text-secondary);
+}
+
+.disclosureChevron {
+  transition: transform var(--motion-micro) var(--ease-standard);
+}
+
+.disclosureChevronOpen {
+  transform: rotate(180deg);
+}
+
+.tabletOnlyToolsBtn {
+  display: none;
 }
 
 .railItemIcon {
@@ -281,32 +322,22 @@
 
 .sidebarFooterAccount {
   margin-top: auto;
-  padding-top: 10px;
+  padding: 10px 4px 2px;
   border-top: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
-/* Quran ID Account Widget */
-.accountBox {
+/* Compact Borderless Account Section */
+.accountSection {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px;
-  border-radius: var(--radius-menu);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+  gap: 6px;
+  padding: 2px 2px;
 }
 
-.accountHeaderRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.accountBadgeRow {
+.accountStatusRow {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -314,11 +345,15 @@
 }
 
 .statusIndicator {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: var(--radius-pill);
   background: var(--text-muted);
   flex-shrink: 0;
+}
+
+.statusIndicatorPending {
+  opacity: 0.5;
 }
 
 .statusIndicatorConnected {
@@ -326,51 +361,49 @@
 }
 
 .accountTitle {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.accountSubtitle {
-  font-size: 0.75rem;
+.accountMutedLabel {
+  font-size: 0.78rem;
   color: var(--text-muted);
-  line-height: 1.35;
 }
 
-.accountActionBtn {
-  width: 100%;
-  min-height: var(--control-height-sm);
-  padding: 0 12px;
-  border-radius: var(--radius-button);
-  border: 1px solid transparent;
-  background: var(--accent-primary);
-  color: var(--accent-ink);
-  font-size: 0.82rem;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.accountSubtitle {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.accountActionsCompact {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
-  cursor: pointer;
-  transition: background-color var(--motion-micro) var(--ease-standard);
 }
 
-.accountActionBtn:hover {
-  background: var(--accent-hover);
+.accountInlineRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.accountSecondaryBtn {
-  width: 100%;
-  min-height: var(--control-height-sm);
+.accountCompactBtn {
+  flex: 1;
+  min-height: 32px;
   padding: 0 10px;
   border-radius: var(--radius-button);
   border: 1px solid var(--border-interactive);
   background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.8rem;
+  color: var(--text-primary);
+  font-size: 0.78rem;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -379,10 +412,32 @@
   cursor: pointer;
   transition:
     background-color var(--motion-micro) var(--ease-standard),
+    border-color var(--motion-micro) var(--ease-standard);
+}
+
+.accountCompactBtn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-accent);
+}
+
+.accountCompactIconBtn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color var(--motion-micro) var(--ease-standard),
     color var(--motion-micro) var(--ease-standard);
 }
 
-.accountSecondaryBtn:hover {
+.accountCompactIconBtn:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
 }
@@ -434,6 +489,7 @@
 
 .headerCurrentCrumb {
   color: var(--text-primary);
+  font-size: 0.86rem;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -533,7 +589,8 @@
 .mainContainer {
   min-width: 0;
   width: 100%;
-  padding: var(--space-8) 40px;
+  flex: 1;
+  padding: var(--space-6) 40px 24px;
   display: flex;
   flex-direction: column;
 }
@@ -681,10 +738,15 @@
   .sidebarRail .desktopOnlyCollapse,
   .sidebarRail .sidebarSearchForm,
   .sidebarRail .navGroupLabel,
+  .sidebarRail .toolsDisclosureBtn,
   .sidebarRail .wordmarkText,
   .sidebarRail .railItemLabel,
   .sidebarRail .accountFullWrapper {
     display: none !important;
+  }
+
+  .tabletOnlyToolsBtn {
+    display: flex;
   }
 
   .sidebarRail .railItem {
@@ -748,6 +810,15 @@
 
   .appHeader {
     padding: 0 12px;
+    gap: 6px;
+  }
+
+  .headerLeft {
+    gap: 8px;
+  }
+
+  .headerRight {
+    gap: 4px;
   }
 
   .headerBrandCrumb,
@@ -770,11 +841,11 @@
   .headerBtn {
     min-width: 44px;
     min-height: 44px;
-    padding: 0 10px;
+    padding: 0 9px;
   }
 
   .mainContainer {
-    padding: 16px 16px calc(84px + env(safe-area-inset-bottom));
+    padding: 12px 16px calc(84px + env(safe-area-inset-bottom));
   }
 
   .mainContainerFocus {
@@ -829,9 +900,9 @@
   }
 
   .bottomNavItemActive {
-    background: var(--bg-selected);
+    background: var(--bg-soft);
     color: var(--text-primary);
-    font-weight: 600;
+    font-weight: 500;
   }
 
   .bottomNavItemActive .bottomNavIcon {

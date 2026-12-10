@@ -3,14 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import React, { forwardRef, useState } from "react";
-import { Maximize2, Menu, Moon, Search, Sun, User } from "lucide-react";
+import { Maximize2, Menu, Moon, Search, Sun } from "lucide-react";
 
-import type { AccountPanelState } from "./nav-types";
 import shellStyles from "./shell.module.css";
 
 interface AppHeaderProps {
   currentSectionLabel: string;
-  account: AccountPanelState;
   theme: "dark" | "light";
   onToggleTheme: () => void;
   onEnterFocusMode: () => void;
@@ -22,7 +20,6 @@ interface AppHeaderProps {
 const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHeader(
   {
     currentSectionLabel,
-    account,
     theme,
     onToggleTheme,
     onEnterFocusMode,
@@ -49,7 +46,7 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
           aria-label="Open navigation and account menu"
           className={`${shellStyles.headerIconBtn} ${shellStyles.mobileMenuTrigger}`}
         >
-          <Menu size={20} strokeWidth={1.75} />
+          <Menu size={19} strokeWidth={1.75} />
         </button>
 
         <Link href="/" className={shellStyles.mobileBrandWrap} aria-label="Safh home">
@@ -58,8 +55,8 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
               unoptimized
               src="/safh-logo.png"
               alt="Safh"
-              width={28}
-              height={28}
+              width={26}
+              height={26}
               className={shellStyles.brandMarkImg}
             />
           </span>
@@ -70,7 +67,7 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
           <span className={shellStyles.headerCrumbSep} aria-hidden="true">
             /
           </span>
-          <h1 className={shellStyles.headerCurrentCrumb} style={{ fontSize: "0.875rem", margin: 0 }}>
+          <h1 className={shellStyles.headerCurrentCrumb} style={{ margin: 0 }}>
             {currentSectionLabel}
           </h1>
         </div>
@@ -78,13 +75,13 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
 
       <div className={shellStyles.headerRight}>
         <form className={shellStyles.headerSearchForm} onSubmit={handleSubmit} role="search">
-          <Search size={16} strokeWidth={1.65} className={shellStyles.sidebarSearchIcon} />
+          <Search size={15} strokeWidth={1.65} className={shellStyles.sidebarSearchIcon} />
           <input
             type="search"
             value={headerQuery}
             onChange={(e) => setHeaderQuery(e.target.value)}
-            placeholder="Search ayahs or surahs..."
-            aria-label="Quick Quran search"
+            placeholder="Search Qur'an..."
+            aria-label="Search ayahs or surahs"
             className={shellStyles.headerSearchInput}
           />
         </form>
@@ -94,7 +91,7 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
           aria-label="Search the Qur'an"
           className={`${shellStyles.headerIconBtn} ${shellStyles.mobileSearchIconLink}`}
         >
-          <Search size={18} strokeWidth={1.75} />
+          <Search size={17} strokeWidth={1.75} />
         </Link>
 
         <button
@@ -102,10 +99,10 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
           type="button"
           onClick={onEnterFocusMode}
           aria-label="Enter focus mode"
-          title="Enter immersive focus mode"
+          title="Enter Quiet Canvas focus mode"
           className={shellStyles.headerBtn}
         >
-          <Maximize2 size={16} strokeWidth={1.75} />
+          <Maximize2 size={15} strokeWidth={1.75} />
           <span className={shellStyles.desktopFocusText}>Focus</span>
         </button>
 
@@ -117,22 +114,6 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
           title={theme === "dark" ? "Parchment Daylight" : "Midnight Sanctuary"}
         >
           {theme === "dark" ? <Sun size={16} strokeWidth={1.75} /> : <Moon size={16} strokeWidth={1.75} />}
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenDrawer}
-          aria-label={account.isLoggedIn ? "Quran ID Connected" : "Account & Tools"}
-          className={`${shellStyles.headerBtn} ${shellStyles.desktopAccountPill}`}
-        >
-          <span
-            className={`${shellStyles.statusIndicator} ${
-              account.isLoggedIn ? shellStyles.statusIndicatorConnected : ""
-            }`}
-            aria-hidden="true"
-          />
-          <User size={15} strokeWidth={1.75} />
-          <span>{account.isLoggedIn ? "Quran ID" : "Guest"}</span>
         </button>
       </div>
     </header>

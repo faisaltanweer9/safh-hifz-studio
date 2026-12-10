@@ -192,8 +192,8 @@ export default function GuidedJourneyBar({
               key={track.id}
               type="button"
               onClick={() => onSelectTrack(track.id)}
-              className={`${s.secondaryBtn} ${
-                sessionTrack === track.id ? s.secondaryBtnActive : ""
+              className={`${s.modeTab} ${
+                sessionTrack === track.id ? s.modeTabActive : ""
               }`}
             >
               {track.label}

@@ -98,6 +98,25 @@ export default function HifzAudioDock({
       aria-label="Quran recitation audio player"
     >
       <div className={s.audioDock}>
+        <div className={s.audioProgressRow}>
+          <span className={s.audioTime}>{formatAudioTime(safeCurrent)}</span>
+          <input
+            aria-label="Seek recitation playback position"
+            className={s.audioScrub}
+            type="range"
+            min={0}
+            max={Math.max(1, Math.round(safeDuration))}
+            value={Math.round(safeCurrent)}
+            onChange={(e) => onSeek(Number(e.target.value))}
+          />
+          <span className={s.audioTime}>{formatAudioTime(safeDuration)}</span>
+          {audioError ? (
+            <span className={`${s.audioStatusChip} ${s.audioStatusError}`}>{audioError}</span>
+          ) : isLoadingAudio ? (
+            <span className={`${s.audioStatusChip} ${s.audioDesktopExtra}`}>Loading…</span>
+          ) : null}
+        </div>
+
         <div className={s.audioDockMain}>
           <div className={s.audioMeta}>
             <span className={s.audioTitle}>
@@ -127,7 +146,7 @@ export default function HifzAudioDock({
               aria-label={isPlaying ? "Pause recitation" : "Play recitation"}
               title={isPlaying ? "Pause (Space)" : "Play (Space)"}
             >
-              {isPlaying ? <Pause size={18} /> : <Play size={18} />}
+              {isPlaying ? <Pause size={17} /> : <Play size={17} />}
             </button>
             <button
               type="button"
@@ -150,25 +169,6 @@ export default function HifzAudioDock({
               <SlidersHorizontal size={15} />
             </button>
           </div>
-        </div>
-
-        <div className={s.audioProgressRow}>
-          <span className={s.audioTime}>{formatAudioTime(safeCurrent)}</span>
-          <input
-            aria-label="Seek recitation playback position"
-            className={s.audioScrub}
-            type="range"
-            min={0}
-            max={Math.max(1, Math.round(safeDuration))}
-            value={Math.round(safeCurrent)}
-            onChange={(e) => onSeek(Number(e.target.value))}
-          />
-          <span className={s.audioTime}>{formatAudioTime(safeDuration)}</span>
-          {audioError ? (
-            <span className={`${s.audioStatusChip} ${s.audioStatusError}`}>{audioError}</span>
-          ) : isLoadingAudio ? (
-            <span className={`${s.audioStatusChip} ${s.audioDesktopExtra}`}>Loading…</span>
-          ) : null}
         </div>
 
         <AnimatePresence initial={false}>

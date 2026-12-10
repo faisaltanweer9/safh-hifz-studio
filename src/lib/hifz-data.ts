@@ -248,7 +248,7 @@ export async function loadHifzChapterData(
       translationId: safeTranslationId,
       source: "demo-offline-pack",
       sourceNotice:
-        "Guest Demo Pack active (add your CLIENT_ID & CLIENT_SECRET to .env.local to unlock all 114 live Surahs).",
+        "Offline starter pack active · sample Surahs available offline.",
       verses,
     };
   }

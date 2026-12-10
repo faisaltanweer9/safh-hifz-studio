@@ -1481,7 +1481,7 @@ export default function StarterShell() {
       oasisTab={oasisTab}
       currentSectionLabel={currentSectionLabel}
       account={{
-        isLoading: Boolean(isLoading && !data),
+        isLoading: Boolean(isLoading && !data && !bootstrapError),
         isLoggedIn: Boolean(data?.isLoggedIn),
         sessionSummary: data?.sessionFacts?.[0]?.value ?? null,
         showLogin: authAction.showLogin,

@@ -8,20 +8,18 @@ import {
   BarChart3,
   Bookmark,
   BookOpenText,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   Compass,
   Eye,
   EyeOff,
-  Layers,
   LayoutList,
   Maximize2,
   PanelRightOpen,
+  RefreshCw,
   RotateCcw,
   SlidersHorizontal,
-  Sparkles,
 } from "lucide-react";
 import useSWR from "swr";
 
@@ -223,8 +221,9 @@ export default function SafhHifzStudio({
 
   const {
     data: hifzData,
+    error: hifzError,
     isLoading: isHifzLoading,
-    isValidating: isHifzValidating,
+    mutate: mutateHifz,
   } = useSWR<HifzChapterPayload>(
     `/api/hifz/${activeChapterId}?reciter=${encodeURIComponent(
       reciterId,
@@ -1104,16 +1103,11 @@ export default function SafhHifzStudio({
     );
   };
 
-  const sourceLabel =
-    isHifzLoading || isHifzValidating
-      ? "Syncing…"
-      : hifzData?.source === "quran-foundation-live"
-        ? "Quran Foundation Live"
-        : "Offline Pack";
-
   const activeIsMaskedAndHidden = Boolean(
     activeVerse && recallLevel !== "visible" && !revealedKeys[activeVerse.verseKey],
   );
+  const currentChapterSummary =
+    hifzData?.chapter ?? chapters.find((ch) => ch.id === activeChapterId);
 
   return (
     <div className={`${s.studioRoot} ${isQuietCanvas ? s.studioRootQuiet : ""}`}>
@@ -1145,30 +1139,44 @@ export default function SafhHifzStudio({
         }`}
       >
         <div className={s.canvasColumn}>
-          {/* Compact Surah & Experience Header */}
+          {/* Compact Editorial Surah & Mode Header */}
           <header className={s.studioHeader}>
             <div className={s.headerTopRow}>
               <div className={s.titleBlock}>
-                <div className={s.eyebrowRow}>
-                  <span>HIFZ STUDIO · THE ART OF REMEMBERING</span>
-                  <span className={s.sourceStatusChip}>{sourceLabel}</span>
-                </div>
                 <div className={s.surahTitleRow}>
                   <h1 className={s.surahHeading}>
-                    {hifzData?.chapter.nameSimple ?? "Al-Mulk"}
+                    {currentChapterSummary?.nameSimple ?? `Surah ${activeChapterId}`}
                   </h1>
-                  <span className={`arabic-script ${s.surahArabicName}`}>
-                    {hifzData?.chapter.nameArabic ?? "الملك"}
-                  </span>
+                  {currentChapterSummary?.nameArabic ? (
+                    <span className={`arabic-script ${s.surahArabicName}`}>
+                      {currentChapterSummary.nameArabic}
+                    </span>
+                  ) : null}
                 </div>
                 <p className={s.surahMetaLine}>
-                  <span>{hifzData?.chapter.translatedName ?? "The Sovereignty"}</span>
-                  <span>·</span>
-                  <span>{verses.length || hifzData?.chapter.versesCount || 30} ayahs</span>
-                  <span>·</span>
-                  <span>
-                    {masteredInChapter} retained ({chapterMasteryPercent}%)
-                  </span>
+                  {isHifzLoading && verses.length === 0 ? (
+                    <span>Loading Surah…</span>
+                  ) : hifzError && verses.length === 0 ? (
+                    <span>Unable to load Surah</span>
+                  ) : (
+                    <>
+                      {currentChapterSummary?.translatedName ? (
+                        <>
+                          <span>{currentChapterSummary.translatedName}</span>
+                          <span>·</span>
+                        </>
+                      ) : null}
+                      <span>{verses.length || currentChapterSummary?.versesCount || 0} ayahs</span>
+                      {masteredInChapter > 0 ? (
+                        <>
+                          <span>·</span>
+                          <span>
+                            {masteredInChapter} retained ({chapterMasteryPercent}%)
+                          </span>
+                        </>
+                      ) : null}
+                    </>
+                  )}
                 </p>
               </div>
 
@@ -1186,19 +1194,7 @@ export default function SafhHifzStudio({
                   ))}
                 </select>
 
-                <div className={s.experienceSwitcher} role="group" aria-label="Workspace mode">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStudioMode("adaptive");
-                      setGuidedRunning(false);
-                      setGuidedCompleted(false);
-                    }}
-                    className={`${s.expBtn} ${studioMode === "adaptive" ? s.expBtnActive : ""}`}
-                  >
-                    <Layers size={13} />
-                    Adaptive
-                  </button>
+                {studioMode === "adaptive" ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -1218,24 +1214,39 @@ export default function SafhHifzStudio({
                       }
                       setStudioMode("guided");
                     }}
-                    className={`${s.expBtn} ${studioMode === "guided" ? s.expBtnActive : ""}`}
+                    className={s.primaryBtn}
                   >
-                    <Compass size={13} />
-                    Guided
+                    <Compass size={14} />
+                    <span>Guided Practice</span>
                   </button>
-                  {onToggleQuietCanvas ? (
-                    <button
-                      type="button"
-                      onClick={() => onToggleQuietCanvas(!isQuietCanvas)}
-                      className={`${s.expBtn} ${isQuietCanvas ? s.expBtnActive : ""}`}
-                      aria-pressed={isQuietCanvas}
-                      title="Toggle Quiet Canvas focus mode"
-                    >
-                      <Maximize2 size={13} />
-                      Quiet
-                    </button>
-                  ) : null}
-                </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStudioMode("adaptive");
+                      setGuidedRunning(false);
+                      setGuidedCompleted(false);
+                    }}
+                    className={s.secondaryBtn}
+                  >
+                    Exit Guided
+                  </button>
+                )}
+
+                {onToggleQuietCanvas ? (
+                  <button
+                    type="button"
+                    onClick={() => onToggleQuietCanvas(!isQuietCanvas)}
+                    className={`${s.headerFocusIconBtn} ${
+                      isQuietCanvas ? s.secondaryBtnActive : ""
+                    }`}
+                    aria-pressed={isQuietCanvas}
+                    aria-label="Toggle Quiet Canvas focus mode"
+                    title="Quiet Canvas focus mode"
+                  >
+                    <Maximize2 size={14} />
+                  </button>
+                ) : null}
               </div>
             </div>
 
@@ -1245,7 +1256,7 @@ export default function SafhHifzStudio({
               <div className={s.continueStrip}>
                 <button
                   type="button"
-                  className={s.continueBtn}
+                  className={s.continueLink}
                   onClick={() => {
                     if (lastStudied.chapterId === activeChapterId) {
                       setActiveVerseIndex(Math.max(0, lastStudied.verseNumber - 1));
@@ -1256,99 +1267,102 @@ export default function SafhHifzStudio({
                   }}
                 >
                   <Clock size={12} />
-                  Continue: {lastStudied.nameSimple} · {lastStudied.chapterId}:
-                  {lastStudied.verseNumber}
+                  Resume {lastStudied.nameSimple} {lastStudied.chapterId}:{lastStudied.verseNumber}
                 </button>
               </div>
             ) : null}
 
-            <div className={s.chapterProgressTrack}>
-              <div
-                className={s.chapterProgressFill}
-                style={{ width: `${Math.max(2, chapterMasteryPercent)}%` }}
-              />
+            <div className={s.chapterHairlineTrack}>
+              {chapterMasteryPercent > 0 ? (
+                <div
+                  className={s.chapterProgressFill}
+                  style={{ width: `${chapterMasteryPercent}%` }}
+                />
+              ) : null}
             </div>
           </header>
 
-          {/* Learning-Mode Toolbar */}
-          <section className={s.toolbarCard} aria-label="Study and recall controls">
+          {/* Understated Learning-Mode Strip (borderless tabs + consolidated controls) */}
+          <section className={s.toolbarStrip} aria-label="Study and recall controls">
             <div className={s.toolbarRow}>
-              <div className={s.toolbarGroup}>
-                {verses.length > 0 ? (
-                  <div className={s.pillGroup}>
-                    <button
-                      type="button"
-                      disabled={activeVerseIndex <= 0}
-                      onClick={() => setActiveVerseIndex((prev) => Math.max(0, prev - 1))}
-                      className={s.pillBtn}
-                      aria-label="Previous ayah"
-                    >
-                      <ChevronLeft size={14} />
-                    </button>
-                    <span className={s.ayahStepStatus}>
-                      Ayah {activeVerse?.verseNumber ?? activeVerseIndex + 1} / {verses.length}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={activeVerseIndex >= verses.length - 1}
-                      onClick={() =>
-                        setActiveVerseIndex((prev) => Math.min(verses.length - 1, prev + 1))
-                      }
-                      className={s.pillBtn}
-                      aria-label="Next ayah"
-                    >
-                      <ChevronRight size={14} />
-                    </button>
-                  </div>
-                ) : null}
+                <div className={`${s.toolbarGroup} ${s.toolbarPrimaryGroup}`}>
+                  {verses.length > 0 ? (
+                    <div className={s.ayahInlineStepper}>
+                      <button
+                        type="button"
+                        disabled={activeVerseIndex <= 0}
+                        onClick={() => setActiveVerseIndex((prev) => Math.max(0, prev - 1))}
+                        className={s.stepperBtn}
+                        aria-label="Previous ayah"
+                      >
+                        <ChevronLeft size={14} />
+                      </button>
+                      <span className={s.ayahStepStatus}>
+                        {activeVerse?.verseNumber ?? activeVerseIndex + 1} / {verses.length}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={activeVerseIndex >= verses.length - 1}
+                        onClick={() =>
+                          setActiveVerseIndex((prev) => Math.min(verses.length - 1, prev + 1))
+                        }
+                        className={s.stepperBtn}
+                        aria-label="Next ayah"
+                      >
+                        <ChevronRight size={14} />
+                      </button>
+                    </div>
+                  ) : null}
 
-                <div className={s.pillGroup} role="group" aria-label="Recall level">
-                  {(
-                    [
-                      ["visible", "Study"],
-                      ["first-words", "First Words"],
-                      ["blur", "Masked"],
-                      ["blindfold", "Blindfold"],
-                    ] as Array<[RecallLevel, string]>
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => {
-                        setRecallLevel(key);
-                        setRevealedKeys({});
-                      }}
-                      className={`${s.pillBtn} ${recallLevel === key ? s.pillBtnActive : ""}`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                  <div className={s.modeTabs} role="tablist" aria-label="Recall level">
+                    {(
+                      [
+                        ["visible", "Study"],
+                        ["first-words", "First Words"],
+                        ["blur", "Masked"],
+                        ["blindfold", "Blindfold"],
+                      ] as Array<[RecallLevel, string]>
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={recallLevel === key}
+                        onClick={() => {
+                          setRecallLevel(key);
+                          setRevealedKeys({});
+                        }}
+                        className={`${s.modeTab} ${recallLevel === key ? s.modeTabActive : ""}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
+                <div className={`${s.toolbarGroup} ${s.toolbarActionsGroup}`}>
                 {recallLevel !== "visible" ? (
                   <>
-                    <button type="button" onClick={revealAll} className={s.secondaryBtn}>
+                    <button type="button" onClick={revealAll} className={s.ghostBtn}>
                       <Eye size={13} />
-                      Reveal All
+                      Reveal
                     </button>
                     <button
                       type="button"
                       onClick={() => setRevealedKeys({})}
-                      className={s.secondaryBtn}
+                      className={s.ghostBtn}
                       aria-label="Reset revealed ayahs"
-                      title="Hide all revealed ayahs"
+                      title="Hide revealed ayahs"
                     >
                       <RotateCcw size={13} />
                     </button>
                   </>
                 ) : null}
-              </div>
 
-              <div className={s.toolbarGroup}>
                 <button
                   type="button"
                   onClick={() => setInspectorOpen((prev) => !prev)}
-                  className={`${s.secondaryBtn} ${inspectorOpen ? s.secondaryBtnActive : ""}`}
+                  className={`${s.ghostBtn} ${inspectorOpen ? s.ghostBtnActive : ""}`}
                   aria-expanded={inspectorOpen}
                 >
                   <PanelRightOpen size={14} />
@@ -1357,7 +1371,7 @@ export default function SafhHifzStudio({
                 <button
                   type="button"
                   onClick={() => setOptionsOpen((prev) => !prev)}
-                  className={`${s.secondaryBtn} ${optionsOpen ? s.secondaryBtnActive : ""}`}
+                  className={`${s.ghostBtn} ${optionsOpen ? s.ghostBtnActive : ""}`}
                   aria-expanded={optionsOpen}
                 >
                   <SlidersHorizontal size={14} />
@@ -1620,10 +1634,30 @@ export default function SafhHifzStudio({
             </div>
           ) : null}
 
-          {/* Central Quran Canvas */}
-          <section className={s.verseStack} aria-label="Quran canvas">
+          {/* Central Borderless Editorial Quran Canvas */}
+          <section
+            className={`${s.verseStack} ${viewMode === "list" ? s.verseStackList : ""}`}
+            aria-label="Quran canvas"
+          >
             {isHifzLoading && verses.length === 0 ? (
-              <p className={s.emptyNotice}>Syncing Surah with Quran Foundation…</p>
+              <div className={s.skeletonCanvas} aria-label="Loading Surah ayahs">
+                <div className={s.skeletonArabic} />
+                <div className={s.skeletonLine} style={{ width: "68%" }} />
+                <div className={s.skeletonLine} style={{ width: "44%" }} />
+              </div>
+            ) : hifzError && verses.length === 0 ? (
+              <div className={s.errorBox} role="alert">
+                <span>Could not load Surah {activeChapterId}. Check your connection and try again.</span>
+                <button
+                  type="button"
+                  onClick={() => void mutateHifz()}
+                  className={s.secondaryBtn}
+                  style={{ alignSelf: "flex-start" }}
+                >
+                  <RefreshCw size={13} />
+                  Retry Surah
+                </button>
+              </div>
             ) : (
               displayedVerses.map((verse) => {
                 const actualIndex = verses.findIndex((v) => v.verseKey === verse.verseKey);
@@ -1643,11 +1677,13 @@ export default function SafhHifzStudio({
                   <article
                     key={verse.verseKey}
                     onClick={() => setActiveVerseIndex(actualIndex)}
-                    className={`${s.ayahSurface} ${isCurrent ? s.ayahSurfaceActive : ""}`}
+                    className={`${s.ayahEditorial} ${
+                      viewMode === "list" ? s.ayahEditorialListItem : ""
+                    }`}
                   >
                     <div className={s.ayahHeader}>
                       <div className={s.ayahMetaGroup}>
-                        <span className={s.verseKeyPill}>{verse.verseKey}</span>
+                        <span className={s.verseKeyLabel}>{verse.verseKey}</span>
                         {review ? (
                           <span
                             className={`${s.assessmentTag} ${
@@ -1658,16 +1694,10 @@ export default function SafhHifzStudio({
                                   : s.assessmentTagSuccess
                             }`}
                           >
-                            <CheckCircle2 size={12} />
                             {ASSESSMENT_BADGE_COPY[assessmentState]} · {review.masteryPercent}% ·{" "}
                             {review.intervalDays}d
                           </span>
-                        ) : (
-                          <span className={s.assessmentTag}>
-                            <Sparkles size={12} />
-                            Unscheduled
-                          </span>
-                        )}
+                        ) : null}
                       </div>
 
                       <div className={s.ayahActionsRow}>
@@ -1694,7 +1724,7 @@ export default function SafhHifzStudio({
                           }}
                         >
                           <BookOpenText size={13} />
-                          Tafsir &amp; Context
+                          Tafsir
                         </button>
                         {recallLevel !== "visible" ? (
                           <button
@@ -1802,18 +1832,16 @@ export default function SafhHifzStudio({
                           ) : null}
 
                           {masked.isHidden ? (
-                            <div className={s.recallPrompt}>
+                            <div className={s.recallPromptEditorial}>
                               <div className={s.recallPromptText}>
                                 <strong>
                                   {recallLevel === "first-words"
-                                    ? "Recite the continuation from memory"
+                                    ? "Recite continuation from memory"
                                     : recallLevel === "blur"
-                                      ? "Ayah masked for active recall"
-                                      : "Blindfold recall — recite from heart"}
+                                      ? "Ayah masked for recall"
+                                      : "Blindfold recall"}
                                 </strong>
-                                <span>
-                                  Revealing marks this attempt as assisted recall in your log.
-                                </span>
+                                <span>Revealing records assisted recall.</span>
                               </div>
                               <button
                                 type="button"
@@ -1825,7 +1853,7 @@ export default function SafhHifzStudio({
                                 }}
                               >
                                 <Eye size={14} />
-                                Reveal &amp; Verify
+                                Reveal
                               </button>
                             </div>
                           ) : null}
@@ -1840,26 +1868,23 @@ export default function SafhHifzStudio({
                       </p>
                     ) : (
                       <>
-                        {inspectedWord?.verseKey === verse.verseKey ? (
-                          <div className={s.wbwInlineBar}>
-                            <div>
+                        {inspectedWord?.verseKey === verse.verseKey && !inspectorOpen ? (
+                          <div className={s.wbwInlineNote}>
+                            <span>
                               <strong>{inspectedWord.word.translation || "Word insight"}</strong>
-                              {inspectedWord.word.transliteration ? (
-                                <span className={s.audioSub}>
-                                  {" "}
-                                  · {inspectedWord.word.transliteration}
-                                </span>
-                              ) : null}
-                            </div>
+                              {inspectedWord.word.transliteration
+                                ? ` · ${inspectedWord.word.transliteration}`
+                                : ""}
+                            </span>
                             <button
                               type="button"
-                              className={s.secondaryBtn}
+                              className={s.ghostBtn}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 openInspectorForVerse(verse.verseKey, "words");
                               }}
                             >
-                              Full WBW in Inspector
+                              Word details
                             </button>
                           </div>
                         ) : null}
@@ -1869,17 +1894,16 @@ export default function SafhHifzStudio({
                             className={s.translationBlock}
                             style={{ fontSize: `${translationFontRem}rem` }}
                           >
-                            {verse.translationText ||
-                              "Loading translation from Quran Foundation…"}
+                            {verse.translationText || "Translation unavailable for this ayah."}
                           </p>
                         ) : null}
 
                         {showMutashabihat && verse.mutashabihat ? (
-                          <div className={s.mutashabihatNotice}>
+                          <div className={s.mutashabihatEditorial}>
                             <div className={s.mutashabihatHeading}>
                               <AlertTriangle size={13} />
                               <span>
-                                Mutashabihat Guard · cf. {verse.mutashabihat.similarVerseKey}
+                                Mutashabihat · cf. {verse.mutashabihat.similarVerseKey}
                               </span>
                             </div>
                             <p className={s.mutashabihatBody}>{verse.mutashabihat.note}</p>
@@ -1894,16 +1918,14 @@ export default function SafhHifzStudio({
                       </>
                     )}
 
-                    {/* Explicit Learning Assessment & SM-2 Grading */}
+                    {/* Restrained SM-2 Recall Rating Bar */}
                     <div className={s.gradeBar}>
                       <span className={s.gradeInfo}>
                         {lastRated[verse.verseKey] && review
-                          ? `Rated ${lastRated[verse.verseKey]} (${
-                              ASSESSMENT_BADGE_COPY[review.lastPracticeType ?? "studied"]
-                            }) · Next review in ${review.intervalDays}d`
+                          ? `Rated ${lastRated[verse.verseKey]} · next review in ${review.intervalDays}d`
                           : review
-                            ? `SM-2 · ${review.masteryPercent}% mastery (${review.intervalDays}d interval)`
-                            : "Grade recall when ready (listening alone never marks memorised)"}
+                            ? `Next review · ${review.intervalDays}d`
+                            : "Recall grade"}
                       </span>
 
                       <div className={s.gradeBtns}>
@@ -1925,11 +1947,12 @@ export default function SafhHifzStudio({
                             e.stopPropagation();
                             handleRateAyah(verse.verseKey, "hard");
                           }}
+                          title="Mark Hard (+1 Oasis drop)"
                           className={`${s.gradeBtn} ${
                             lastRated[verse.verseKey] === "hard" ? s.gradeBtnHardActive : ""
                           }`}
                         >
-                          Hard (+1)
+                          Hard
                         </button>
                         <button
                           type="button"
@@ -1937,11 +1960,12 @@ export default function SafhHifzStudio({
                             e.stopPropagation();
                             handleRateAyah(verse.verseKey, "good");
                           }}
+                          title="Mark Good (+1 Oasis drop)"
                           className={`${s.gradeBtn} ${
                             lastRated[verse.verseKey] === "good" ? s.gradeBtnGoodActive : ""
                           }`}
                         >
-                          Good (+1)
+                          Good
                         </button>
                         <button
                           type="button"
@@ -1949,11 +1973,12 @@ export default function SafhHifzStudio({
                             e.stopPropagation();
                             handleRateAyah(verse.verseKey, "mastered");
                           }}
+                          title="Mark Mastered (+2 Oasis drops)"
                           className={`${s.gradeBtn} ${
                             lastRated[verse.verseKey] === "mastered" ? s.gradeBtnMasteredActive : ""
                           }`}
                         >
-                          Mastered (+2)
+                          Mastered
                         </button>
                       </div>
                     </div>

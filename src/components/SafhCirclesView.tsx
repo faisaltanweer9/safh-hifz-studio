@@ -167,10 +167,10 @@ export default function SafhCirclesView({
 
   const persistenceLabel =
     persistence === "redis"
-      ? "Multi-Device Sync (Redis)"
+      ? "Live multi-device sync"
       : persistence === "file"
-        ? "Saved Locally · add REDIS_URL on Vercel for cross-device"
-        : "Server Memory · add REDIS_URL on Vercel for multi-device";
+        ? "Saved on this device"
+        : "Shared on this server";
 
   return (
     <div className={stylesMap.studioStack}>

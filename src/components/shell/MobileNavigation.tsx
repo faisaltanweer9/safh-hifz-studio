@@ -27,8 +27,6 @@ interface MobileNavigationProps {
   focusMode: boolean;
   onOpenProgress: () => void;
   account: AccountPanelState;
-  theme: "dark" | "light";
-  onToggleTheme: () => void;
   onSyncProgress: () => void;
   onRefreshSession: () => void;
 }
@@ -46,8 +44,6 @@ export default function MobileNavigation({
   focusMode,
   onOpenProgress,
   account,
-  theme,
-  onToggleTheme,
   onSyncProgress,
   onRefreshSession,
 }: MobileNavigationProps) {
@@ -223,9 +219,7 @@ export default function MobileNavigation({
                     const isCurrent =
                       item.key === "progress"
                         ? route === "oasis" && oasisTab === "analytics"
-                        : route === item.routeKey && item.key !== "search"
-                          ? true
-                          : item.key === "search" && route === "search";
+                        : route === item.routeKey;
 
                     return (
                       <Link
@@ -251,8 +245,6 @@ export default function MobileNavigation({
               <div className={shellStyles.sidebarFooterAccount}>
                 <AccountMenu
                   account={account}
-                  theme={theme}
-                  onToggleTheme={onToggleTheme}
                   onSyncProgress={onSyncProgress}
                   onRefreshSession={onRefreshSession}
                   onNavigate={onCloseDrawer}

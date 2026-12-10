@@ -1,15 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import React, { useState } from "react";
-import { CheckCircle2, Lock, Send } from "lucide-react";
+import { useRouter } from "next/navigation";
+import React, { useMemo, useState } from "react";
+import { Lock, Send, Sparkles } from "lucide-react";
 
 import {
-  FEEDBACK_AREAS,
-  FEEDBACK_CATEGORIES,
-  RETURN_INTENTIONS,
+  DEFAULT_RESEARCH_ROUND,
+  DEVICE_CATEGORIES,
+  EXPLORABLE_FEATURES,
+  FEEDBACK_CONSENT_VERSION,
+  FEEDBACK_RETENTION_DAYS,
+  LEARNER_TYPES,
+  RETURN_LIKELIHOOD_OPTIONS,
+  SAFH_BUILD_VERSION,
 } from "@/lib/feedback/constants";
 import f from "./Feedback.module.css";
+import {
+  createSubmissionIdempotencyKey,
+  getOrCreateParticipantId,
+} from "./research-client";
 
 interface FeedbackViewProps {
   theme: "dark" | "light";
@@ -17,47 +27,95 @@ interface FeedbackViewProps {
 }
 
 export default function FeedbackView({ theme, onNotice }: FeedbackViewProps) {
-  const [rating, setRating] = useState<number>(5);
-  const [valuableArea, setValuableArea] = useState<string>(FEEDBACK_AREAS[0]);
-  const [category, setCategory] = useState<string>(FEEDBACK_CATEGORIES[0]);
-  const [comment, setComment] = useState("");
-  const [returnIntention, setReturnIntention] = useState<string>(RETURN_INTENTIONS[0]);
-  const [optionalContact, setOptionalContact] = useState("");
+  const router = useRouter();
+  const [learnerType, setLearnerType] = useState<string>(LEARNER_TYPES[2]);
+  const [deviceCategory, setDeviceCategory] = useState<string>(() =>
+    typeof window !== "undefined" && window.innerWidth < 768
+      ? DEVICE_CATEGORIES[2]
+      : DEVICE_CATEGORIES[0],
+  );
+  const [overallSatisfaction, setOverallSatisfaction] = useState<number>(5);
+  const [exploredFeatures, setExploredFeatures] = useState<string[]>([]);
+  const [mostValuableFeature, setMostValuableFeature] = useState<string>("");
+  const [difficultyDescription, setDifficultyDescription] = useState("");
+  const [returnIntention, setReturnIntention] = useState<number>(4);
+  const [improvementSuggestion, setImprovementSuggestion] = useState("");
+  const [optionalBugReport, setOptionalBugReport] = useState("");
+
+  const [optionalContactPermission, setOptionalContactPermission] = useState(false);
+  const [optionalContactDetails, setOptionalContactDetails] = useState("");
+
+  // Must NEVER be preselected
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
+  const [consentAccepted, setConsentAccepted] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [submittedId, setSubmittedId] = useState<string | null>(null);
+  const idempotencyKey = useMemo(() => createSubmissionIdempotencyKey("quick"), []);
+
+  const toggleFeature = (feat: string) => {
+    setExploredFeatures((prev) =>
+      prev.includes(feat) ? prev.filter((x) => x !== feat) : [...prev, feat],
+    );
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!adultConfirmed || !consentAccepted) {
+      setErrorMessage(
+        "Please confirm both voluntary consent and that you are 18 years or older.",
+      );
+      return;
+    }
+
     setSubmitting(true);
     setErrorMessage(null);
+
     try {
+      const participantId = getOrCreateParticipantId();
       const response = await fetch("/api/feedback", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          overallRating: rating,
-          valuableArea,
-          category,
-          comment: comment.trim(),
+          idempotencyKey,
+          participantId,
+          submissionKind: "quick",
+          buildVersion: SAFH_BUILD_VERSION,
+          researchRound: DEFAULT_RESEARCH_ROUND,
+          consentAccepted,
+          adultConfirmed,
+          learnerType,
+          deviceCategory,
+          overallSatisfaction,
+          exploredFeatures,
+          mostValuableFeature: mostValuableFeature || undefined,
+          difficultyDescription: difficultyDescription.trim() || undefined,
           returnIntention,
-          optionalContact: optionalContact.trim() || undefined,
+          improvementSuggestion: improvementSuggestion.trim() || undefined,
+          optionalBugReport: optionalBugReport.trim() || undefined,
+          optionalContactPermission,
+          optionalContactDetails:
+            optionalContactPermission && optionalContactDetails.trim()
+              ? optionalContactDetails.trim()
+              : undefined,
           theme,
           viewportWidth: typeof window !== "undefined" ? window.innerWidth : undefined,
         }),
       });
+
       const json = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
-        id?: string;
+        responseId?: string;
         message?: string;
       };
+
       if (!response.ok || !json.ok) {
-        throw new Error(json.message || "Unable to submit feedback right now.");
+        throw new Error(json.message || "Unable to save feedback right now.");
       }
-      setSubmittedId(json.id ?? "saved");
-      setComment("");
-      setOptionalContact("");
-      onNotice?.("JazakAllahu khayran. Your beta feedback was saved.", "success");
+
+      onNotice?.("JazakAllahu khayran. Your beta feedback has been saved.", "success");
+      const target = `/feedback/thanks?ref=${encodeURIComponent(json.responseId ?? "saved")}&kind=quick`;
+      router.push(target);
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Could not submit feedback right now.",
@@ -70,152 +128,236 @@ export default function FeedbackView({ theme, onNotice }: FeedbackViewProps) {
   return (
     <div className={f.feedbackRoot}>
       <header className={f.headerBlock}>
-        <h1 className={f.title}>Share Early Access Feedback</h1>
+        <span className={f.eyebrowPill}>Quick Beta Feedback · ~1–2 minutes</span>
+        <h1 className={f.title}>Help shape Safh Early Access</h1>
         <p className={f.subtitle}>
-          Help shape Safh before the Buildathon release. Both guest learners and signed-in users
-          can share bugs, usability friction, or suggestions here.
+          Share what worked well or felt unclear. Both guests and signed-in users can respond
+          without sharing private contact info.{" "}
+          <Link
+            href="/feedback/research"
+            style={{ color: "var(--accent-primary)", textDecoration: "underline" }}
+          >
+            Want to help deeper? Take the optional SUS usability survey →
+          </Link>
         </p>
       </header>
 
-      {submittedId ? (
-        <section className={f.formPanel} aria-label="Feedback confirmation">
-          <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--status-success)" }}>
-            <CheckCircle2 size={20} />
-            <strong>Feedback received</strong>
-          </div>
-          <p className={f.subtitle}>
-            JazakAllahu khayran for taking time to test Safh Early Access. Every report directly
-            informs stability, Quran typography, and revision flow improvements.
-          </p>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className={f.secondaryLink}
-              onClick={() => setSubmittedId(null)}
-            >
-              Submit another note
-            </button>
-            <Link href="/today" className={f.submitBtn}>
-              Return to Today
-            </Link>
-          </div>
-        </section>
-      ) : (
-        <form className={f.formPanel} onSubmit={(e) => void handleSubmit(e)}>
-          <div className={f.field}>
-            <span className={f.label}>Overall experience (1 = poor, 5 = calm &amp; helpful)</span>
-            <div className={f.ratingRow} role="radiogroup" aria-label="Overall experience rating">
-              {[1, 2, 3, 4, 5].map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={rating === value}
-                  className={`${f.ratingBtn} ${rating === value ? f.ratingBtnActive : ""}`}
-                  onClick={() => setRating(value)}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
-            <label className={f.field}>
-              <span className={f.label}>Area you tested most</span>
-              <select
-                className={f.select}
-                value={valuableArea}
-                onChange={(e) => setValuableArea(e.target.value)}
-              >
-                {FEEDBACK_AREAS.map((area) => (
-                  <option key={area} value={area}>
-                    {area}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className={f.field}>
-              <span className={f.label}>Feedback type</span>
-              <select
-                className={f.select}
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                {FEEDBACK_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
+      <form className={f.formPanel} onSubmit={(e) => void handleSubmit(e)}>
+        <div className={f.twoCol}>
           <label className={f.field}>
-            <span className={f.label}>What worked well, felt confusing, or broke? *</span>
-            <textarea
-              required
-              minLength={4}
-              maxLength={1200}
-              className={f.textarea}
-              placeholder="Share device/browser details if reporting a layout or audio issue..."
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-            />
+            <span className={f.label}>1. What best describes your Quran goal?</span>
+            <select
+              className={f.select}
+              value={learnerType}
+              onChange={(e) => setLearnerType(e.target.value)}
+            >
+              {LEARNER_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
           </label>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
-            <label className={f.field}>
-              <span className={f.label}>How likely are you to use Safh again?</span>
-              <select
-                className={f.select}
-                value={returnIntention}
-                onChange={(e) => setReturnIntention(e.target.value)}
-              >
-                {RETURN_INTENTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <label className={f.field}>
+            <span className={f.label}>2. Primary device used</span>
+            <select
+              className={f.select}
+              value={deviceCategory}
+              onChange={(e) => setDeviceCategory(e.target.value)}
+            >
+              {DEVICE_CATEGORIES.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
 
+        <fieldset className={f.fieldsetClean}>
+          <legend className={f.label}>3. Overall satisfaction (1 = poor, 5 = excellent)</legend>
+          <div className={f.ratingRow} role="radiogroup" aria-label="Overall satisfaction">
+            {[1, 2, 3, 4, 5].map((val) => (
+              <button
+                key={val}
+                type="button"
+                role="radio"
+                aria-checked={overallSatisfaction === val}
+                className={`${f.ratingBtn} ${overallSatisfaction === val ? f.ratingBtnActive : ""}`}
+                onClick={() => setOverallSatisfaction(val)}
+              >
+                {val}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className={f.fieldsetClean}>
+          <legend className={f.label}>4. Which parts of Safh did you explore?</legend>
+          <div className={f.chipGroup}>
+            {EXPLORABLE_FEATURES.map((feat) => {
+              const active = exploredFeatures.includes(feat);
+              return (
+                <button
+                  key={feat}
+                  type="button"
+                  aria-pressed={active}
+                  className={`${f.chipToggle} ${active ? f.chipToggleActive : ""}`}
+                  onClick={() => toggleFeature(feat)}
+                >
+                  {feat}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <label className={f.field}>
+          <span className={f.label}>5. Which feature felt most valuable? (optional)</span>
+          <select
+            className={f.select}
+            value={mostValuableFeature}
+            onChange={(e) => setMostValuableFeature(e.target.value)}
+          >
+            <option value="">Skip / No single choice</option>
+            {EXPLORABLE_FEATURES.map((feat) => (
+              <option key={feat} value={feat}>
+                {feat}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className={f.field}>
+          <span className={f.label}>6. What felt confusing or difficult? (optional)</span>
+          <textarea
+            maxLength={1200}
+            className={f.textarea}
+            placeholder="Describe anything that felt unclear or got in your way..."
+            value={difficultyDescription}
+            onChange={(e) => setDifficultyDescription(e.target.value)}
+          />
+        </label>
+
+        <fieldset className={f.fieldsetClean}>
+          <legend className={f.label}>7. How likely are you to use Safh again?</legend>
+          <div className={f.chipGroup} role="radiogroup" aria-label="Likelihood of using Safh again">
+            {RETURN_LIKELIHOOD_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                role="radio"
+                aria-checked={returnIntention === opt.value}
+                className={`${f.chipToggle} ${returnIntention === opt.value ? f.chipToggleActive : ""}`}
+                onClick={() => setReturnIntention(opt.value)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <label className={f.field}>
+          <span className={f.label}>8. Most important improvement you would like next (optional)</span>
+          <textarea
+            maxLength={1200}
+            className={f.textarea}
+            placeholder="What single change would make Safh genuinely better for your Quran routine?"
+            value={improvementSuggestion}
+            onChange={(e) => setImprovementSuggestion(e.target.value)}
+          />
+        </label>
+
+        <label className={f.field}>
+          <span className={f.label}>Bug report (optional)</span>
+          <textarea
+            maxLength={1200}
+            className={f.textarea}
+            placeholder="Browser/device, steps to reproduce, or audio/layout defect if any..."
+            value={optionalBugReport}
+            onChange={(e) => setOptionalBugReport(e.target.value)}
+          />
+        </label>
+
+        <div className={f.consentBox}>
+          <label className={f.checkboxRow}>
+            <input
+              type="checkbox"
+              checked={optionalContactPermission}
+              onChange={(e) => setOptionalContactPermission(e.target.checked)}
+            />
+            <span>
+              I allow Safh researchers to contact me optionally about this feedback (optional — leave
+              unchecked to remain completely anonymous).
+            </span>
+          </label>
+
+          {optionalContactPermission ? (
             <label className={f.field}>
-              <span className={f.label}>Optional email or handle (only if you want a reply)</span>
+              <span className={f.label}>Email or handle (optional)</span>
               <input
                 type="text"
                 maxLength={120}
                 className={f.input}
-                placeholder="Optional"
-                value={optionalContact}
-                onChange={(e) => setOptionalContact(e.target.value)}
+                placeholder="name@example.com or handle"
+                value={optionalContactDetails}
+                onChange={(e) => setOptionalContactDetails(e.target.value)}
               />
             </label>
-          </div>
+          ) : null}
+        </div>
 
-          <div className={f.privacyNote}>
-            <Lock size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-            <span>
-              Privacy guaranteed: No private Quran notes, memorisation logs, weak ayahs, or voice
-              recordings are collected or attached to feedback reports.
-            </span>
-          </div>
+        <section className={f.consentBox} aria-label="Voluntary research consent">
+          <strong className={f.sectionHeading}>Voluntary Research Consent ({FEEDBACK_CONSENT_VERSION})</strong>
+          <p className={f.metaText}>
+            Participation is completely voluntary, and you may skip optional questions. Anonymised
+            aggregate insights help improve Safh and may appear in our Ramadan Buildathon summary.
+            Private Quran notes, memorisation records, intentions, and voice data are never
+            collected. Records are retained up to {FEEDBACK_RETENTION_DAYS} days and can be
+            withdrawn anytime via your reference ID shown after submission.
+          </p>
 
-          {errorMessage ? <div className={f.errorBox}>{errorMessage}</div> : null}
+          <label className={f.checkboxRow}>
+            <input
+              type="checkbox"
+              required
+              checked={adultConfirmed}
+              onChange={(e) => setAdultConfirmed(e.target.checked)}
+            />
+            <span>I confirm that I am aged 18 or older. *</span>
+          </label>
 
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <button
-              type="submit"
-              className={f.submitBtn}
-              disabled={submitting || comment.trim().length < 4}
-            >
-              <Send size={15} />
-              <span>{submitting ? "Sending..." : "Submit Feedback"}</span>
-            </button>
-          </div>
-        </form>
-      )}
+          <label className={f.checkboxRow}>
+            <input
+              type="checkbox"
+              required
+              checked={consentAccepted}
+              onChange={(e) => setConsentAccepted(e.target.checked)}
+            />
+            <span>I agree to submit my voluntary beta feedback under this privacy notice. *</span>
+          </label>
+        </section>
+
+        <div className={f.privacyNote}>
+          <Lock size={14} style={{ flexShrink: 0, marginTop: 2 }} />
+          <span>No session recordings, fingerprinting, or Quran learning history are attached.</span>
+        </div>
+
+        {errorMessage ? <div className={f.errorBox} role="alert">{errorMessage}</div> : null}
+
+        <div className={f.ctaRow} style={{ justifyContent: "space-between" }}>
+          <Link href="/feedback/research" className={f.secondaryLink}>
+            <Sparkles size={15} />
+            <span>Switch to Full SUS Research Survey</span>
+          </Link>
+
+          <button type="submit" className={f.submitBtn} disabled={submitting}>
+            <Send size={15} />
+            <span>{submitting ? "Submitting..." : "Submit Feedback"}</span>
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

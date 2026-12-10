@@ -1,44 +1,33 @@
-import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 import { checkCircleRateLimit, getClientIpAddress } from "@/lib/circles/identity";
+import { verifyAdminRequest, withNoIndexHeaders } from "@/lib/feedback/admin-auth";
 import {
+  createEphemeralIpDigest,
   FeedbackStoreError,
-  formatFeedbackAsCsv,
+  formatResponsesCsv,
   listFeedbackSubmissions,
   saveFeedbackSubmission,
 } from "@/lib/feedback/store";
 import { getSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
-
-function verifyAdminSecret(request: NextRequest): { configured: boolean; authorized: boolean } {
-  const expected = process.env.FEEDBACK_ADMIN_SECRET?.trim() ?? "";
-  if (!expected) {
-    return { configured: false, authorized: false };
-  }
-  const authHeader = request.headers.get("authorization") ?? "";
-  const bearerToken = authHeader.toLowerCase().startsWith("bearer ")
-    ? authHeader.slice(7).trim()
-    : "";
-  const headerToken = request.headers.get("x-feedback-admin-key")?.trim() ?? "";
-  const supplied = bearerToken || headerToken;
-  if (!supplied) {
-    return { configured: true, authorized: false };
-  }
-  const a = Buffer.from(crypto.createHash("sha256").update(supplied).digest());
-  const b = Buffer.from(crypto.createHash("sha256").update(expected).digest());
-  return {
-    configured: true,
-    authorized: crypto.timingSafeEqual(a, b),
-  };
-}
+const MAX_PAYLOAD_BYTES = 32 * 1024;
 
 export async function POST(request: NextRequest) {
-  const ip = getClientIpAddress(request);
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_PAYLOAD_BYTES) {
+    return NextResponse.json(
+      { ok: false, code: "PAYLOAD_TOO_LARGE", message: "Submission exceeds maximum size limit." },
+      { status: 413 },
+    );
+  }
+
+  const rawIp = getClientIpAddress(request);
+  const ipDigest = createEphemeralIpDigest(rawIp);
   const verdict = await checkCircleRateLimit({
-    key: `feedback-submit:${ip}`,
-    limit: 5,
+    key: `fb-sub:${ipDigest}`,
+    limit: 12,
     windowSeconds: 600,
   });
   if (!verdict.allowed) {
@@ -46,7 +35,7 @@ export async function POST(request: NextRequest) {
       {
         ok: false,
         code: "RATE_LIMITED",
-        message: `Too many feedback submissions. Please wait ${verdict.retryAfterSeconds}s and try again.`,
+        message: `Too many submissions. Please wait ${verdict.retryAfterSeconds}s and try again.`,
       },
       { status: 429 },
     );
@@ -54,28 +43,74 @@ export async function POST(request: NextRequest) {
     return res;
   }
 
+  let rawText = "";
+  try {
+    rawText = await request.text();
+  } catch {
+    return NextResponse.json(
+      { ok: false, code: "MALFORMED_BODY", message: "Unable to read request body." },
+      { status: 400 },
+    );
+  }
+
+  if (Buffer.byteLength(rawText, "utf8") > MAX_PAYLOAD_BYTES) {
+    return NextResponse.json(
+      { ok: false, code: "PAYLOAD_TOO_LARGE", message: "Submission exceeds maximum size limit." },
+      { status: 413 },
+    );
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(rawText || "{}") as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Invalid object");
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return NextResponse.json(
+      { ok: false, code: "INVALID_JSON", message: "Malformed JSON submission." },
+      { status: 400 },
+    );
+  }
+
   try {
     const sessionContext = await getSession(request);
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const saved = await saveFeedbackSubmission({
-      overallRating: body.overallRating,
-      valuableArea: body.valuableArea,
-      category: body.category,
-      comment: body.comment,
+    const { record, duplicate } = await saveFeedbackSubmission({
+      idempotencyKey: body.idempotencyKey ?? request.headers.get("x-idempotency-key"),
+      participantId: body.participantId,
+      submissionKind: body.submissionKind,
+      researchRound: body.researchRound,
+      buildVersion: body.buildVersion,
+      consentAccepted: body.consentAccepted,
+      adultConfirmed: body.adultConfirmed,
+      learnerType: body.learnerType,
+      deviceCategory: body.deviceCategory,
+      overallSatisfaction: body.overallSatisfaction,
+      exploredFeatures: body.exploredFeatures,
+      mostValuableFeature: body.mostValuableFeature,
+      difficultyDescription: body.difficultyDescription,
       returnIntention: body.returnIntention,
-      optionalContact: body.optionalContact,
+      improvementSuggestion: body.improvementSuggestion,
+      optionalBugReport: body.optionalBugReport,
+      optionalContactPermission: body.optionalContactPermission,
+      optionalContactDetails: body.optionalContactDetails,
+      susResponses: body.susResponses,
+      featureRatings: body.featureRatings,
       theme: body.theme,
       viewportWidth: body.viewportWidth,
       authMode: sessionContext.session.userSession ? "signed-in" : "guest",
     });
 
+    // Strictly never echo contact details or computed SUS scores back in public responses
     return NextResponse.json(
       {
         ok: true,
-        id: saved.id,
-        createdAt: saved.createdAt,
+        responseId: record.responseId,
+        createdAt: record.createdAt,
+        duplicate,
       },
-      { status: 201 },
+      { status: duplicate ? 200 : 201 },
     );
   } catch (error) {
     if (error instanceof FeedbackStoreError) {
@@ -92,25 +127,25 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  const auth = verifyAdminSecret(request);
+  const auth = await verifyAdminRequest(request);
   if (!auth.configured) {
-    return NextResponse.json(
-      {
-        ok: false,
-        code: "ADMIN_NOT_CONFIGURED",
-        message: "Feedback export requires FEEDBACK_ADMIN_SECRET in environment variables.",
-      },
-      { status: 503 },
+    return withNoIndexHeaders(
+      NextResponse.json(
+        {
+          ok: false,
+          code: "ADMIN_NOT_CONFIGURED",
+          message: "Administrator access requires FEEDBACK_ADMIN_SECRET or ADMIN_QURAN_IDS.",
+        },
+        { status: 503 },
+      ),
     );
   }
   if (!auth.authorized) {
-    return NextResponse.json(
-      {
-        ok: false,
-        code: "UNAUTHORIZED",
-        message: "Valid feedback admin key required.",
-      },
-      { status: 401 },
+    return withNoIndexHeaders(
+      NextResponse.json(
+        { ok: false, code: "UNAUTHORIZED", message: "Administrator authentication required." },
+        { status: 401 },
+      ),
     );
   }
 
@@ -118,30 +153,39 @@ export async function GET(request: NextRequest) {
     const items = await listFeedbackSubmissions();
     const format = request.nextUrl.searchParams.get("format");
     if (format === "csv") {
-      const csv = formatFeedbackAsCsv(items);
-      return new NextResponse(csv, {
-        status: 200,
-        headers: {
-          "content-type": "text/csv; charset=utf-8",
-          "content-disposition": 'attachment; filename="safh-beta-feedback.csv"',
-          "cache-control": "no-store",
-        },
-      });
+      const csv = formatResponsesCsv(items, false);
+      return withNoIndexHeaders(
+        new NextResponse(csv, {
+          status: 200,
+          headers: {
+            "content-type": "text/csv; charset=utf-8",
+            "content-disposition": 'attachment; filename="safh-beta-responses.csv"',
+          },
+        }),
+      );
     }
-    return NextResponse.json(
-      { ok: true, count: items.length, items },
-      { headers: { "cache-control": "no-store" } },
+    const sanitized = items.map((r) => ({
+      ...r,
+      optionalContactDetails: null,
+      hasContact: Boolean(r.optionalContactDetails),
+    }));
+    return withNoIndexHeaders(
+      NextResponse.json({ ok: true, count: sanitized.length, items: sanitized }),
     );
   } catch (error) {
     if (error instanceof FeedbackStoreError) {
-      return NextResponse.json(
-        { ok: false, code: error.code, message: error.message },
-        { status: error.status },
+      return withNoIndexHeaders(
+        NextResponse.json(
+          { ok: false, code: error.code, message: error.message },
+          { status: error.status },
+        ),
       );
     }
-    return NextResponse.json(
-      { ok: false, code: "INTERNAL_ERROR", message: "Unable to read feedback store." },
-      { status: 500 },
+    return withNoIndexHeaders(
+      NextResponse.json(
+        { ok: false, code: "INTERNAL_ERROR", message: "Unable to read feedback store." },
+        { status: 500 },
+      ),
     );
   }
 }

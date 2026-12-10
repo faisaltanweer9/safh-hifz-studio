@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetCircleRateLimitsForTest } from "@/lib/circles/identity";
+import { calculateMedian, calculateSusScore, computeResearchAggregate } from "@/lib/feedback/analytics";
 import { resetFeedbackStoreForTest } from "@/lib/feedback/store";
 
 function stubEnv(overrides?: Record<string, string>) {
@@ -11,10 +12,10 @@ function stubEnv(overrides?: Record<string, string>) {
   vi.stubEnv("CLIENT_SECRET", "test-client-secret");
   vi.stubEnv("SESSION_SECRET", "test-session-secret-32-chars-minimum");
   vi.stubEnv("REDIS_URL", overrides?.REDIS_URL ?? "");
-  vi.stubEnv("FEEDBACK_ADMIN_SECRET", overrides?.FEEDBACK_ADMIN_SECRET ?? "admin-secret-value-123");
+  vi.stubEnv("FEEDBACK_ADMIN_SECRET", overrides?.FEEDBACK_ADMIN_SECRET ?? "admin-research-secret-123");
 }
 
-describe("Beta feedback collection & protected admin export", () => {
+describe("Volume 07: Public Beta, SUS/SEQ Analytics, Privacy & Admin Security", () => {
   beforeEach(() => {
     vi.resetModules();
     stubEnv();
@@ -26,104 +27,310 @@ describe("Beta feedback collection & protected admin export", () => {
     vi.unstubAllEnvs();
   });
 
-  it("allows guest submissions, validates fields, enforces rate limits, and protects CSV export", async () => {
+  it("1. computes standard SUS scores accurately and excludes incomplete arrays", () => {
+    expect(calculateSusScore([5, 1, 5, 1, 5, 1, 5, 1, 5, 1])).toBe(100);
+    expect(calculateSusScore([1, 5, 1, 5, 1, 5, 1, 5, 1, 5])).toBe(0);
+    expect(calculateSusScore([5, 5, 5, 5, 5, 5, 5, 5, 5, 5])).toBe(50);
+    expect(calculateSusScore([4, 2, 4, 1, 5, 2, 4, 2, 5, 2])).toBe(82.5);
+
+    // Incomplete or out-of-range SUS arrays must return null
+    expect(calculateSusScore([4, 2, 4, 1, 5])).toBeNull();
+    expect(calculateSusScore([4, 2, 4, 1, 5, 2, 4, 2, 5, 9])).toBeNull();
+    expect(calculateSusScore(null)).toBeNull();
+
+    expect(calculateMedian([60, 82.5, 90])).toBe(82.5);
+    expect(calculateMedian([60, 80, 90, 100])).toBe(85);
+  });
+
+  it("2. enforces consent, validation, idempotency deduplication, and contact isolation on POST /api/feedback", async () => {
     const feedbackRoute = await import("@/app/api/feedback/route");
 
-    // Invalid submission (missing comment / bad rating) -> 400
-    const badRes = await feedbackRoute.POST(
-      new NextRequest("http://localhost:3000/api/feedback", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ overallRating: 7, comment: "ok" }),
-      }),
-    );
-    expect(badRes.status).toBe(400);
-
-    // Valid guest submission with leading '=' formula character tests CSV injection protection
-    const okRes = await feedbackRoute.POST(
+    // Missing consent -> 400
+    const noConsent = await feedbackRoute.POST(
       new NextRequest("http://localhost:3000/api/feedback", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          overallRating: 5,
-          valuableArea: "Hifz Studio",
-          category: "Usability / Flow",
-          comment: "=HYPERLINK(\"http://evil\") Calm typography looks clean!",
-          returnIntention: "Every day",
-          theme: "dark",
-          viewportWidth: 1440,
+          submissionKind: "quick",
+          consentAccepted: false,
+          adultConfirmed: true,
+          overallSatisfaction: 5,
+          returnIntention: 5,
         }),
       }),
     );
-    expect(okRes.status).toBe(201);
+    expect(noConsent.status).toBe(400);
 
-    // Unauthenticated GET export rejected with 401
-    const unauthGet = await feedbackRoute.GET(
-      new NextRequest("http://localhost:3000/api/feedback?format=csv"),
-    );
-    expect(unauthGet.status).toBe(401);
-
-    // Wrong admin key rejected with 401
-    const wrongGet = await feedbackRoute.GET(
-      new NextRequest("http://localhost:3000/api/feedback?format=csv", {
-        headers: { "x-feedback-admin-key": "wrong-key" },
-      }),
-    );
-    expect(wrongGet.status).toBe(401);
-
-    // Authorized admin CSV export returns 200 and neutralizes CSV formula injection
-    const csvRes = await feedbackRoute.GET(
-      new NextRequest("http://localhost:3000/api/feedback?format=csv", {
-        headers: { authorization: "Bearer admin-secret-value-123" },
-      }),
-    );
-    expect(csvRes.status).toBe(200);
-    expect(csvRes.headers.get("content-type")).toContain("text/csv");
-    const csvBody = await csvRes.text();
-    expect(csvBody).toContain("overallRating,valuableArea");
-    expect(csvBody).toContain("'=HYPERLINK");
-
-    // IP Rate limiting triggers 429 on rapid repeat submissions (>5 / 10m)
-    let saw429 = false;
-    for (let i = 0; i < 6; i += 1) {
-      const res = await feedbackRoute.POST(
-        new NextRequest("http://localhost:3000/api/feedback", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            overallRating: 4,
-            comment: `Batch test submission #${i}`,
-          }),
+    // Missing 18+ confirmation -> 400
+    const minorBlocked = await feedbackRoute.POST(
+      new NextRequest("http://localhost:3000/api/feedback", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          submissionKind: "quick",
+          consentAccepted: true,
+          adultConfirmed: false,
+          overallSatisfaction: 5,
+          returnIntention: 5,
         }),
-      );
-      if (res.status === 429) {
-        saw429 = true;
-        break;
-      }
-    }
-    expect(saw429).toBe(true);
+      }),
+    );
+    expect(minorBlocked.status).toBe(400);
+
+    // Valid quick submission with skipped optional fields + optional contact
+    const firstQuick = await feedbackRoute.POST(
+      new NextRequest("http://localhost:3000/api/feedback", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          idempotencyKey: "idem-quick-1",
+          participantId: "p_tester1",
+          submissionKind: "quick",
+          consentAccepted: true,
+          adultConfirmed: true,
+          learnerType: "Active Hifz learner",
+          deviceCategory: "Desktop / laptop",
+          overallSatisfaction: 5,
+          exploredFeatures: ["Hifz Studio", "Jannah Oasis"],
+          returnIntention: 5,
+          optionalContactPermission: true,
+          optionalContactDetails: "tester@example.com",
+          improvementSuggestion: "=HYPERLINK(\"http://evil\") Keep fonts large!",
+        }),
+      }),
+    );
+    expect(firstQuick.status).toBe(201);
+    const firstJson = (await firstQuick.json()) as {
+      ok: boolean;
+      responseId: string;
+      duplicate: boolean;
+      optionalContactDetails?: string;
+      susScore?: number;
+    };
+    expect(firstJson.ok).toBe(true);
+    expect(firstJson.duplicate).toBe(false);
+    expect(firstJson.optionalContactDetails).toBeUndefined();
+    expect(firstJson.susScore).toBeUndefined();
+
+    // Duplicate retry with identical idempotencyKey returns existing responseId without double counting
+    const dupQuick = await feedbackRoute.POST(
+      new NextRequest("http://localhost:3000/api/feedback", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          idempotencyKey: "idem-quick-1",
+          participantId: "p_tester1",
+          submissionKind: "quick",
+          consentAccepted: true,
+          adultConfirmed: true,
+          learnerType: "Active Hifz learner",
+          deviceCategory: "Desktop / laptop",
+          overallSatisfaction: 5,
+          returnIntention: 5,
+        }),
+      }),
+    );
+    expect(dupQuick.status).toBe(200);
+    const dupJson = (await dupQuick.json()) as { responseId: string; duplicate: boolean };
+    expect(dupJson.duplicate).toBe(true);
+    expect(dupJson.responseId).toBe(firstJson.responseId);
   });
 
-  it("returns 503 on production export/submission when required env/Redis are unconfigured", async () => {
+  it("3. protects /api/admin/* via signed session cookie, computes SUS/SEQ denominators, and exports safe CSVs", async () => {
+    const feedbackRoute = await import("@/app/api/feedback/route");
+    const adminSessionRoute = await import("@/app/api/admin/session/route");
+    const adminFeedbackRoute = await import("@/app/api/admin/feedback/route");
+    const adminTasksRoute = await import("@/app/api/admin/feedback/tasks/route");
+    const adminIssuesRoute = await import("@/app/api/admin/feedback/issues/route");
+
+    // Unauthorized access to admin routes -> 401 + noindex
+    const unauthAdmin = await adminFeedbackRoute.GET(
+      new NextRequest("http://localhost:3000/api/admin/feedback"),
+    );
+    expect(unauthAdmin.status).toBe(401);
+    expect(unauthAdmin.headers.get("x-robots-tag")).toContain("noindex");
+
+    // Sign in via server passphrase -> receives signed safh.admin cookie
+    const loginRes = await adminSessionRoute.POST(
+      new NextRequest("http://localhost:3000/api/admin/session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ passphrase: "admin-research-secret-123" }),
+      }),
+    );
+    expect(loginRes.status).toBe(200);
+    const adminCookie = loginRes.cookies.get("safh.admin")?.value;
+    expect(adminCookie).toBeTruthy();
+    const cookieHeader = `safh.admin=${adminCookie}`;
+
+    // Submit a full SUS research survey (score = 82.5) + N/A feature rating
+    const susSubmit = await feedbackRoute.POST(
+      new NextRequest("http://localhost:3000/api/feedback", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          participantId: "p_sus1",
+          submissionKind: "research",
+          consentAccepted: true,
+          adultConfirmed: true,
+          learnerType: "Quran reader",
+          deviceCategory: "Mobile phone",
+          susResponses: [4, 2, 4, 1, 5, 2, 4, 2, 5, 2],
+          featureRatings: {
+            todayGuidance: 5,
+            circlesComprehension: "na",
+          },
+          optionalContactPermission: true,
+          optionalContactDetails: "private-contact@example.com",
+        }),
+      }),
+    );
+    expect(susSubmit.status).toBe(201);
+
+    // Record observed tasks for T01: 1 independent, 1 assisted, 1 not_attempted -> attempted = 2
+    await adminTasksRoute.POST(
+      new NextRequest("http://localhost:3000/api/admin/feedback/tasks", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: cookieHeader },
+        body: JSON.stringify({
+          participantId: "P01",
+          taskId: "T01",
+          outcome: "independent",
+          durationSec: 12,
+          seqScore: 7,
+        }),
+      }),
+    );
+    await adminTasksRoute.POST(
+      new NextRequest("http://localhost:3000/api/admin/feedback/tasks", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: cookieHeader },
+        body: JSON.stringify({
+          participantId: "P02",
+          taskId: "T01",
+          outcome: "assisted",
+          durationSec: 38,
+          seqScore: 5,
+        }),
+      }),
+    );
+    await adminTasksRoute.POST(
+      new NextRequest("http://localhost:3000/api/admin/feedback/tasks", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: cookieHeader },
+        body: JSON.stringify({
+          participantId: "P03",
+          taskId: "T01",
+          outcome: "not_attempted",
+        }),
+      }),
+    );
+
+    // Log & update an issue
+    const issueRes = await adminIssuesRoute.POST(
+      new NextRequest("http://localhost:3000/api/admin/feedback/issues", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: cookieHeader },
+        body: JSON.stringify({
+          title: "=CMD() Audio stutter on mobile",
+          featureArea: "Hifz Studio",
+          severity: "P1",
+        }),
+      }),
+    );
+    expect(issueRes.status).toBe(201);
+    const createdIssue = (await issueRes.json()) as { issue: { issueId: string } };
+    await adminIssuesRoute.PATCH(
+      new NextRequest("http://localhost:3000/api/admin/feedback/issues", {
+        method: "PATCH",
+        headers: { "content-type": "application/json", cookie: cookieHeader },
+        body: JSON.stringify({
+          issueId: createdIssue.issue.issueId,
+          status: "Investigating",
+          incrementDuplicate: true,
+        }),
+      }),
+    );
+
+    // Fetch admin dashboard aggregate
+    const dashRes = await adminFeedbackRoute.GET(
+      new NextRequest("http://localhost:3000/api/admin/feedback", {
+        headers: { cookie: cookieHeader },
+      }),
+    );
+    expect(dashRes.status).toBe(200);
+    const dashJson = (await dashRes.json()) as {
+      aggregate: ReturnType<typeof computeResearchAggregate>;
+      responses: Array<{ optionalContactDetails: string | null; hasContact: boolean }>;
+      issues: Array<{ duplicateCount: number; status: string }>;
+    };
+    expect(dashJson.aggregate.sus.completeCount).toBe(1);
+    expect(dashJson.aggregate.sus.meanScore).toBe(82.5);
+    const t01 = dashJson.aggregate.tasks.find((t) => t.taskId === "T01")!;
+    expect(t01.attemptedCount).toBe(2); // not_attempted excluded from denominator
+    expect(t01.notAttemptedCount).toBe(1);
+    expect(t01.independentRate).toBe(50);
+    expect(t01.assistedRate).toBe(50);
+    expect(t01.meanSeq).toBe(6);
+    expect(dashJson.aggregate.featureRatings.find((f) => f.key === "circlesComprehension")?.sampleSize).toBe(0);
+    expect(dashJson.aggregate.featureRatings.find((f) => f.key === "circlesComprehension")?.naCount).toBe(1);
+    // Contacts stay redacted on default API fetch
+    expect(dashJson.responses[0]?.hasContact).toBe(true);
+    expect(dashJson.responses[0]?.optionalContactDetails).toBeNull();
+    expect(dashJson.issues[0]?.duplicateCount).toBe(2);
+    expect(dashJson.issues[0]?.status).toBe("Investigating");
+
+    // CSV exports exclude contacts by default and escape formula injection
+    const csvResp = await adminFeedbackRoute.GET(
+      new NextRequest("http://localhost:3000/api/admin/feedback?export=responses", {
+        headers: { cookie: cookieHeader },
+      }),
+    );
+    expect(csvResp.status).toBe(200);
+    const respCsvText = await csvResp.text();
+    expect(respCsvText).not.toContain("private-contact@example.com");
+
+    const csvSus = await adminFeedbackRoute.GET(
+      new NextRequest("http://localhost:3000/api/admin/feedback?export=sus", {
+        headers: { cookie: cookieHeader },
+      }),
+    );
+    const susCsvText = await csvSus.text();
+    expect(susCsvText).toContain("82.5");
+
+    const csvIssues = await adminFeedbackRoute.GET(
+      new NextRequest("http://localhost:3000/api/admin/feedback?export=issues", {
+        headers: { cookie: cookieHeader },
+      }),
+    );
+    const issuesCsvText = await csvIssues.text();
+    expect(issuesCsvText).toContain("'=CMD()");
+  });
+
+  it("4. returns explicit 503 errors in production when REDIS_URL or admin auth are absent", async () => {
     vi.resetModules();
     stubEnv({ NODE_ENV: "production", REDIS_URL: "", FEEDBACK_ADMIN_SECRET: "" });
     const feedbackRoute = await import("@/app/api/feedback/route");
+    const adminFeedbackRoute = await import("@/app/api/admin/feedback/route");
 
     const postRes = await feedbackRoute.POST(
       new NextRequest("http://localhost:3000/api/feedback", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          overallRating: 5,
-          comment: "Testing unconfigured production storage.",
+          submissionKind: "quick",
+          consentAccepted: true,
+          adultConfirmed: true,
+          overallSatisfaction: 5,
+          returnIntention: 5,
         }),
       }),
     );
     expect(postRes.status).toBe(503);
 
-    const getRes = await feedbackRoute.GET(
-      new NextRequest("http://localhost:3000/api/feedback"),
+    const adminRes = await adminFeedbackRoute.GET(
+      new NextRequest("http://localhost:3000/api/admin/feedback"),
     );
-    expect(getRes.status).toBe(503);
+    expect(adminRes.status).toBe(503);
   });
 });

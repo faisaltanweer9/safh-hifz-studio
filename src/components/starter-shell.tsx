@@ -3,13 +3,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 
 import { starterConfig } from "../../starter.config";
 import AppShell from "@/components/shell/AppShell";
+import AdminFeedbackView from "@/components/admin/AdminFeedbackView";
+import BetaIntroView from "@/components/beta/BetaIntroView";
 import CirclesWorkspace from "@/components/circles/CirclesWorkspace";
+import FeedbackThanksView from "@/components/feedback/FeedbackThanksView";
 import FeedbackView from "@/components/feedback/FeedbackView";
+import ResearchSurveyView from "@/components/feedback/ResearchSurveyView";
 import PersonalProgressView from "@/components/progress/PersonalProgressView";
 import SafhExamView from "@/components/SafhExamView";
 import SafhHifzStudio from "@/components/SafhHifzStudio";
@@ -148,7 +152,11 @@ const getRouteFromPathname = (pathname: string): StarterRoute => {
   if (pathname.startsWith("/exam")) return "exam";
   if (pathname.startsWith("/oasis")) return "oasis";
   if (pathname.startsWith("/circles")) return "circles";
+  if (pathname.startsWith("/beta")) return "beta";
+  if (pathname.startsWith("/feedback/research")) return "feedback-research";
+  if (pathname.startsWith("/feedback/thanks")) return "feedback-thanks";
   if (pathname.startsWith("/feedback")) return "feedback";
+  if (pathname.startsWith("/admin/feedback")) return "admin-feedback";
   if (pathname.startsWith("/read")) return "reader";
   if (pathname.startsWith("/search")) return "search";
   if (pathname.startsWith("/library")) return "library";
@@ -1726,6 +1734,26 @@ export default function StarterShell() {
       );
     }
 
+    if (route === "beta") {
+      return <BetaIntroView />;
+    }
+
+    if (route === "feedback-research") {
+      return <ResearchSurveyView theme={theme} onNotice={pushNotice} />;
+    }
+
+    if (route === "feedback-thanks") {
+      return (
+        <Suspense fallback={null}>
+          <FeedbackThanksView />
+        </Suspense>
+      );
+    }
+
+    if (route === "admin-feedback") {
+      return <AdminFeedbackView />;
+    }
+
     if (route === "feedback") {
       return <FeedbackView theme={theme} onNotice={pushNotice} />;
     }
@@ -1861,9 +1889,17 @@ export default function StarterShell() {
                 : "Jannah Oasis"
               : route === "circles"
                 ? "Circles"
-                : route === "feedback"
-                  ? "Feedback"
-                  : route === "search"
+                : route === "beta"
+                  ? "Early Access"
+                  : route === "feedback-research"
+                    ? "Usability Research"
+                    : route === "feedback-thanks"
+                      ? "Thank You"
+                      : route === "admin-feedback"
+                        ? "Research Admin"
+                        : route === "feedback"
+                          ? "Feedback"
+                          : route === "search"
                   ? "Search"
                   : route === "library"
                     ? "Library"

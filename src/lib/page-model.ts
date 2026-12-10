@@ -2,9 +2,13 @@ import type { CollectionItem, FactItem, ListSlice } from "@/lib/types";
 
 export type ViewKind = "blocked" | "empty" | "error" | "ready";
 export type StarterRoute =
+  | "admin-feedback"
+  | "beta"
   | "circles"
   | "exam"
   | "feedback"
+  | "feedback-research"
+  | "feedback-thanks"
   | "goals"
   | "home"
   | "library"

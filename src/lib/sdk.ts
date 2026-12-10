@@ -164,11 +164,6 @@ interface RuntimeSplitSdk {
   createServerClient: (options: UnknownRecord) => ServerClient;
 }
 
-const dynamicImport = new Function(
-  "modulePath",
-  "return import(modulePath)",
-) as (modulePath: string) => Promise<Record<string, unknown>>;
-
 let cachedSdk: RuntimeSplitSdk | null = null;
 
 const loadRuntimeSplitSdk = async (): Promise<RuntimeSplitSdk> => {
@@ -177,8 +172,10 @@ const loadRuntimeSplitSdk = async (): Promise<RuntimeSplitSdk> => {
   }
 
   try {
-    const publicModule = await dynamicImport("@quranjs/api/public");
-    const serverModule = await dynamicImport("@quranjs/api/server");
+    const [publicModule, serverModule] = await Promise.all([
+      import("@quranjs/api/public"),
+      import("@quranjs/api/server"),
+    ]);
     const createPublicClient = publicModule.createPublicClient;
     const createServerClient = serverModule.createServerClient;
 
@@ -191,18 +188,19 @@ const loadRuntimeSplitSdk = async (): Promise<RuntimeSplitSdk> => {
     }
 
     cachedSdk = {
-      createPublicClient: createPublicClient as (
+      createPublicClient: createPublicClient as unknown as (
         options: UnknownRecord,
       ) => PublicClient,
-      createServerClient: createServerClient as (
+      createServerClient: createServerClient as unknown as (
         options: UnknownRecord,
       ) => ServerClient,
     };
 
     return cachedSdk;
-  } catch (_error) {
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
     throw new Error(
-      "The installed @quranjs/api package does not expose @quranjs/api/public and @quranjs/api/server yet. Install a local SDK build with `npm run sdk:local -- /path/to/api-js/packages/api`, or install a published runtime-split release.",
+      `The installed @quranjs/api package could not load @quranjs/api/public and @quranjs/api/server (${detail}).`,
     );
   }
 };
@@ -285,7 +283,7 @@ export const createClients = async (session: StoredSession) => {
 
 export const getSearchModeQuick = async (): Promise<string> => {
   try {
-    const runtimeModule = await dynamicImport("@quranjs/api");
+    const runtimeModule = await import("@quranjs/api");
     const searchMode = runtimeModule.SearchMode as
       | { Quick?: unknown }
       | undefined;

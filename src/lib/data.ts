@@ -422,7 +422,6 @@ export const loadContentPreviewData = async (
   session: StoredSession,
 ): Promise<{ error: string | null; items: ContentPreviewItem[]; previewReaderUrl: string }> => {
   const config = getConfig();
-  const { serverClient } = await createClients(session);
 
   const payload: {
     error: string | null;
@@ -435,6 +434,7 @@ export const loadContentPreviewData = async (
   };
 
   try {
+    const { serverClient } = await createClients(session);
     const chapters = await serverClient.content.v4.chapters.list();
     const items = toArray(chapters, ["data", "chapters"]).slice(0, 6);
 

@@ -160,8 +160,8 @@ export default function StarterShell() {
   );
   const [reviews, setReviews] = useState<Record<string, VerseReviewRecord>>({});
   const [shellFocusMode, setShellFocusMode] = useState(false);
-  const [totalDrops, setTotalDrops] = useState(22);
-  const [streakDays, setStreakDays] = useState(5);
+  const [totalDrops, setTotalDrops] = useState(0);
+  const [streakDays, setStreakDays] = useState(0);
   const [streakCompletedToday, setStreakCompletedToday] = useState(false);
   const [khatamTargetDays, setKhatamTargetDays] = useState(10);
   const [circlesTab, setCirclesTab] = useState<"rooms" | "khatam">("rooms");
@@ -170,7 +170,7 @@ export default function StarterShell() {
   const [roomId, setRoomId] = useState("ramadan-hifz-room");
   const [circleId, setCircleId] = useState("ramadan-khatam");
   const [circleNameHint, setCircleNameHint] = useState("");
-  const [examAccuracy, setExamAccuracy] = useState(90);
+  const [examAccuracy, setExamAccuracy] = useState(0);
   const [circle, setCircle] = useState<KhatamCircleState>(() =>
     createOpenKhatamCircle("ramadan-khatam", "Ramadan Khatam Circle"),
   );
@@ -209,12 +209,12 @@ export default function StarterShell() {
 
       const savedDrops = localStorage.getItem(STORAGE_KEYS.drops);
       if (savedDrops && Number.isFinite(Number(savedDrops))) {
-        setTotalDrops(Number(savedDrops));
+        setTotalDrops(Math.max(0, Math.floor(Number(savedDrops))));
       }
 
       const savedStreak = localStorage.getItem(STORAGE_KEYS.streak);
       if (savedStreak && Number.isFinite(Number(savedStreak))) {
-        setStreakDays(Math.max(1, Number(savedStreak)));
+        setStreakDays(Math.max(0, Math.floor(Number(savedStreak))));
       }
 
       const todayKey = getLocalDateKey();
@@ -1240,6 +1240,7 @@ export default function StarterShell() {
           treesPlanted={treesPlanted}
           totalDrops={totalDrops}
           onAddDrops={handleAddDrops}
+          onExamAccuracyChange={setExamAccuracy}
           onNotice={pushNotice}
           stylesMap={styles}
         />

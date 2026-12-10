@@ -86,12 +86,13 @@ export default function SafhAnalyticsView({
     return cols;
   }, [analytics.dailyCells]);
 
-  const totalTouched = Math.max(1, analytics.wholeQuran.touchedAyahs);
-  const pctMasteredSeg = Math.round(
-    (analytics.breakdown.mastered / totalTouched) * 100,
-  );
-  const pctGoodSeg = Math.round((analytics.breakdown.good / totalTouched) * 100);
-  const pctWeakSeg = Math.max(0, 100 - pctMasteredSeg - pctGoodSeg);
+  const totalTouched = analytics.wholeQuran.touchedAyahs;
+  const pctMasteredSeg =
+    totalTouched > 0 ? Math.round((analytics.breakdown.mastered / totalTouched) * 100) : 0;
+  const pctGoodSeg =
+    totalTouched > 0 ? Math.round((analytics.breakdown.good / totalTouched) * 100) : 0;
+  const pctWeakSeg =
+    totalTouched > 0 ? Math.max(0, 100 - pctMasteredSeg - pctGoodSeg) : 0;
 
   return (
     <div className={stylesMap.studioStack}>

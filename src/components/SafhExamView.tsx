@@ -23,6 +23,7 @@ import {
   buildClozeWordChallenge,
   buildSequenceTileChallenge,
   buildSpotterChallenge,
+  getExamAccuracySummary,
   scoreRecitationMatch,
   type ExamMode,
   type VoiceMatchResult,
@@ -36,6 +37,7 @@ interface SafhExamViewProps {
   treesPlanted: number;
   totalDrops: number;
   onAddDrops: (drops: number, label: string) => void;
+  onExamAccuracyChange?: (accuracy: number) => void;
   onNotice: (message: string, type?: "success" | "error") => void;
   stylesMap: typeof styles;
 }
@@ -63,6 +65,7 @@ export default function SafhExamView({
   treesPlanted,
   totalDrops,
   onAddDrops,
+  onExamAccuracyChange,
   onNotice,
   stylesMap,
 }: SafhExamViewProps) {
@@ -183,6 +186,22 @@ export default function SafhExamView({
     );
   };
 
+  const recordAttemptStats = (passed: boolean) => {
+    const nextTotal = examTotal + 1;
+    const nextCorrect = examCorrect + (passed ? 1 : 0);
+    setExamTotal(nextTotal);
+    setExamCorrect(nextCorrect);
+    setExamStreak((s) => (passed ? s + 1 : 0));
+
+    const nextAcc = Math.round((nextCorrect / nextTotal) * 100);
+    try {
+      localStorage.setItem("safh_exam_accuracy_v1", String(nextAcc));
+    } catch {
+      // Ignore
+    }
+    onExamAccuracyChange?.(nextAcc);
+  };
+
   const handleCheckSequence = () => {
     if (!sequenceChallenge) return;
     const chosenWords = selectedTileIds.map(
@@ -192,52 +211,29 @@ export default function SafhExamView({
       chosenWords.length === sequenceChallenge.orderedChunks.length &&
       chosenWords.every((t, idx) => t === sequenceChallenge.orderedChunks[idx]);
 
-    setExamTotal((t) => t + 1);
+    recordAttemptStats(isExactMatch);
     if (isExactMatch) {
       setSequenceFeedback("correct");
-      setExamCorrect((c) => {
-        const nextCorrect = c + 1;
-        try {
-          const nextAcc = Math.round((nextCorrect / (examTotal + 1)) * 100);
-          localStorage.setItem("safh_exam_accuracy_v1", String(nextAcc));
-        } catch {
-          // Ignore
-        }
-        return nextCorrect;
-      });
-      setExamStreak((s) => s + 1);
       onAddDrops(
         1,
         `Masha'Allah! ${sequenceChallenge.verseKey} ordered cleanly (+1 Oasis drop!)`,
       );
     } else {
       setSequenceFeedback("wrong");
-      setExamStreak(0);
     }
   };
 
   // Handler 2 & 3: Choice Quiz Check
   const handlePickChoice = (optionId: string, correctId: string, label: string) => {
     if (choiceFeedback !== "idle") return;
+    const passed = optionId === correctId;
     setSelectedOption(optionId);
-    setExamTotal((t) => t + 1);
-    if (optionId === correctId) {
+    recordAttemptStats(passed);
+    if (passed) {
       setChoiceFeedback("correct");
-      setExamCorrect((c) => {
-        const nextCorrect = c + 1;
-        try {
-          const nextAcc = Math.round((nextCorrect / (examTotal + 1)) * 100);
-          localStorage.setItem("safh_exam_accuracy_v1", String(nextAcc));
-        } catch {
-          // Ignore
-        }
-        return nextCorrect;
-      });
-      setExamStreak((s) => s + 1);
       onAddDrops(1, `Exact match on ${label}! (+1 Oasis drop)`);
     } else {
       setChoiceFeedback("wrong");
-      setExamStreak(0);
     }
   };
 
@@ -246,25 +242,12 @@ export default function SafhExamView({
     if (!currentVerse) return;
     const result = scoreRecitationMatch(currentVerse.textUthmani, transcript);
     setVoiceResult(result);
-    setExamTotal((t) => t + 1);
+    recordAttemptStats(result.passed);
     if (result.passed) {
-      setExamCorrect((c) => {
-        const nextCorrect = c + 1;
-        try {
-          const nextAcc = Math.round((nextCorrect / (examTotal + 1)) * 100);
-          localStorage.setItem("safh_exam_accuracy_v1", String(nextAcc));
-        } catch {
-          // Ignore
-        }
-        return nextCorrect;
-      });
-      setExamStreak((s) => s + 1);
       onAddDrops(
         2,
         `Word sequence matched (${result.accuracyPercent}% on ${currentVerse.verseKey} · +2 Oasis drops)`,
       );
-    } else {
-      setExamStreak(0);
     }
   };
 
@@ -325,7 +308,7 @@ export default function SafhExamView({
     rec.start();
   };
 
-  const accuracyOverall = examTotal > 0 ? Math.round((examCorrect / examTotal) * 100) : 100;
+  const accuracySummary = getExamAccuracySummary(examCorrect, examTotal);
 
   return (
     <div className={stylesMap.studioStack}>
@@ -362,10 +345,8 @@ export default function SafhExamView({
           <div className={stylesMap.heroMetricGrid}>
             <div className={stylesMap.metricTile}>
               <span className={stylesMap.metricLabel}>ACCURACY</span>
-              <strong className={stylesMap.metricValue}>{accuracyOverall}%</strong>
-              <small>
-                {examCorrect}/{examTotal} passed
-              </small>
+              <strong className={stylesMap.metricValue}>{accuracySummary.displayValue}</strong>
+              <small>{accuracySummary.caption}</small>
             </div>
             <div className={stylesMap.metricTile}>
               <span className={stylesMap.metricLabel}>EXAM STREAK</span>

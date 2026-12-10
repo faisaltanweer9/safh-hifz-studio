@@ -85,7 +85,7 @@ export async function POST(
           drops: Number(body.member.drops ?? 0),
           treesPlanted: Number(body.member.treesPlanted ?? 0),
           streakDays: Number(body.member.streakDays ?? 0),
-          examAccuracy: Number(body.member.examAccuracy ?? 100),
+          examAccuracy: Number(body.member.examAccuracy ?? 0),
         });
       }
     } else if (body.action === "sync-member" && body.member) {

@@ -132,6 +132,38 @@ export interface VoiceMatchResult {
  * Normalizes Arabic text for comparison by removing tashkeel, tatweel,
  * punctuation, and unifying alef/ya/ta-marbuta forms cleanly.
  */
+export interface ExamAccuracySummary {
+  hasAttempts: boolean;
+  percent: number | null;
+  displayValue: string;
+  caption: string;
+}
+
+export function getExamAccuracySummary(
+  correct: number,
+  total: number,
+): ExamAccuracySummary {
+  const safeTotal = Number.isFinite(total) ? Math.max(0, Math.floor(total)) : 0;
+  if (safeTotal <= 0) {
+    return {
+      hasAttempts: false,
+      percent: null,
+      displayValue: "Not assessed yet",
+      caption: "0/0 attempts",
+    };
+  }
+  const safeCorrect = Number.isFinite(correct)
+    ? Math.max(0, Math.min(safeTotal, Math.floor(correct)))
+    : 0;
+  const percent = Math.round((safeCorrect / safeTotal) * 100);
+  return {
+    hasAttempts: true,
+    percent,
+    displayValue: `${percent}%`,
+    caption: `${safeCorrect}/${safeTotal} passed`,
+  };
+}
+
 export function normalizeArabicForComparison(
   input: string,
   daggerAlefAsAlif = true,

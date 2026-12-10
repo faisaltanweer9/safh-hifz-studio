@@ -813,8 +813,10 @@ export default function SafhRoomsView({
                       <strong>{entry.member.name}</strong>
                       <div className={stylesMap.muted} style={{ fontSize: "0.78rem" }}>
                         {entry.member.ayahsMastered} mastered ·{" "}
-                        {entry.member.drops} drops · {entry.member.examAccuracy}%
-                        exam
+                        {entry.member.drops} drops ·{" "}
+                        {entry.member.examAccuracy > 0
+                          ? `${entry.member.examAccuracy}% exam`
+                          : "No exam yet"}
                       </div>
                     </div>
                   </div>

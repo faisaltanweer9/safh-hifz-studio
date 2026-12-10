@@ -8,6 +8,7 @@ import {
   buildSequenceTileChallenge,
   buildSpotterChallenge,
   enqueueTargetedPracticeTask,
+  getExamAccuracySummary,
   normalizeArabicForComparison,
   scoreRecitationMatch,
 } from "@/lib/hifz-exam";
@@ -220,5 +221,28 @@ describe("Hifz exam generators", () => {
       now: new Date("2026-12-10T10:01:00Z"),
     });
     expect(q2).toHaveLength(1);
+  });
+
+  it("reports 'Not assessed yet' when 0/0 exam attempts and calculates accurate % once attempted", () => {
+    expect(getExamAccuracySummary(0, 0)).toEqual({
+      hasAttempts: false,
+      percent: null,
+      displayValue: "Not assessed yet",
+      caption: "0/0 attempts",
+    });
+
+    expect(getExamAccuracySummary(0, 3)).toEqual({
+      hasAttempts: true,
+      percent: 0,
+      displayValue: "0%",
+      caption: "0/3 passed",
+    });
+
+    expect(getExamAccuracySummary(3, 4)).toEqual({
+      hasAttempts: true,
+      percent: 75,
+      displayValue: "75%",
+      caption: "3/4 passed",
+    });
   });
 });

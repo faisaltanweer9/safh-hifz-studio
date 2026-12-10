@@ -25,21 +25,15 @@ export async function renderMilestonePosterPng(
     return null;
   }
 
-  // Deep Rawdah Sanctuary gradient background
-  const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, "#05140e");
-  bg.addColorStop(0.5, "#0b281d");
-  bg.addColorStop(1, "#06150f");
-  ctx.fillStyle = bg;
+  // Solid realistic Graphite Sanctuary background (no gradients)
+  ctx.fillStyle = "#131518";
   ctx.fillRect(0, 0, width, height);
 
-  // Radial emerald aura
-  const glow = ctx.createRadialGradient(width * 0.5, height * 0.36, 40, width * 0.5, height * 0.36, 480);
-  glow.addColorStop(0, "rgba(20, 184, 130, 0.24)");
-  glow.addColorStop(0.6, "rgba(230, 172, 62, 0.08)");
-  glow.addColorStop(1, "rgba(0, 0, 0, 0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, width, height);
+  // Subtle solid inner sanctuary card backing
+  ctx.fillStyle = "#181b20";
+  ctx.beginPath();
+  ctx.roundRect(48, 48, width - 96, height - 96, 28);
+  ctx.fill();
 
   // Subtle geometric lattice
   ctx.strokeStyle = "rgba(230, 172, 62, 0.09)";
@@ -162,17 +156,34 @@ export async function renderMilestonePosterPng(
   ctx.fillText(
     "“Read, ascend, and recite with care as you used to recite in the world.”",
     width / 2,
-    1140,
+    1124,
   );
 
-  // Official Safh + Quran Foundation Footer
-  ctx.fillStyle = "#e6ac3e";
-  ctx.font = "700 30px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Safh · Hifz & Quran Companion", width / 2, 1234);
+  // Official Safh + Quran Foundation Footer (with brand emblem)
+  try {
+    const logoImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new window.Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Logo load skipped"));
+      img.src = "/safh-logo.png";
+    });
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(width / 2 - 36, 1170, 72, 72, 18);
+    ctx.clip();
+    ctx.drawImage(logoImg, width / 2 - 36, 1170, 72, 72);
+    ctx.restore();
+  } catch {
+    // Non-blocking fallback
+  }
 
-  ctx.fillStyle = "rgba(247, 239, 224, 0.65)";
-  ctx.font = "500 23px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Powered by Quran Foundation APIs · Ramadan Buildathon 2026", width / 2, 1274);
+  ctx.fillStyle = "#e5b55c";
+  ctx.font = "700 28px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Safh · Hifz & Quran Companion", width / 2, 1272);
+
+  ctx.fillStyle = "rgba(244, 244, 246, 0.65)";
+  ctx.font = "500 21px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Powered by Quran Foundation APIs · Ramadan Buildathon 2026", width / 2, 1304);
 
   return await new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), "image/png");

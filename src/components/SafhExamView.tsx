@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import {
   ArrowRight,
   Award,
@@ -193,7 +195,16 @@ export default function SafhExamView({
     setExamTotal((t) => t + 1);
     if (isExactMatch) {
       setSequenceFeedback("correct");
-      setExamCorrect((c) => c + 1);
+      setExamCorrect((c) => {
+        const nextCorrect = c + 1;
+        try {
+          const nextAcc = Math.round((nextCorrect / (examTotal + 1)) * 100);
+          localStorage.setItem("safh_exam_accuracy_v1", String(nextAcc));
+        } catch {
+          // Ignore
+        }
+        return nextCorrect;
+      });
       setExamStreak((s) => s + 1);
       onAddDrops(
         1,
@@ -212,7 +223,16 @@ export default function SafhExamView({
     setExamTotal((t) => t + 1);
     if (optionId === correctId) {
       setChoiceFeedback("correct");
-      setExamCorrect((c) => c + 1);
+      setExamCorrect((c) => {
+        const nextCorrect = c + 1;
+        try {
+          const nextAcc = Math.round((nextCorrect / (examTotal + 1)) * 100);
+          localStorage.setItem("safh_exam_accuracy_v1", String(nextAcc));
+        } catch {
+          // Ignore
+        }
+        return nextCorrect;
+      });
       setExamStreak((s) => s + 1);
       onAddDrops(1, `Exact match on ${label}! (+1 Oasis drop)`);
     } else {
@@ -228,7 +248,16 @@ export default function SafhExamView({
     setVoiceResult(result);
     setExamTotal((t) => t + 1);
     if (result.passed) {
-      setExamCorrect((c) => c + 1);
+      setExamCorrect((c) => {
+        const nextCorrect = c + 1;
+        try {
+          const nextAcc = Math.round((nextCorrect / (examTotal + 1)) * 100);
+          localStorage.setItem("safh_exam_accuracy_v1", String(nextAcc));
+        } catch {
+          // Ignore
+        }
+        return nextCorrect;
+      });
       setExamStreak((s) => s + 1);
       onAddDrops(
         2,
@@ -306,9 +335,18 @@ export default function SafhExamView({
       <section className={stylesMap.heroCard}>
         <div className={stylesMap.heroTopGrid}>
           <div className={stylesMap.heroTitleCol}>
-            <span className={stylesMap.eyebrowPill}>
-              <Award size={13} /> Active-Recall Memory Lab · Live Quran Foundation Verses
-            </span>
+            <div className={stylesMap.pageBrandHeader}>
+              <Image
+                src="/safh-logo.png"
+                alt="Safh Hifz Studio"
+                width={26}
+                height={26}
+                className={stylesMap.pageBrandLogo}
+              />
+              <span className={stylesMap.eyebrowPill} style={{ marginBottom: 0 }}>
+                <Award size={13} /> Active-Recall Memory Lab · Live Quran Foundation Verses
+              </span>
+            </div>
             <h1 className={stylesMap.heroTitle}>
               Hifz Memory Exams{" "}
               <span className={`arabic-script ${stylesMap.heroArabicTitle}`}>
@@ -418,65 +456,102 @@ export default function SafhExamView({
             </button>
           </div>
 
-          {/* Answer Construction Zone */}
-          <div className={stylesMap.examAnswerZone}>
-            {selectedTileIds.length === 0 ? (
-              <span className={stylesMap.muted}>
-                Tap Arabic phrase tiles below (from right to left) to build the ayah...
-              </span>
-            ) : (
-              selectedTileIds.map((tileId) => {
-                const tile = sequenceChallenge.shuffledChunks.find((c) => c.id === tileId);
+          {/* Answer Construction Zone & Shuffled Word Bank (shared-layout tile snap) */}
+          <LayoutGroup id={`seq-${sequenceChallenge.verseKey}-${questionIndex}`}>
+            <div className={stylesMap.examAnswerZone}>
+              {selectedTileIds.length === 0 ? (
+                <span className={stylesMap.muted}>
+                  Tap Arabic phrase tiles below (from right to left) to build the ayah...
+                </span>
+              ) : (
+                selectedTileIds.map((tileId) => {
+                  const tile = sequenceChallenge.shuffledChunks.find((c) => c.id === tileId);
+                  return (
+                    <motion.button
+                      key={tileId}
+                      layout
+                      layoutId={`seq-tile-${sequenceChallenge.verseKey}-${questionIndex}-${tileId}`}
+                      transition={{ type: "spring", stiffness: 520, damping: 34 }}
+                      whileHover={{ y: -1 }}
+                      whileTap={{ scale: 0.96 }}
+                      type="button"
+                      onClick={() => handleToggleTile(tileId)}
+                      className={`arabic-script ${stylesMap.examTile} ${stylesMap.examTilePlaced}`}
+                    >
+                      {tile?.text}
+                    </motion.button>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Shuffled Word Bank */}
+            <div className={stylesMap.examBank}>
+              {sequenceChallenge.shuffledChunks.map((tile) => {
+                const isPlaced = selectedTileIds.includes(tile.id);
+                if (isPlaced) {
+                  return (
+                    <span
+                      key={tile.id}
+                      aria-hidden="true"
+                      className={`arabic-script ${stylesMap.examTile} ${stylesMap.examTileUsed}`}
+                      style={{ pointerEvents: "none", userSelect: "none" }}
+                    >
+                      {tile.text}
+                    </span>
+                  );
+                }
                 return (
-                  <button
-                    key={tileId}
+                  <motion.button
+                    key={tile.id}
+                    layout
+                    layoutId={`seq-tile-${sequenceChallenge.verseKey}-${questionIndex}-${tile.id}`}
+                    transition={{ type: "spring", stiffness: 520, damping: 34 }}
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.96 }}
                     type="button"
-                    onClick={() => handleToggleTile(tileId)}
-                    className={`arabic-script ${stylesMap.examTile} ${stylesMap.examTilePlaced}`}
+                    onClick={() => handleToggleTile(tile.id)}
+                    className={`arabic-script ${stylesMap.examTile}`}
                   >
-                    {tile?.text}
-                  </button>
+                    {tile.text}
+                  </motion.button>
                 );
-              })
-            )}
-          </div>
-
-          {/* Shuffled Word Bank */}
-          <div className={stylesMap.examBank}>
-            {sequenceChallenge.shuffledChunks.map((tile) => {
-              const isPlaced = selectedTileIds.includes(tile.id);
-              return (
-                <button
-                  key={tile.id}
-                  type="button"
-                  disabled={isPlaced}
-                  onClick={() => handleToggleTile(tile.id)}
-                  className={`arabic-script ${stylesMap.examTile} ${
-                    isPlaced ? stylesMap.examTileUsed : ""
-                  }`}
-                >
-                  {tile.text}
-                </button>
-              );
-            })}
-          </div>
-
-          {sequenceFeedback === "correct" ? (
-            <div className={stylesMap.examResultGood}>
-              <CheckCircle2 size={18} />
-              <span>Exact sequence verified! +1 Jannah Oasis Drop awarded.</span>
+              })}
             </div>
-          ) : sequenceFeedback === "wrong" ? (
-            <div className={stylesMap.examResultWrong}>
-              <XCircle size={18} />
-              <div>
-                <strong>Not quite in order — correct recitation:</strong>
-                <p className="arabic-script" style={{ fontSize: "1.4rem", marginTop: 4 }}>
-                  {sequenceChallenge.orderedChunks.join(" ")}
-                </p>
-              </div>
-            </div>
-          ) : null}
+          </LayoutGroup>
+
+          <AnimatePresence mode="wait">
+            {sequenceFeedback === "correct" ? (
+              <motion.div
+                key="seq-good"
+                initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                className={stylesMap.examResultGood}
+              >
+                <CheckCircle2 size={18} />
+                <span>Exact sequence verified! +1 Jannah Oasis Drop awarded.</span>
+              </motion.div>
+            ) : sequenceFeedback === "wrong" ? (
+              <motion.div
+                key="seq-wrong"
+                initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                className={stylesMap.examResultWrong}
+              >
+                <XCircle size={18} />
+                <div>
+                  <strong>Not quite in order — correct recitation:</strong>
+                  <p className="arabic-script" style={{ fontSize: "1.4rem", marginTop: 4 }}>
+                    {sequenceChallenge.orderedChunks.join(" ")}
+                  </p>
+                </div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
 
           <div className={stylesMap.posterActions}>
             <button

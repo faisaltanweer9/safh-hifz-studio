@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import {
-  Amiri,
   Noto_Naskh_Arabic,
   Plus_Jakarta_Sans,
   Space_Mono,
@@ -22,10 +22,16 @@ const arabicFont = Noto_Naskh_Arabic({
   weight: ["400", "500", "600", "700"],
 });
 
-const amiriFont = Amiri({
-  subsets: ["arabic"],
-  variable: "--font-amiri",
-  weight: ["400", "700"],
+const uthmanicHafsFont = localFont({
+  src: "./fonts/UthmanicHafs1Ver18.woff2",
+  variable: "--font-uthmanic-hafs",
+  display: "swap",
+});
+
+const indopakFont = localFont({
+  src: "./fonts/indopak-nastaleeq-waqf-lazim-v4.2.1.woff2",
+  variable: "--font-indopak",
+  display: "swap",
 });
 
 const monoFont = Space_Mono({
@@ -36,6 +42,16 @@ const monoFont = Space_Mono({
 
 export const metadata: Metadata = {
   description: starterConfig.app.description,
+  icons: {
+    apple: "/safh-logo.png",
+    icon: "/safh-logo.png",
+  },
+  metadataBase: new URL(process.env.APP_BASE_URL || "http://localhost:3000"),
+  openGraph: {
+    description: starterConfig.app.description,
+    images: [{ url: "/safh-logo.png", width: 512, height: 512, alt: "Safh Hifz Studio" }],
+    title: starterConfig.app.name,
+  },
   title: starterConfig.app.name,
 };
 
@@ -54,7 +70,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${bodyFont.variable} ${arabicFont.variable} ${amiriFont.variable} ${monoFont.variable}`}
+        className={`${bodyFont.variable} ${arabicFont.variable} ${uthmanicHafsFont.variable} ${indopakFont.variable} ${monoFont.variable}`}
       >
         <StarterShell />
         {children}

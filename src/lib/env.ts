@@ -122,7 +122,7 @@ export const getConfig = (): RuntimeConfig => {
     redisUrl: getOptional("REDIS_URL"),
     scopes:
       getOptional("SCOPES") ??
-      "openid offline_access bookmark collection goal note preference streak",
+      "openid offline_access profile user bookmark collection goal note preference streak sync",
     services,
     sessionSecret: getRequired("SESSION_SECRET"),
     translationIds: parseTranslationIds(getOptional("TRANSLATION_IDS")),

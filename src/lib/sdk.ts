@@ -50,11 +50,29 @@ interface ServerAuthClient {
       get: () => Promise<unknown>;
       update: (payload: UnknownRecord) => Promise<unknown>;
     };
+    readingSessions?: {
+      create: (payload: UnknownRecord) => Promise<unknown>;
+      list?: (params?: UnknownRecord) => Promise<unknown>;
+    };
+    sync?: {
+      getMutations: (options: {
+        mutationsSince: number;
+        lastMutationAt?: number;
+        metadataOnly?: boolean;
+        limit?: number;
+      }) => Promise<unknown>;
+      pullAllMutations?: (options?: UnknownRecord) => Promise<unknown>;
+      pushMutations?: (options: UnknownRecord) => Promise<unknown>;
+    };
+    raw?: Record<string, (request?: UnknownRecord) => Promise<unknown>>;
   };
 }
 
 interface ServerContentClient {
   v4: {
+    answers?: {
+      byAyah: (verseKey: string, params?: UnknownRecord) => Promise<unknown>;
+    };
     audio: {
       chapterRecitation: {
         get: (reciterId: string, chapterId: string | number, params?: UnknownRecord) => Promise<unknown>;
@@ -69,8 +87,20 @@ interface ServerContentClient {
       getInfo?: (chapterId: string, params?: UnknownRecord) => Promise<unknown>;
       list: (params?: UnknownRecord) => Promise<unknown>;
     };
+    hadithReferences?: {
+      hadithsByAyah: (verseKey: string, params?: UnknownRecord) => Promise<unknown>;
+    };
     juzs: {
       list: (params?: UnknownRecord) => Promise<unknown>;
+    };
+    qiraat?: {
+      junctures: {
+        byVerse: (verseKey: string, params?: UnknownRecord) => Promise<unknown>;
+        byChapter?: (chapterId: string | number, params?: UnknownRecord) => Promise<unknown>;
+      };
+      matrix?: {
+        byVerse: (verseKey: string, params?: UnknownRecord) => Promise<unknown>;
+      };
     };
     resources: {
       recitations: {
@@ -108,6 +138,8 @@ interface ServerQuranReflectClient {
     users: {
       profile: () => Promise<unknown>;
     };
+    rooms?: Record<string, (request?: UnknownRecord) => Promise<unknown>>;
+    raw?: Record<string, (request?: UnknownRecord) => Promise<unknown>>;
   };
 }
 

@@ -1,7 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
+import { MotionConfig } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import {
   Award,
@@ -19,14 +21,20 @@ import {
 import useSWR from "swr";
 
 import { starterConfig } from "../../starter.config";
+import SafhAnalyticsView from "@/components/SafhAnalyticsView";
 import SafhCirclesView from "@/components/SafhCirclesView";
 import SafhExamView from "@/components/SafhExamView";
 import SafhHifzStudio from "@/components/SafhHifzStudio";
 import SafhOasisView from "@/components/SafhOasisView";
+import SafhRoomsView from "@/components/SafhRoomsView";
+import { normalizeRoomId } from "@/lib/hifz-rooms";
+import { getLocalDateKey } from "@/lib/hifz-analytics";
 import {
+  computeKhatamGoalPlan,
   computeNextSm2Review,
   createSeededKhatamCircle,
   getCircleStats,
+  getJuzStartChapterId,
   RAMADAN_HIFZ_PRESETS,
   type KhatamCircleState,
   type ReviewRating,
@@ -79,9 +87,7 @@ const PRIMARY_NAV: Array<{
   { href: "/", key: "home", label: "Hifz Studio" },
   { href: "/exam", key: "exam", label: "Memory Exams" },
   { href: "/oasis", key: "oasis", label: "Jannah Oasis" },
-  { href: "/circles", key: "circles", label: "Khatam Circles" },
-  { href: "/read/1", key: "reader", label: "Mushaf Reader" },
-  { href: "/search", key: "search", label: "Quran Search" },
+  { href: "/circles", key: "circles", label: "Rooms & Khatam" },
 ];
 
 const SYNC_NAV: Array<{
@@ -90,6 +96,7 @@ const SYNC_NAV: Array<{
   label: string;
   requiresLogin?: boolean;
 }> = [
+  { href: "/search", key: "search", label: "Quran Search" },
   { href: "/library", key: "library", label: "Library Sync", requiresLogin: true },
   { href: "/goals", key: "goals", label: "Goals & Prefs", requiresLogin: true },
   { href: "/reflect", key: "reflect", label: "QuranReflect", requiresLogin: true },
@@ -155,6 +162,12 @@ const STORAGE_KEYS = {
   circle: "safh_khatam_circle_v1",
   participant: "safh_circle_participant_v1",
   theme: "safh_theme_v1",
+  streak: "safh_streak_v1",
+  streakDate: "safh_streak_date_v1",
+  khatamDays: "safh_khatam_days_v1",
+  roomId: "safh_room_id_v1",
+  examAccuracy: "safh_exam_accuracy_v1",
+  activityLog: "safh_activity_log_v1",
 } as const;
 
 export default function StarterShell() {
@@ -181,7 +194,14 @@ export default function StarterShell() {
   );
   const [reviews, setReviews] = useState<Record<string, VerseReviewRecord>>({});
   const [totalDrops, setTotalDrops] = useState(22);
-  const [streakDays] = useState(5);
+  const [streakDays, setStreakDays] = useState(5);
+  const [streakCompletedToday, setStreakCompletedToday] = useState(false);
+  const [khatamTargetDays, setKhatamTargetDays] = useState(10);
+  const [circlesTab, setCirclesTab] = useState<"rooms" | "khatam">("rooms");
+  const [oasisTab, setOasisTab] = useState<"sanctuary" | "analytics">("sanctuary");
+  const [activityLog, setActivityLog] = useState<Record<string, number>>({});
+  const [roomId, setRoomId] = useState("ramadan-hifz-room");
+  const [examAccuracy, setExamAccuracy] = useState(90);
   const [circle, setCircle] = useState<KhatamCircleState>(() =>
     createSeededKhatamCircle(),
   );
@@ -223,15 +243,59 @@ export default function StarterShell() {
         setTotalDrops(Number(savedDrops));
       }
 
+      const savedStreak = localStorage.getItem(STORAGE_KEYS.streak);
+      if (savedStreak && Number.isFinite(Number(savedStreak))) {
+        setStreakDays(Math.max(1, Number(savedStreak)));
+      }
+
+      const todayKey = getLocalDateKey();
+      const savedStreakDate = localStorage.getItem(STORAGE_KEYS.streakDate);
+      if (savedStreakDate === todayKey) {
+        setStreakCompletedToday(true);
+      }
+
+      const savedKhatamDays = localStorage.getItem(STORAGE_KEYS.khatamDays);
+      if (savedKhatamDays && Number.isFinite(Number(savedKhatamDays))) {
+        setKhatamTargetDays(Math.max(1, Math.min(60, Number(savedKhatamDays))));
+      }
+
       const savedParticipant = localStorage.getItem(STORAGE_KEYS.participant);
       if (savedParticipant) {
         setParticipantName(savedParticipant);
       }
 
+      const savedRoomId = localStorage.getItem(STORAGE_KEYS.roomId);
+      if (savedRoomId) {
+        setRoomId(normalizeRoomId(savedRoomId));
+      }
+
+      const savedExamAcc = localStorage.getItem(STORAGE_KEYS.examAccuracy);
+      if (savedExamAcc && Number.isFinite(Number(savedExamAcc))) {
+        setExamAccuracy(Math.max(0, Math.min(100, Number(savedExamAcc))));
+      }
+
+      const savedActivity = localStorage.getItem(STORAGE_KEYS.activityLog);
+      if (savedActivity) {
+        setActivityLog(JSON.parse(savedActivity) as Record<string, number>);
+      }
+
       const searchParams = new URLSearchParams(window.location.search);
+      if (searchParams.get("tab") === "analytics") {
+        setOasisTab("analytics");
+      }
+      const urlRoomId = searchParams.get("room");
       const urlCircleId = searchParams.get("circle");
       const urlCircleName = searchParams.get("name");
       const savedCircle = localStorage.getItem(STORAGE_KEYS.circle);
+
+      if (urlRoomId) {
+        const cleanedRoom = normalizeRoomId(urlRoomId);
+        setRoomId(cleanedRoom);
+        setCirclesTab("rooms");
+        localStorage.setItem(STORAGE_KEYS.roomId, cleanedRoom);
+      } else if (urlCircleId) {
+        setCirclesTab("khatam");
+      }
 
       if (urlCircleId) {
         if (savedCircle) {
@@ -256,10 +320,55 @@ export default function StarterShell() {
   }, []);
 
   useEffect(() => {
-    if (["library", "goals", "reflect", "settings"].includes(route)) {
+    if (["search", "library", "goals", "reflect", "settings"].includes(route)) {
       setSyncMenuOpen(true);
     }
+    if (route === "oasis" && typeof window !== "undefined") {
+      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      if (tabParam === "analytics") {
+        setOasisTab("analytics");
+      }
+    }
   }, [route]);
+
+  // Auto-sync connected Quran ID profile name & streak days cleanly
+  useEffect(() => {
+    if (!data?.isLoggedIn) return;
+
+    const info = data.userInfo?.data;
+    if (info && participantName === "Guest Memorizer") {
+      const displayName =
+        (typeof info.name === "string" && info.name.trim()) ||
+        (typeof info.first_name === "string" && info.first_name.trim()) ||
+        (typeof info.firstName === "string" && info.firstName.trim()) ||
+        (typeof info.email === "string" && info.email.split("@")[0]) ||
+        "";
+      if (displayName) {
+        setParticipantName(displayName);
+        try {
+          localStorage.setItem(STORAGE_KEYS.participant, displayName);
+        } catch {
+          // Ignore
+        }
+      }
+    }
+
+    const remoteStreak = data.streakSummary?.currentStreakDays;
+    if (typeof remoteStreak === "number" && remoteStreak > streakDays) {
+      setStreakDays(remoteStreak);
+      try {
+        localStorage.setItem(STORAGE_KEYS.streak, String(remoteStreak));
+      } catch {
+        // Ignore
+      }
+    }
+  }, [
+    data?.isLoggedIn,
+    data?.userInfo?.data,
+    data?.streakSummary?.currentStreakDays,
+    participantName,
+    streakDays,
+  ]);
 
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
@@ -286,6 +395,50 @@ export default function StarterShell() {
     }, 6000);
   };
 
+  const markDailyStreakActive = (): number => {
+    const todayKey = getLocalDateKey();
+    let alreadyLogged = streakCompletedToday;
+    try {
+      if (localStorage.getItem(STORAGE_KEYS.streakDate) === todayKey) {
+        alreadyLogged = true;
+      }
+    } catch {
+      // Ignore
+    }
+    if (alreadyLogged) {
+      if (!streakCompletedToday) {
+        setStreakCompletedToday(true);
+      }
+      return streakDays;
+    }
+    const nextStreak = streakDays + 1;
+    setStreakDays(nextStreak);
+    setStreakCompletedToday(true);
+    try {
+      localStorage.setItem(STORAGE_KEYS.streak, String(nextStreak));
+      localStorage.setItem(STORAGE_KEYS.streakDate, todayKey);
+    } catch {
+      // Ignore
+    }
+    return nextStreak;
+  };
+
+  const recordDailyActivity = (weight = 1) => {
+    const todayKey = getLocalDateKey();
+    setActivityLog((prev) => {
+      const next = {
+        ...prev,
+        [todayKey]: Math.max(0, (prev[todayKey] ?? 0) + weight),
+      };
+      try {
+        localStorage.setItem(STORAGE_KEYS.activityLog, JSON.stringify(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  };
+
   const handleAddDrops = (drops: number, label: string) => {
     setTotalDrops((prev) => {
       const next = prev + drops;
@@ -296,7 +449,32 @@ export default function StarterShell() {
       }
       return next;
     });
+    if (drops > 0) {
+      markDailyStreakActive();
+      recordDailyActivity(1);
+    }
     pushNotice(label, "success");
+  };
+
+  const handleCompleteStreak = () => {
+    if (streakCompletedToday) return;
+    const nextStreak = markDailyStreakActive();
+    handleAddDrops(
+      2,
+      `Masha'Allah! ${nextStreak}-day streak completed (+2 Barakah Drops & your Oasis forest grows!)`,
+    );
+  };
+
+  const logReadingSessionIfSignedIn = (chapterNumber: number, verseNumber: number) => {
+    if (!data?.isLoggedIn) return;
+    fetch("/api/reading-sessions", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chapterNumber, verseNumber }),
+    }).catch(() => {
+      // Non-blocking background sync
+    });
   };
 
   const handleRateVerse = (verseKey: string, rating: ReviewRating) => {
@@ -323,11 +501,16 @@ export default function StarterShell() {
     });
 
     if (dropsEarned > 0) {
+      const [chStr, vStr] = verseKey.split(":");
+      if (rating === "good" || rating === "mastered") {
+        logReadingSessionIfSignedIn(Number(chStr) || 1, Number(vStr) || 1);
+      }
       handleAddDrops(
         dropsEarned,
         `${verseKey} rated "${rating}" (next review in ${updatedRecord.intervalDays}d · +${dropsEarned} Oasis drop${dropsEarned > 1 ? "s" : ""})`,
       );
     } else {
+      recordDailyActivity(1);
       pushNotice(`${verseKey} scheduled for quick re-test tomorrow.`, "success");
     }
   };
@@ -382,7 +565,53 @@ export default function StarterShell() {
         : slice,
     );
     persistCircle({ ...circle, slices: nextSlices });
-    handleAddDrops(3, `Masha'Allah! Juz ${juzNumber} completed (+3 Oasis drops!)`);
+    logReadingSessionIfSignedIn(getJuzStartChapterId(juzNumber), 1);
+    handleAddDrops(
+      3,
+      `Masha'Allah! Juz ${juzNumber} completed (+3 Oasis drops & Khatam progress synced!)`,
+    );
+  };
+
+  const handleOpenJuzInStudio = (juzNumber: number) => {
+    const chapterId = getJuzStartChapterId(juzNumber);
+    setActiveHifzChapterId(chapterId);
+    pushNotice(`Directed to Juz ${juzNumber} (Surah ${chapterId}) in Hifz Studio.`, "success");
+    router.push("/", { scroll: false });
+  };
+
+  const handleChangeKhatamTargetDays = (days: number) => {
+    const safeDays = Math.max(1, Math.min(60, Math.floor(days)));
+    setKhatamTargetDays(safeDays);
+    try {
+      localStorage.setItem(STORAGE_KEYS.khatamDays, String(safeDays));
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleSyncKhatamGoal = async (dailyPagesTarget: number) => {
+    const safePages = Math.max(1, Math.round(dailyPagesTarget));
+    setGoalCategory("QURAN");
+    setGoalPeriod("daily");
+    setGoalTargetAmount(String(safePages));
+    setGoalType("PAGES");
+
+    if (!data?.isLoggedIn) {
+      pushNotice(
+        `Khatam Goal pace set to ${safePages} pages/day locally. Sign in with Quran ID to sync to your account!`,
+        "success",
+      );
+      return;
+    }
+
+    await submitJson("/api/goals", "POST", {
+      payload: {
+        category: "QURAN",
+        period: "daily",
+        targetAmount: safePages,
+        type: "PAGES",
+      },
+    });
   };
 
   const handleCreateNewCircle = (name: string) => {
@@ -579,6 +808,10 @@ export default function StarterShell() {
     RAMADAN_HIFZ_PRESETS.find((p) => p.chapterId === activeHifzChapterId)?.title ??
     `Surah ${activeHifzChapterId}`;
   const circleStats = getCircleStats(circle);
+  const khatamPlan = useMemo(
+    () => computeKhatamGoalPlan(circle, participantName, khatamTargetDays),
+    [circle, participantName, khatamTargetDays],
+  );
 
   const renderReader = () => (
     <>
@@ -626,11 +859,23 @@ export default function StarterShell() {
                 <h2>{readerData.chapter.nameSimple}</h2>
                 <p className={styles.muted}>{readerData.chapter.translatedName ?? "Quran Surah"}</p>
               </div>
-              {readerData.chapter.nameArabic ? (
-                <strong className="arabic-script" style={{ fontSize: "1.9rem", color: "var(--accent-gold)" }}>
-                  {readerData.chapter.nameArabic}
-                </strong>
-              ) : null}
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                {readerData.chapter.nameArabic ? (
+                  <strong className="arabic-script" style={{ fontSize: "1.9rem", color: "var(--accent-gold)" }}>
+                    {readerData.chapter.nameArabic}
+                  </strong>
+                ) : null}
+                <button
+                  type="button"
+                  className={styles["primary-button"]}
+                  onClick={() => {
+                    setActiveHifzChapterId(readerData.chapter.id);
+                    router.push("/");
+                  }}
+                >
+                  Open in Hifz Studio
+                </button>
+              </div>
             </header>
             <div className={styles["verse-list"]}>
               {readerData.verses.map((verse) => (
@@ -848,6 +1093,39 @@ export default function StarterShell() {
     </section>
   );
 
+  const handleSyncToQuranId = async () => {
+    try {
+      const response = await fetch("/api/user-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chapterId: activeHifzChapterId,
+          masteredCount,
+          drops: totalDrops,
+          streakDays,
+        }),
+      });
+      const result = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+        data?: { activityDayLogged?: boolean; readingSessionLogged?: boolean };
+      };
+      if (!response.ok || result.error) {
+        pushNotice(result.error ?? "Could not sync to Quran ID right now.", "error");
+        return;
+      }
+      await mutate();
+      pushNotice(
+        result.data?.readingSessionLogged || result.data?.activityDayLogged
+          ? "Synced Hifz activity, streak & reading session with Quran ID!"
+          : "Connected to Quran ID User Sync!",
+        "success",
+      );
+    } catch {
+      pushNotice("Could not reach Quran ID User Sync.", "error");
+    }
+  };
+
   const renderContent = () => {
     if (bootstrapError && !data) {
       return (
@@ -877,46 +1155,161 @@ export default function StarterShell() {
 
     if (route === "oasis") {
       return (
-        <SafhOasisView
-          totalDrops={totalDrops}
-          masteredCount={masteredCount}
-          streakDays={streakDays}
-          activeSurahTitle={activeSurahTitle}
-          circleCompletedCount={circleStats.completed}
-          onAddDrops={handleAddDrops}
-          onNotice={pushNotice}
-          stylesMap={styles}
-        />
+        <div className={styles.studioStack}>
+          <div className={styles.segmentedRow}>
+            <button
+              type="button"
+              onClick={() => setOasisTab("sanctuary")}
+              className={`${styles.segBtn} ${
+                oasisTab === "sanctuary" ? styles.segBtnActive : ""
+              }`}
+            >
+              Jannah Oasis &amp; Milestones
+            </button>
+            <button
+              type="button"
+              onClick={() => setOasisTab("analytics")}
+              className={`${styles.segBtn} ${
+                oasisTab === "analytics" ? styles.segBtnActive : ""
+              }`}
+            >
+              Quran &amp; 30-Juz Heatmap
+            </button>
+          </div>
+
+          {oasisTab === "sanctuary" ? (
+            <SafhOasisView
+              totalDrops={totalDrops}
+              masteredCount={masteredCount}
+              streakDays={streakDays}
+              streakCompletedToday={streakCompletedToday}
+              onCompleteStreak={handleCompleteStreak}
+              activeSurahTitle={activeSurahTitle}
+              circleCompletedCount={circleStats.completed}
+              onAddDrops={handleAddDrops}
+              onNotice={pushNotice}
+              stylesMap={styles}
+            />
+          ) : (
+            <SafhAnalyticsView
+              reviews={reviews}
+              activityLog={activityLog}
+              streakDays={streakDays}
+              activeChapterId={activeHifzChapterId}
+              onOpenSurahInStudio={(chapterId) => {
+                setActiveHifzChapterId(chapterId);
+                router.push("/");
+              }}
+              stylesMap={styles}
+            />
+          )}
+        </div>
       );
     }
 
     if (route === "circles") {
       return (
-        <SafhCirclesView
-          circle={circle}
-          participantName={participantName}
-          onChangeParticipantName={(val) => {
-            setParticipantName(val);
-            try {
-              localStorage.setItem(STORAGE_KEYS.participant, val);
-            } catch {
-              // Ignore
-            }
-          }}
-          onClaimJuz={handleClaimJuz}
-          onCompleteJuz={handleCompleteJuz}
-          onCreateNewCircle={handleCreateNewCircle}
-          onNotice={pushNotice}
-          stylesMap={styles}
-        />
+        <div className={styles.studioStack}>
+          <div className={styles.segmentedRow}>
+            <button
+              type="button"
+              onClick={() => setCirclesTab("rooms")}
+              className={`${styles.segBtn} ${
+                circlesTab === "rooms" ? styles.segBtnActive : ""
+              }`}
+            >
+              Friend Rooms &amp; Competitions
+            </button>
+            <button
+              type="button"
+              onClick={() => setCirclesTab("khatam")}
+              className={`${styles.segBtn} ${
+                circlesTab === "khatam" ? styles.segBtnActive : ""
+              }`}
+            >
+              30-Juz Khatam Circle
+            </button>
+          </div>
+
+          {circlesTab === "rooms" ? (
+            <SafhRoomsView
+              roomId={roomId}
+              onChangeRoomId={(nextId) => {
+                const cleaned = normalizeRoomId(nextId);
+                setRoomId(cleaned);
+                try {
+                  localStorage.setItem(STORAGE_KEYS.roomId, cleaned);
+                } catch {
+                  // Ignore
+                }
+              }}
+              participantName={participantName}
+              onChangeParticipantName={(val) => {
+                setParticipantName(val);
+                try {
+                  localStorage.setItem(STORAGE_KEYS.participant, val);
+                } catch {
+                  // Ignore
+                }
+              }}
+              activeSurahTitle={activeSurahTitle}
+              ayahsMastered={masteredCount}
+              totalDrops={totalDrops}
+              treesPlanted={treesPlanted}
+              streakDays={streakDays}
+              examAccuracy={examAccuracy}
+              onOpenHifzStudio={(chId) => {
+                if (chId) setActiveHifzChapterId(chId);
+                router.push("/", { scroll: false });
+              }}
+              onNotice={pushNotice}
+              stylesMap={styles}
+            />
+          ) : (
+            <SafhCirclesView
+              circle={circle}
+              participantName={participantName}
+              targetDays={khatamTargetDays}
+              isLoggedIn={Boolean(data?.isLoggedIn)}
+              syncedGoalRows={goalRows}
+              onChangeTargetDays={handleChangeKhatamTargetDays}
+              onChangeParticipantName={(val) => {
+                setParticipantName(val);
+                try {
+                  localStorage.setItem(STORAGE_KEYS.participant, val);
+                } catch {
+                  // Ignore
+                }
+              }}
+              onClaimJuz={handleClaimJuz}
+              onCompleteJuz={handleCompleteJuz}
+              onOpenJuzInStudio={handleOpenJuzInStudio}
+              onSyncKhatamGoal={handleSyncKhatamGoal}
+              onCreateNewCircle={handleCreateNewCircle}
+              onNotice={pushNotice}
+              stylesMap={styles}
+            />
+          )}
+        </div>
       );
     }
 
     if (!routeAccess.canAccess) {
       return (
         <section className={styles.panel}>
-          <p className={styles.eyebrow}>Quran ID Required</p>
-          <h1 className={styles.heroTitle}>Sign in with Quran Foundation to sync personal data.</h1>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
+            <Image
+              src="/safh-logo.png"
+              alt="Safh Hifz Studio"
+              width={44}
+              height={44}
+              style={{ borderRadius: 12 }}
+            />
+            <div>
+              <p className={styles.eyebrow}>Quran ID Required</p>
+              <h1 className={styles.heroTitle}>Sign in with Quran Foundation to sync personal data.</h1>
+            </div>
+          </div>
           <p className={styles.muted}>{routeAccess.message}</p>
           <a className={styles["primary-action"]} href="/api/auth/start" style={{ marginTop: 12 }}>
             Sign in with Quran Foundation
@@ -941,6 +1334,7 @@ export default function StarterShell() {
         totalDrops={totalDrops}
         treesPlanted={treesPlanted}
         streakDays={streakDays}
+        directedJuzNumber={khatamPlan.directedJuz?.juz ?? null}
         isLoggedIn={Boolean(data?.isLoggedIn)}
         onSaveBookmark={handleSaveStudioBookmark}
         onNotice={pushNotice}
@@ -950,20 +1344,40 @@ export default function StarterShell() {
   };
 
   return (
-    <main className={styles.workspace}>
+    <MotionConfig reducedMotion="user">
+      <main className={styles.workspace}>
       <aside className={styles.sidebar} aria-label="Safh navigation">
-        <Link className={styles.brand} href="/">
-          <span className={styles["brand-mark"]}>ص</span>
-          <span>
-            <strong>Safh · Hifz Studio</strong>
-            <small>Quran Foundation</small>
-          </span>
-        </Link>
+        <div className={styles.sidebarTopRow}>
+          <Link className={styles.brand} href="/">
+            <span className={styles["brand-mark"]}>
+              <Image
+                unoptimized
+                src="/safh-logo.png"
+                alt="Safh Hifz Studio logo"
+                width={42}
+                height={42}
+                priority
+                className={styles.brandMarkImg}
+              />
+            </span>
+            <span>
+              <strong>Safh · Hifz Studio</strong>
+              <small>Quran Foundation</small>
+            </span>
+          </Link>
 
-        <button type="button" onClick={toggleTheme} className={styles.themeToggleBtn}>
-          {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-          {theme === "dark" ? "Parchment Light" : "Rawdah Dark"}
-        </button>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className={styles.themeToggleBtn}
+            aria-label={theme === "dark" ? "Switch to Studio Light" : "Switch to Graphite Dark"}
+          >
+            {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+            <span className={styles.themeToggleLabel}>
+              {theme === "dark" ? "Studio Light" : "Graphite Dark"}
+            </span>
+          </button>
+        </div>
 
         <nav className={styles.nav} aria-label="Primary workspaces">
           {PRIMARY_NAV.map((item) => {
@@ -1045,13 +1459,22 @@ export default function StarterShell() {
                   </a>
                 ) : null}
                 {authAction.showRefresh ? (
-                  <button
-                    className={styles["secondary-action"]}
-                    onClick={() => void refreshUserSession()}
-                    type="button"
-                  >
-                    Refresh session
-                  </button>
+                  <>
+                    <button
+                      className={styles["primary-action"]}
+                      onClick={() => void handleSyncToQuranId()}
+                      type="button"
+                    >
+                      Sync Progress to Quran ID
+                    </button>
+                    <button
+                      className={styles["secondary-action"]}
+                      onClick={() => void refreshUserSession()}
+                      type="button"
+                    >
+                      Refresh session
+                    </button>
+                  </>
                 ) : null}
                 {authAction.showLogout ? (
                   <a className={styles["secondary-action"]} href="/api/auth/logout">
@@ -1082,7 +1505,22 @@ export default function StarterShell() {
           </div>
         ) : null}
         {renderContent()}
+        <footer className={styles.brandFooter}>
+          <span className={styles.brandFooterLeft}>
+            <Image
+              unoptimized
+              src="/safh-logo.png"
+              alt="Safh Hifz Studio"
+              width={20}
+              height={20}
+              className={styles.pageBrandLogo}
+            />
+            <strong>Safh · Hifz Studio</strong>
+          </span>
+          <span>Powered by Quran Foundation APIs · Ramadan Buildathon 2026</span>
+        </footer>
       </section>
-    </main>
+      </main>
+    </MotionConfig>
   );
 }

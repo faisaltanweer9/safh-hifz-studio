@@ -31,13 +31,53 @@ export interface OasisProgress {
   hadithCue: string;
 }
 
+export interface OasisLevelTier {
+  level: number;
+  biomeTitle: string;
+  minTrees: number;
+  minStreakDays: number;
+  forestRangeLabel: string;
+  unlocked?: boolean;
+  isCurrent?: boolean;
+}
+
+export interface OasisForestSummary {
+  level: number;
+  biomeTitle: string;
+  forestTreeCount: number;
+  streakBonusTrees: number;
+  nextLevelHint: string;
+  tiers: OasisLevelTier[];
+}
+
 export interface JuzSlice {
   juz: number;
   label: string;
   range: string;
+  startChapterId?: number;
   claimedBy: string | null;
   status: "open" | "claimed" | "completed";
   updatedAt?: string;
+}
+
+export interface KhatamGoalPlan {
+  completedJuz: number;
+  claimedJuz: number;
+  openJuz: number;
+  remainingJuz: number;
+  remainingPages: number;
+  targetDays: number;
+  dailyPagesNeeded: number;
+  myClaimedCount: number;
+  myCompletedCount: number;
+  directedJuz: JuzSlice | null;
+  directedChapterId: number;
+  recommendedGoalPayload: {
+    category: "QURAN";
+    period: "daily";
+    targetAmount: number;
+    type: "PAGES";
+  };
 }
 
 export interface KhatamCircleState {
@@ -265,6 +305,96 @@ export function calculateOasisProgress(totalDrops: number): OasisProgress {
   };
 }
 
+export const OASIS_LEVEL_TIERS: OasisLevelTier[] = [
+  {
+    level: 1,
+    biomeTitle: "Seedling Sanctuary",
+    minTrees: 0,
+    minStreakDays: 0,
+    forestRangeLabel: "Focal Tree",
+  },
+  {
+    level: 2,
+    biomeTitle: "Emergent Grove",
+    minTrees: 1,
+    minStreakDays: 3,
+    forestRangeLabel: "1–3 Forest Trees",
+  },
+  {
+    level: 3,
+    biomeTitle: "Flourishing Orchard",
+    minTrees: 3,
+    minStreakDays: 7,
+    forestRangeLabel: "4–6 Forest Trees",
+  },
+  {
+    level: 4,
+    biomeTitle: "Rawdah Paradise Forest",
+    minTrees: 6,
+    minStreakDays: 14,
+    forestRangeLabel: "7–9 Forest Trees",
+  },
+  {
+    level: 5,
+    biomeTitle: "Firdaus Eternal Garden",
+    minTrees: 10,
+    minStreakDays: 21,
+    forestRangeLabel: "10+ Full Forest",
+  },
+];
+
+export function getOasisForestSummary(
+  treesPlanted: number,
+  streakDays: number,
+): OasisForestSummary {
+  const safeTrees = Math.max(0, Math.floor(treesPlanted));
+  const safeStreak = Math.max(0, Math.floor(streakDays));
+  const streakBonusTrees = Math.floor(safeStreak / 3);
+  const forestTreeCount = Math.min(10, safeTrees + streakBonusTrees);
+
+  let currentTier = OASIS_LEVEL_TIERS[0];
+  for (const tier of OASIS_LEVEL_TIERS) {
+    if (safeTrees >= tier.minTrees || safeStreak >= tier.minStreakDays) {
+      currentTier = tier;
+    }
+  }
+
+  const nextTier = OASIS_LEVEL_TIERS.find((t) => t.level === currentTier.level + 1);
+  const nextLevelHint = nextTier
+    ? `Need ${Math.max(0, nextTier.minTrees - safeTrees)} more tree${
+        nextTier.minTrees - safeTrees === 1 ? "" : "s"
+      } (or ${nextTier.minStreakDays}-day streak) to unlock Level ${nextTier.level} · ${
+        nextTier.biomeTitle
+      }.`
+    : "Peak Level 5 Firdaus Eternal Garden unlocked — keep growing your Oasis!";
+
+  const tiers: OasisLevelTier[] = OASIS_LEVEL_TIERS.map((tier) => ({
+    ...tier,
+    unlocked: safeTrees >= tier.minTrees || safeStreak >= tier.minStreakDays,
+    isCurrent: tier.level === currentTier.level,
+  }));
+
+  return {
+    level: currentTier.level,
+    biomeTitle: currentTier.biomeTitle,
+    forestTreeCount,
+    streakBonusTrees,
+    nextLevelHint,
+    tiers,
+  };
+}
+
+const JUZ_START_CHAPTERS: number[] = [
+  1, 2, 2, 3, 4, 4, 5, 6, 7, 8,
+  9, 11, 12, 15, 17, 18, 21, 23, 25, 27,
+  29, 33, 36, 39, 41, 46, 51, 58, 67, 78,
+];
+
+export function getJuzStartChapterId(juz: number): number {
+  const safeIdx = Math.max(0, Math.min(29, Math.floor(juz) - 1));
+  return JUZ_START_CHAPTERS[safeIdx] ?? 1;
+}
+
 const JUZ_SUMMARY_RANGES: Array<[string, string]> = [
   ["Al-Fatihah 1 — Al-Baqarah 141", "Alif Lam Meem"],
   ["Al-Baqarah 142 — 252", "Sayaqool"],
@@ -331,6 +461,7 @@ export function createSeededKhatamCircle(
         juz,
         label,
         range,
+        startChapterId: getJuzStartChapterId(juz),
         claimedBy: preset ? preset.who : null,
         status: preset ? (preset.done ? "completed" : "claimed") : "open",
       };
@@ -350,5 +481,63 @@ export function getCircleStats(circle: KhatamCircleState) {
     claimed,
     open,
     completionPercent,
+  };
+}
+
+export function computeKhatamGoalPlan(
+  circle: KhatamCircleState,
+  participantName: string,
+  targetDays = 10,
+): KhatamGoalPlan {
+  const stats = getCircleStats(circle);
+  const safeDays = Math.max(1, Math.min(60, Math.floor(targetDays)));
+  const normalizedName = participantName.trim().toLowerCase();
+
+  const myClaimedSlices = circle.slices.filter(
+    (s) =>
+      s.status === "claimed" &&
+      Boolean(normalizedName) &&
+      (s.claimedBy ?? "").trim().toLowerCase() === normalizedName,
+  );
+  const myCompletedCount = circle.slices.filter(
+    (s) =>
+      s.status === "completed" &&
+      Boolean(normalizedName) &&
+      (s.claimedBy ?? "").trim().toLowerCase() === normalizedName,
+  ).length;
+
+  const remainingJuz = Math.max(0, stats.total - stats.completed);
+  const remainingPages = remainingJuz * 20;
+  const dailyPagesNeeded =
+    remainingPages === 0 ? 1 : Math.max(1, Math.ceil(remainingPages / safeDays));
+
+  const directedJuz =
+    myClaimedSlices[0] ??
+    circle.slices.find((s) => s.status === "claimed") ??
+    circle.slices.find((s) => s.status === "open") ??
+    null;
+
+  const directedChapterId = directedJuz
+    ? directedJuz.startChapterId ?? getJuzStartChapterId(directedJuz.juz)
+    : 1;
+
+  return {
+    completedJuz: stats.completed,
+    claimedJuz: stats.claimed,
+    openJuz: stats.open,
+    remainingJuz,
+    remainingPages,
+    targetDays: safeDays,
+    dailyPagesNeeded,
+    myClaimedCount: myClaimedSlices.length,
+    myCompletedCount,
+    directedJuz,
+    directedChapterId,
+    recommendedGoalPayload: {
+      category: "QURAN",
+      period: "daily",
+      targetAmount: dailyPagesNeeded,
+      type: "PAGES",
+    },
   };
 }

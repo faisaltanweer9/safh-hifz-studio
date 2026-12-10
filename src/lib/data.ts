@@ -105,6 +105,15 @@ const formatTimestamp = (value: unknown): string | null => {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
 
+const cleanTranslationMarkup = (text: string | null): string | null => {
+  if (!text) return null;
+  return text
+    .replace(/<sup[^>]*>.*?<\/sup>/gi, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+};
+
 const getTranslationText = (
   translations: unknown,
   preferredResourceId: number,
@@ -123,7 +132,7 @@ const getTranslationText = (
 
   if (preferred) {
     const translation = asObject(preferred);
-    const text = asNullableString(translation.text);
+    const text = cleanTranslationMarkup(asNullableString(translation.text));
     if (text) {
       return text;
     }
@@ -137,7 +146,7 @@ const getTranslationText = (
     return null;
   }
 
-  return asNullableString(asObject(firstWithText).text);
+  return cleanTranslationMarkup(asNullableString(asObject(firstWithText).text));
 };
 
 export const buildReaderUrlFromKey = (key: string | null | undefined): string | null => {
@@ -582,6 +591,7 @@ const createSignedOutBootstrap = ({
   },
   sessionFacts: [],
   sessionStoreSummary,
+  streakSummary: null,
   userInfo: {
     data: null,
     error: null,
@@ -622,6 +632,8 @@ export const loadBootstrapData = async (
     preferencesResult,
     profileResult,
     feedResult,
+    streakResult,
+    syncMetaResult,
   ] = await Promise.all([
     loadSafely(() => serverClient.oauth2.v1.getUserInfo()),
     hasScope(grantedScopes, "note")
@@ -656,6 +668,20 @@ export const loadBootstrapData = async (
     hasScope(grantedScopes, "post")
       ? loadSafely(() => serverClient.quranReflect.v1.posts.feed(DEFAULT_FEED_QUERY))
       : Promise.resolve({ data: null, error: null }),
+    hasScope(grantedScopes, "streak") &&
+    serverClient.auth.v1.raw?.getV1StreaksCurrentStreakDays
+      ? loadSafely(() =>
+          serverClient.auth.v1.raw!.getV1StreaksCurrentStreakDays(),
+        )
+      : Promise.resolve({ data: null, error: null }),
+    hasScope(grantedScopes, "sync") && serverClient.auth.v1.sync?.getMutations
+      ? loadSafely(() =>
+          serverClient.auth.v1.sync!.getMutations({
+            mutationsSince: 0,
+            metadataOnly: true,
+          }),
+        )
+      : Promise.resolve({ data: null, error: null }),
   ]);
 
   if (didSdkClearSession(initialUserSession, session)) {
@@ -677,6 +703,14 @@ export const loadBootstrapData = async (
   const normalizedGoals = asNullableObject(goalsResult.data);
   const normalizedPreferences = asNullableObject(preferencesResult.data);
   const normalizedProfile = asNullableObject(profileResult.data);
+
+  const streakObj = asNullableObject(streakResult.data);
+  const rawStreakDays =
+    streakObj?.currentStreakDays ??
+    asNullableObject(streakObj?.data)?.currentStreakDays ??
+    (typeof streakResult.data === "number" ? streakResult.data : null);
+  const syncMetaObj = asNullableObject(syncMetaResult.data);
+  const syncDataObj = asNullableObject(syncMetaObj?.data) ?? syncMetaObj;
 
   return {
     authError,
@@ -733,6 +767,11 @@ export const loadBootstrapData = async (
     },
     sessionFacts: buildSessionFacts(currentSession, currentScopes, idTokenSummary),
     sessionStoreSummary,
+    streakSummary: {
+      currentStreakDays: asNullableNumber(rawStreakDays),
+      lastMutationAt: asNullableNumber(syncDataObj?.lastMutationAt),
+      syncEnabled: hasScope(currentScopes, "sync"),
+    },
     userInfo: {
       data: normalizedUserInfo,
       error: userInfoResult.error,

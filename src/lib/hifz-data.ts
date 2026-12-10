@@ -47,10 +47,32 @@ export interface HifzChapterPayload {
   verses: HifzVerseItem[];
 }
 
+export interface HadithInsightItem {
+  collection: string;
+  hadithNumber: string;
+  title: string;
+  excerpt: string;
+}
+
+export interface AnswerInsightItem {
+  question: string;
+  answer: string;
+  answeredBy?: string;
+}
+
+export interface QiraatInsightItem {
+  position: number;
+  explanation: string;
+  variants: string[];
+}
+
 export interface TafsirPayload {
   verseKey: string;
   tafsirName: string;
   paragraphs: string[];
+  hadiths?: HadithInsightItem[];
+  answers?: AnswerInsightItem[];
+  qiraatJunctures?: QiraatInsightItem[];
   source: "quran-foundation-live" | "fallback";
 }
 
@@ -263,6 +285,8 @@ export async function loadHifzChapterData(
             audio: recitationId,
             fields: {
               textImlaei: true,
+              textIndopak: true,
+              textIndopakNastaleeq: true,
               textUthmani: true,
             },
             page,
@@ -274,6 +298,8 @@ export async function loadHifzChapterData(
             translations: [safeTranslationId],
             wordFields: {
               textImlaei: true,
+              textIndopak: true,
+              textIndopakNastaleeq: true,
               textUthmani: true,
             },
             words: true,
@@ -353,7 +379,15 @@ export async function loadHifzChapterData(
           .map((w) => ({
             audioUrl: normalizeWbwAudioUrl(w.audioUrl ?? w.audio_url),
             position: Number(w.position ?? 0),
-            textIndopak: String(w.textImlaei ?? w.textUthmani ?? ""),
+            textIndopak: String(
+              w.textIndopakNastaleeq ??
+                w.text_indopak_nastaleeq ??
+                w.textIndopak ??
+                w.text_indopak ??
+                w.textImlaei ??
+                w.textUthmani ??
+                "",
+            ),
             textUthmani: String(w.textUthmani ?? w.textImlaei ?? ""),
             translation: String(
               (w.translation as { text?: string } | undefined)?.text ?? "",
@@ -366,7 +400,14 @@ export async function loadHifzChapterData(
 
         const textUthmani = String(verse.textUthmani ?? verse.text_uthmani ?? "");
         const textIndopak = String(
-          verse.textImlaei ?? verse.text_imlaei ?? verse.textUthmaniSimple ?? textUthmani,
+          verse.textIndopakNastaleeq ??
+            verse.text_indopak_nastaleeq ??
+            verse.textIndopak ??
+            verse.text_indopak ??
+            verse.textImlaei ??
+            verse.text_imlaei ??
+            verse.textUthmaniSimple ??
+            textUthmani,
         );
 
         return {
@@ -441,13 +482,155 @@ export async function loadVerseTafsir(
 
   try {
     const { serverClient } = await createClients(session);
-    const verseRaw = (await (serverClient.verses
-      ? serverClient.verses.findByKey(verseKey, { tafsirs: [tafsirId] })
-      : serverClient.content.v4.verses.byKey(verseKey, {
-          tafsirs: [tafsirId],
-        }))) as Record<string, unknown>;
+    const [verseRes, hadithRes, answersRes, qiraatMatrixRes, qiraatRes] =
+      await Promise.allSettled([
+        serverClient.verses
+          ? serverClient.verses.findByKey(verseKey, { tafsirs: [tafsirId] })
+          : serverClient.content.v4.verses.byKey(verseKey, {
+              tafsirs: [tafsirId],
+            }),
+        serverClient.content?.v4?.hadithReferences?.hadithsByAyah
+          ? serverClient.content.v4.hadithReferences.hadithsByAyah(verseKey, {
+              limit: 3,
+            })
+          : Promise.resolve(null),
+        serverClient.content?.v4?.answers?.byAyah
+          ? serverClient.content.v4.answers.byAyah(verseKey, { language: "en" })
+          : Promise.resolve(null),
+        serverClient.content?.v4?.qiraat?.matrix?.byVerse
+          ? serverClient.content.v4.qiraat.matrix.byVerse(verseKey)
+          : Promise.resolve(null),
+        serverClient.content?.v4?.qiraat?.junctures?.byVerse
+          ? serverClient.content.v4.qiraat.junctures.byVerse(verseKey, {
+              include: "readings",
+            })
+          : Promise.resolve(null),
+      ]);
 
-    const verseObj = (verseRaw.verse as Record<string, unknown> | undefined) ?? verseRaw;
+    const hadiths: HadithInsightItem[] = [];
+    if (hadithRes.status === "fulfilled" && hadithRes.value) {
+      const rawHadiths = Array.isArray((hadithRes.value as { hadiths?: unknown[] }).hadiths)
+        ? ((hadithRes.value as { hadiths: Array<Record<string, unknown>> }).hadiths ?? [])
+        : [];
+      for (const h of rawHadiths.slice(0, 3)) {
+        const blocks = Array.isArray(h.hadith) ? (h.hadith as Array<Record<string, unknown>>) : [];
+        const enBlock = blocks.find((b) => String(b.lang ?? "").toLowerCase() === "en") ?? blocks[0];
+        const body = stripHtml(enBlock?.body ?? "");
+        if (body) {
+          hadiths.push({
+            collection: String(h.collection ?? "Hadith"),
+            hadithNumber: String(h.hadithNumber ?? ""),
+            title: String(h.name ?? "Related Hadith"),
+            excerpt: body.length > 260 ? `${body.slice(0, 257)}...` : body,
+          });
+        }
+      }
+    }
+
+    const answers: AnswerInsightItem[] = [];
+    if (answersRes.status === "fulfilled" && answersRes.value) {
+      const rawQuestions = Array.isArray(
+        (answersRes.value as { questions?: unknown[] }).questions,
+      )
+        ? ((answersRes.value as { questions: Array<Record<string, unknown>> }).questions ?? [])
+        : [];
+      for (const q of rawQuestions.slice(0, 2)) {
+        const ansList = Array.isArray(q.answers)
+          ? (q.answers as Array<Record<string, unknown>>)
+          : [];
+        const firstAns = stripHtml(ansList[0]?.body ?? q.summary ?? "");
+        const questionText = stripHtml(q.body ?? "");
+        if (questionText && firstAns) {
+          answers.push({
+            question: questionText,
+            answer: firstAns.length > 260 ? `${firstAns.slice(0, 257)}...` : firstAns,
+            answeredBy: ansList[0]?.answeredBy ? String(ansList[0].answeredBy) : undefined,
+          });
+        }
+      }
+    }
+
+    const qiraatJunctures: QiraatInsightItem[] = [];
+    if (qiraatMatrixRes.status === "fulfilled" && qiraatMatrixRes.value) {
+      const top = qiraatMatrixRes.value as {
+        data?: {
+          readers?: Array<{ id?: number; name?: string; abbreviation?: string }>;
+          junctures?: Array<Record<string, unknown>>;
+        };
+        readers?: Array<{ id?: number; name?: string; abbreviation?: string }>;
+        junctures?: Array<Record<string, unknown>>;
+      };
+      const matrixPayload = top.data ?? top;
+      const readerMap = new Map<number, string>();
+      for (const r of matrixPayload.readers ?? []) {
+        if (typeof r.id === "number") {
+          readerMap.set(r.id, String(r.abbreviation || r.name || r.id));
+        }
+      }
+
+      for (const j of (matrixPayload.junctures ?? []).slice(0, 3)) {
+        const readings = Array.isArray(j.readings)
+          ? (j.readings as Array<Record<string, unknown>>)
+          : [];
+        const variants = readings
+          .map((r) => {
+            const arabic = String(r.textUthmani ?? r.text ?? r.textImlaei ?? "").trim();
+            if (!arabic) return "";
+            const translit = r.transliteration ? ` (${String(r.transliteration).trim()})` : "";
+            const matrixObj = r.matrix as { readers?: number[] } | undefined;
+            const readersLabel =
+              matrixObj?.readers && matrixObj.readers.length > 0
+                ? ` — ${matrixObj.readers
+                    .slice(0, 2)
+                    .map((id) => readerMap.get(id) ?? String(id))
+                    .join(", ")}`
+                : "";
+            return `${arabic}${translit}${readersLabel}`;
+          })
+          .filter(Boolean);
+        const explanation = stripHtml(j.commentary ?? j.combinedTranslation ?? "");
+        if (variants.length > 0 || explanation) {
+          qiraatJunctures.push({
+            position: Number(j.position ?? 0),
+            explanation: explanation || "Canonical Qira'at variant reading",
+            variants,
+          });
+        }
+      }
+    }
+
+    if (qiraatJunctures.length === 0 && qiraatRes.status === "fulfilled" && qiraatRes.value) {
+      const qiraatTop = qiraatRes.value as {
+        data?: { junctures?: unknown[] };
+        junctures?: unknown[];
+      };
+      const qiraatPayload = qiraatTop.data ?? qiraatTop;
+      const rawJunctures = Array.isArray(qiraatPayload.junctures)
+        ? (qiraatPayload.junctures as Array<Record<string, unknown>>)
+        : [];
+      for (const j of rawJunctures.slice(0, 3)) {
+        const readings = Array.isArray(j.readings)
+          ? (j.readings as Array<Record<string, unknown>>)
+          : [];
+        const variants = readings
+          .map((r) => String(r.textUthmani ?? r.textImlaei ?? "").trim())
+          .filter(Boolean);
+        const explanation = stripHtml(j.explanation ?? "");
+        if (variants.length > 0 || explanation) {
+          qiraatJunctures.push({
+            position: Number(j.position ?? 0),
+            explanation: explanation || "Variant Qira'at reading juncture",
+            variants,
+          });
+        }
+      }
+    }
+
+    const verseRaw =
+      verseRes.status === "fulfilled" ? (verseRes.value as Record<string, unknown>) : null;
+    const verseObj = verseRaw
+      ? ((verseRaw.verse as Record<string, unknown> | undefined) ?? verseRaw)
+      : {};
     const tafsirs = Array.isArray(verseObj.tafsirs)
       ? (verseObj.tafsirs as Array<Record<string, unknown>>)
       : [];
@@ -459,11 +642,17 @@ export async function loadVerseTafsir(
       .filter((p) => p.length > 0)
       .slice(0, 8);
 
-    if (chunks.length > 0) {
+    if (chunks.length > 0 || hadiths.length > 0 || answers.length > 0 || qiraatJunctures.length > 0) {
       return {
         verseKey,
         tafsirName: "Tafsir Ibn Kathir (Abridged · Quran Foundation)",
-        paragraphs: chunks,
+        paragraphs:
+          chunks.length > 0
+            ? chunks
+            : [`Insight loaded for ${verseKey}.`],
+        hadiths,
+        answers,
+        qiraatJunctures,
         source: "quran-foundation-live",
       };
     }

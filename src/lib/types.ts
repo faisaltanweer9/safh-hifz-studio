@@ -114,6 +114,11 @@ export interface BootstrapPayload {
   };
   sessionFacts: FactItem[];
   sessionStoreSummary: string;
+  streakSummary?: {
+    currentStreakDays: number | null;
+    lastMutationAt: number | null;
+    syncEnabled: boolean;
+  } | null;
   userInfo: {
     data: Record<string, unknown> | null;
     error: string | null;

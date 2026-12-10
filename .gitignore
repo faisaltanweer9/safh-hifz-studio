@@ -29,6 +29,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# local runtime room/circle persistence
+/.safh-data/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

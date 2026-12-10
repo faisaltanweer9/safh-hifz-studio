@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   calculateOasisProgress,
+  computeKhatamGoalPlan,
   computeNextSm2Review,
   createSeededKhatamCircle,
   getCircleStats,
+  getJuzStartChapterId,
+  getOasisForestSummary,
   isVerseDueForReview,
   maskArabicForRecall,
 } from "@/lib/hifz-engine";
@@ -79,6 +82,22 @@ describe("calculateOasisProgress & circles", () => {
     expect(oasis.currentTreeDrops).toBe(5);
     expect(oasis.dropsToNextTree).toBe(5);
     expect(oasis.stageIndex).toBe(2);
+
+    const forest = getOasisForestSummary(2, 5);
+    expect(forest.level).toBe(2);
+    expect(forest.biomeTitle).toBe("Emergent Grove");
+    expect(forest.streakBonusTrees).toBe(1);
+    expect(forest.forestTreeCount).toBe(3);
+
+    const highForest = getOasisForestSummary(4, 14);
+    expect(highForest.level).toBe(4);
+    expect(highForest.forestTreeCount).toBe(8);
+
+    const peakForest = getOasisForestSummary(10, 21);
+    expect(peakForest.level).toBe(5);
+    expect(peakForest.biomeTitle).toBe("Firdaus Eternal Garden");
+    expect(peakForest.tiers).toHaveLength(5);
+    expect(peakForest.tiers.every((t) => t.unlocked)).toBe(true);
   });
 
   it("computes seeded khatam circle counts accurately", () => {
@@ -88,5 +107,20 @@ describe("calculateOasisProgress & circles", () => {
     expect(stats.completed).toBe(11);
     expect(stats.claimed).toBe(3);
     expect(stats.open).toBe(16);
+
+    expect(getJuzStartChapterId(29)).toBe(67);
+    expect(getJuzStartChapterId(30)).toBe(78);
+
+    const plan = computeKhatamGoalPlan(circle, "Faisal T.", 10);
+    expect(plan.remainingJuz).toBe(19);
+    expect(plan.dailyPagesNeeded).toBe(38);
+    expect(plan.directedJuz?.juz).toBe(29);
+    expect(plan.directedChapterId).toBe(67);
+    expect(plan.recommendedGoalPayload).toEqual({
+      category: "QURAN",
+      period: "daily",
+      targetAmount: 38,
+      type: "PAGES",
+    });
   });
 });

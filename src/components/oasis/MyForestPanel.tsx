@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsRight,
+  Lock,
   Maximize2,
   Minimize2,
   Moon,
@@ -14,24 +15,25 @@ import {
 } from "lucide-react";
 
 import JannahForestCanvas from "@/components/oasis/JannahForestCanvas";
-import {
-  buildHistoricalForestSlots,
-  formatOasisCalendarDate,
-} from "@/lib/oasis/catalog";
-import { getHistoricalCompletedTrees } from "@/lib/oasis/daily-engine";
+import { formatOasisCalendarDate } from "@/lib/oasis/catalog";
+import { selectHistoricalForest } from "@/lib/oasis/selectors";
 import type {
   OasisContributions,
   OasisEnvironmentMode,
-  OasisStateV2,
+  OasisStateV3,
 } from "@/lib/oasis/types";
 import styles from "./OasisView.module.css";
 
 interface MyForestPanelProps {
-  state: OasisStateV2;
+  state: OasisStateV3;
   environment: OasisEnvironmentMode;
   fullscreen: boolean;
   onChangeEnvironment: (next: OasisEnvironmentMode) => void;
   onToggleFullscreen: () => void;
+  onUpdateTreePersonalization: (
+    treeId: string,
+    patch: { customName?: string | null; privateIntention?: string | null },
+  ) => void;
   onBackToToday: () => void;
 }
 
@@ -40,6 +42,9 @@ function formatContributionTags(c: OasisContributions): string[] {
   if (c.hifz > 0) tags.push(`Hifz +${c.hifz}`);
   if (c.revision > 0) tags.push(`Revision +${c.revision}`);
   if (c.exam > 0) tags.push(`Memory Lab +${c.exam}`);
+  if (c.listen_ayah > 0) tags.push(`Ayah Listen +${c.listen_ayah}`);
+  if (c.listen_duration > 0) tags.push(`2m Audio +${c.listen_duration}`);
+  if (c.hadith > 0) tags.push(`Hadith +${c.hadith}`);
   if (c.dhikr > 0) tags.push(`Dhikr +${c.dhikr}`);
   if (c.khatam > 0) tags.push(`Khatam +${c.khatam}`);
   if (c.legacy > 0) tags.push(`Legacy +${c.legacy}`);
@@ -52,15 +57,12 @@ export default function MyForestPanel({
   fullscreen,
   onChangeEnvironment,
   onToggleFullscreen,
+  onUpdateTreePersonalization,
   onBackToToday,
 }: MyForestPanelProps) {
-  const historicalTrees = useMemo(
-    () => getHistoricalCompletedTrees(state),
+  const { trees: historicalTrees, slots: forestSlots } = useMemo(
+    () => selectHistoricalForest(state),
     [state],
-  );
-  const forestSlots = useMemo(
-    () => buildHistoricalForestSlots(historicalTrees),
-    [historicalTrees],
   );
 
   const [selectedSlotIndex, setSelectedSlotIndex] = useState<number>(() =>
@@ -69,6 +71,10 @@ export default function MyForestPanel({
   const [focusRequest, setFocusRequest] = useState<{ key: number; slotIndex: number } | null>(
     null,
   );
+  const [revealIntentionTreeId, setRevealIntentionTreeId] = useState<string | null>(null);
+  const [editingTreeId, setEditingTreeId] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState("");
+  const [draftIntention, setDraftIntention] = useState("");
 
   const safeSelected =
     forestSlots.length === 0
@@ -80,6 +86,8 @@ export default function MyForestPanel({
     if (forestSlots.length === 0) return;
     const bounded = Math.min(Math.max(0, idx), forestSlots.length - 1);
     setSelectedSlotIndex(bounded);
+    setRevealIntentionTreeId(null);
+    setEditingTreeId(null);
     setFocusRequest((prev) => ({ key: (prev?.key ?? 0) + 1, slotIndex: bounded }));
   };
 
@@ -89,7 +97,7 @@ export default function MyForestPanel({
         <Trees size={28} strokeWidth={1.6} style={{ color: "var(--accent-primary)" }} />
         <h2 className={styles.editorialHeading}>Your Forest Begins Tomorrow</h2>
         <p className={styles.detailNote} style={{ maxWidth: "46ch" }}>
-          My Forest holds every completed daily tree from previous calendar days. Reach{" "}
+          My Forest holds completed daily trees from previous calendar days. Reach{" "}
           <strong>10/10 drops</strong> on Today&apos;s Tree today, and tomorrow it will stand
           permanently beside the riverbank here.
         </p>
@@ -106,6 +114,8 @@ export default function MyForestPanel({
   }
 
   const contribTags = activeSlot ? formatContributionTags(activeSlot.contributingSummary) : [];
+  const isRevealed = activeSlot ? revealIntentionTreeId === activeSlot.treeId : false;
+  const isEditing = activeSlot ? editingTreeId === activeSlot.treeId : false;
 
   return (
     <div className={fullscreen ? styles.rootFullscreen : styles.todayBody}>
@@ -143,7 +153,9 @@ export default function MyForestPanel({
               aria-label={fullscreen ? "Exit fullscreen forest (Escape)" : "Enter fullscreen forest"}
             >
               {fullscreen ? <Minimize2 size={15} strokeWidth={1.75} /> : <Maximize2 size={15} strokeWidth={1.75} />}
-              <span>{fullscreen ? "Exit Fullscreen" : "Fullscreen"}</span>
+              <span className={!fullscreen ? styles.hudBtnTextCompact : undefined}>
+                {fullscreen ? "Exit Fullscreen" : "Fullscreen"}
+              </span>
             </button>
           </div>
         </div>
@@ -163,7 +175,7 @@ export default function MyForestPanel({
           <div className={styles.fullscreenCaption}>
             <div className={styles.fullscreenCaptionPill}>
               <span className={styles.fullscreenTitle}>
-                Tree #{safeSelected + 1} · {activeSlot.species.nameEn}
+                Tree #{safeSelected + 1} · {activeSlot.customName ?? activeSlot.species.nameEn}
               </span>
               <span className={styles.fullscreenSub}>
                 {activeSlot.completionDate
@@ -218,10 +230,15 @@ export default function MyForestPanel({
             <div className={styles.treeInspectorTop}>
               <div>
                 <p className={styles.dateLabel}>
-                  Tree #{safeSelected + 1} of {historicalTrees.length} total historical trees
+                  Tree #{safeSelected + 1} of {historicalTrees.length} historical trees ·{" "}
+                  <span style={{ opacity: 0.75 }}>{activeSlot.treeId}</span>
                 </p>
                 <h2 className={styles.editorialHeading}>
-                  {activeSlot.species.nameEn}
+                  <span>
+                    {activeSlot.customName
+                      ? `${activeSlot.customName} · ${activeSlot.species.nameEn}`
+                      : activeSlot.species.nameEn}
+                  </span>
                   <span className={styles.speciesArabic} lang="ar" dir="rtl">
                     {activeSlot.species.nameAr}
                   </span>
@@ -230,7 +247,7 @@ export default function MyForestPanel({
 
               <span className={styles.treeMetaTag}>
                 {activeSlot.isLegacy || !activeSlot.completionDate
-                  ? "Legacy Grove · Pre-Daily Sanctuary"
+                  ? "Legacy Grove · Completed"
                   : `Completed ${formatOasisCalendarDate(activeSlot.completionDate)}`}
               </span>
             </div>
@@ -248,6 +265,80 @@ export default function MyForestPanel({
                   </span>
                 ))}
               </div>
+            ) : null}
+
+            <div className={styles.editorialRule} />
+
+            {/* Private-by-default intention never exposed unrequested */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+              <span className={styles.detailEyebrow} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <Lock size={12} />
+                {activeSlot.privateIntention
+                  ? isRevealed
+                    ? `Private intention: "${activeSlot.privateIntention}"`
+                    : "Private intention hidden by default"
+                  : "No private intention saved"}
+              </span>
+              <div className={styles.actionRow}>
+                {activeSlot.privateIntention ? (
+                  <button
+                    type="button"
+                    className={styles.phraseBtn}
+                    onClick={() =>
+                      setRevealIntentionTreeId(isRevealed ? null : activeSlot.treeId)
+                    }
+                  >
+                    {isRevealed ? "Hide Intention" : "Reveal Intention"}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className={styles.phraseBtn}
+                  onClick={() => {
+                    setDraftName(activeSlot.customName ?? "");
+                    setDraftIntention(activeSlot.privateIntention ?? "");
+                    setEditingTreeId(isEditing ? null : activeSlot.treeId);
+                  }}
+                >
+                  {isEditing ? "Cancel" : "Edit Name / Intention"}
+                </button>
+              </div>
+            </div>
+
+            {isEditing ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onUpdateTreePersonalization(activeSlot.treeId, {
+                    customName: draftName,
+                    privateIntention: draftIntention,
+                  });
+                  setEditingTreeId(null);
+                }}
+                className={styles.personalGrid}
+              >
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value)}
+                  placeholder="Optional tree name"
+                  aria-label="Edit historical tree name"
+                  className={styles.personalInput}
+                />
+                <input
+                  type="text"
+                  maxLength={240}
+                  value={draftIntention}
+                  onChange={(e) => setDraftIntention(e.target.value)}
+                  placeholder="Private intention (stored on this device)"
+                  aria-label="Edit historical private intention"
+                  className={styles.personalInput}
+                />
+                <button type="submit" className={styles.primaryActionLink}>
+                  Save Privately
+                </button>
+              </form>
             ) : null}
           </section>
         </>

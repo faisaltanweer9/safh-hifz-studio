@@ -49,6 +49,8 @@ export interface KnowledgeInspectorProps {
   onRetryTafsir: (verseKey: string) => void;
   onSaveBookmark: (chapterNumber: number, verseNumber: number) => Promise<void>;
   onSaveNote: (verseKey: string, body: string) => Promise<void>;
+  readHadithKeys?: string[];
+  onMarkHadithRead?: (verseKey: string) => void;
 }
 
 export default function KnowledgeInspector({
@@ -73,6 +75,8 @@ export default function KnowledgeInspector({
   onRetryTafsir,
   onSaveBookmark,
   onSaveNote,
+  readHadithKeys = [],
+  onMarkHadithRead,
 }: KnowledgeInspectorProps) {
   const [noteDraft, setNoteDraft] = useState("");
   const [savingNote, setSavingNote] = useState(false);
@@ -285,14 +289,30 @@ export default function KnowledgeInspector({
 
             <span className={s.sectionLabel}>AUTHENTIC HADITH REFERENCES</span>
             {tafsir?.hadiths && tafsir.hadiths.length > 0 ? (
-              tafsir.hadiths.map((hadith, idx) => (
-                <div key={idx} className={s.editorialRow}>
-                  <strong style={{ fontSize: "0.8rem" }}>
-                    {hadith.collection} #{hadith.hadithNumber} · {hadith.title}
-                  </strong>
-                  <p className={s.inspectorCopy}>{hadith.excerpt}</p>
-                </div>
-              ))
+              <>
+                {tafsir.hadiths.map((hadith, idx) => (
+                  <div key={idx} className={s.editorialRow}>
+                    <strong style={{ fontSize: "0.8rem" }}>
+                      {hadith.collection} #{hadith.hadithNumber} · {hadith.title}
+                    </strong>
+                    <p className={s.inspectorCopy}>{hadith.excerpt}</p>
+                  </div>
+                ))}
+                {onMarkHadithRead ? (
+                  <button
+                    type="button"
+                    disabled={readHadithKeys.includes(verse.verseKey)}
+                    onClick={() => onMarkHadithRead(verse.verseKey)}
+                    className={s.secondaryBtn}
+                    style={{ alignSelf: "flex-start", marginTop: 6 }}
+                  >
+                    <BookOpenText size={14} />
+                    {readHadithKeys.includes(verse.verseKey)
+                      ? "Hadith reading logged today"
+                      : "Confirm Hadith read (+1 Oasis drop)"}
+                  </button>
+                ) : null}
+              </>
             ) : (
               <p className={s.inspectorMutedLine}>
                 No Hadith references returned for {verse.verseKey}.

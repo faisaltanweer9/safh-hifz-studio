@@ -10,11 +10,12 @@ import {
   GROWTH_STAGES,
   OASIS_SPECIES_CATALOG,
 } from "@/lib/oasis/catalog";
-import type { OasisStateV2 } from "@/lib/oasis/types";
+import { selectDailyCompletionHistory } from "@/lib/oasis/selectors";
+import type { OasisStateV3 } from "@/lib/oasis/types";
 import styles from "./OasisView.module.css";
 
 interface GrowthJourneyPanelProps {
-  state: OasisStateV2;
+  state: OasisStateV3;
   masteredAyahs: number;
   activeSurahTitle: string;
   circleJuzCompleted: number;
@@ -48,8 +49,9 @@ export default function GrowthJourneyPanel({
   const [posterBusy, setPosterBusy] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
-  const totalTrees = state.completedTrees.length;
-  const legacyCount = state.completedTrees.filter((t) => t.isLegacy).length;
+  const history = useMemo(() => selectDailyCompletionHistory(state), [state]);
+  const totalTrees = history.totalCompletedTrees;
+  const legacyCount = history.legacyTreesCount;
 
   const discoveredSpeciesIds = useMemo(() => {
     const set = new Set<string>();
@@ -61,26 +63,25 @@ export default function GrowthJourneyPanel({
   }, [state.today.speciesId, state.completedTrees]);
 
   const completedDates = useMemo(() => {
-    const set = new Set<string>();
-    for (const tree of state.completedTrees) {
-      if (tree.completionDate) set.add(tree.completionDate);
-    }
+    const set = new Set<string>(history.completedDates);
     if (state.today.completed) set.add(state.today.date);
     return set;
-  }, [state.completedTrees, state.today]);
+  }, [history.completedDates, state.today]);
 
+  const frozenDates = useMemo(() => new Set<string>(history.frozenDates), [history.frozenDates]);
   const calendarDays = useMemo(() => buildLast35Days(state.today.date), [state.today.date]);
 
   const generatePosterBlob = async () => {
     setPosterBusy(true);
     try {
+      // Notice: never includes private customName or privateIntention on exported posters
       return await renderMilestonePosterPng({
         totalTrees,
         todayDrops: state.today.drops,
         todaySpeciesId: state.today.speciesId,
         todaySeed: state.today.variationSeed,
         todayCompleted: state.today.completed,
-        treeStreakDays: state.treeStreak.current,
+        treeStreakDays: state.activityStreak.current,
         masteredAyahs,
         activeSurahTitle,
         circleJuzCompleted,
@@ -117,7 +118,7 @@ export default function GrowthJourneyPanel({
   };
 
   const handleCopyCaption = async () => {
-    const caption = `Safh Hifz Studio · ${totalTrees} Trees Grown · ${state.today.drops}/10 today · ${state.treeStreak.current}-day tree consistency · ${masteredAyahs} ayahs mastered in ${activeSurahTitle}.`;
+    const caption = `Safh Hifz Studio · ${totalTrees} Trees Grown · ${state.today.drops}/10 today · ${state.activityStreak.current}-day activity streak · ${masteredAyahs} ayahs mastered in ${activeSurahTitle}.`;
     try {
       await navigator.clipboard.writeText(caption);
       onNotice?.("Milestone summary copied.");
@@ -138,15 +139,21 @@ export default function GrowthJourneyPanel({
         </div>
 
         <div className={styles.journeyMetric}>
-          <span className={styles.detailEyebrow}>Current Tree Streak</span>
-          <span className={styles.journeyMetricValue}>{state.treeStreak.current}d</span>
-          <span className={styles.detailNote}>Consecutive 10/10 days</span>
+          <span className={styles.detailEyebrow}>Activity Streak</span>
+          <span className={styles.journeyMetricValue}>{state.activityStreak.current}d</span>
+          <span className={styles.detailNote}>
+            Best: {state.activityStreak.longest}d · Independent of tree count
+          </span>
         </div>
 
         <div className={styles.journeyMetric}>
-          <span className={styles.detailEyebrow}>Longest Tree Streak</span>
-          <span className={styles.journeyMetricValue}>{state.treeStreak.longest}d</span>
-          <span className={styles.detailNote}>Personal best run</span>
+          <span className={styles.detailEyebrow}>Streak Freezes</span>
+          <span className={styles.journeyMetricValue}>
+            {state.activityStreak.freezesRemaining} left
+          </span>
+          <span className={styles.detailNote}>
+            {frozenDates.size} protected day{frozenDates.size === 1 ? "" : "s"} used
+          </span>
         </div>
 
         <div className={styles.journeyMetric}>
@@ -159,9 +166,10 @@ export default function GrowthJourneyPanel({
       <section className={styles.treeInspector} aria-label="35-day daily tree calendar">
         <div className={styles.treeInspectorTop}>
           <div>
-            <h2 className={styles.detailValue}>Daily Tree Calendar (Last 35 Days)</h2>
+            <h2 className={styles.detailValue}>Daily Tree &amp; Streak Calendar (Last 35 Days)</h2>
             <p className={styles.detailNote}>
-              Highlighted dates mark completed daily trees (10/10 drops).
+              Green dates mark completed daily trees (10/10 drops); lavender dates mark protected
+              streak-freeze days.
               {legacyCount > 0
                 ? " Migrated legacy trees are preserved without inventing past dates."
                 : ""}
@@ -178,14 +186,17 @@ export default function GrowthJourneyPanel({
         <div className={styles.calendarGrid}>
           {calendarDays.map((dateKey) => {
             const done = completedDates.has(dateKey);
+            const frozen = !done && frozenDates.has(dateKey);
             const isToday = dateKey === state.today.date;
             const dayNum = dateKey.slice(8);
             return (
               <div
                 key={dateKey}
-                title={`${formatOasisCalendarDate(dateKey)}${done ? " — Completed" : ""}`}
+                title={`${formatOasisCalendarDate(dateKey)}${
+                  done ? " — Tree Completed" : frozen ? " — Protected by Streak Freeze" : ""
+                }`}
                 className={`${styles.calendarCell} ${
-                  done ? styles.calendarCellCompleted : ""
+                  done ? styles.calendarCellCompleted : frozen ? styles.calendarCellFrozen : ""
                 } ${isToday ? styles.calendarCellToday : ""}`}
               >
                 {dayNum}
@@ -221,7 +232,8 @@ export default function GrowthJourneyPanel({
           <div>
             <h2 className={styles.detailValue}>Botanical Milestone Poster (1080×1350)</h2>
             <p className={styles.detailNote}>
-              Share your real sanctuary tree, growth stage, Hifz progress, and Khatam count.
+              Share your real sanctuary tree, growth stage, Hifz progress, and Khatam count (never
+              includes private intentions).
             </p>
           </div>
         </div>

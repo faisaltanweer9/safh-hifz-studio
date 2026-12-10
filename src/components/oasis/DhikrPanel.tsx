@@ -65,6 +65,15 @@ export default function DhikrPanel({
         <p className={styles.dhikrTranslit}>{activePhrase.transliteration}</p>
         <p className={styles.dhikrMeaning}>{activePhrase.meaningEn}</p>
 
+        <div className={styles.contribList} style={{ justifyContent: "center" }}>
+          {activePhrase.recommendedReps ? (
+            <span className={styles.contribChip}>
+              Recommended cycle: {activePhrase.recommendedReps}x
+            </span>
+          ) : null}
+          <span className={styles.contribChip}>{activePhrase.sourceNote}</span>
+        </div>
+
         <button
           type="button"
           onClick={onTapDhikr}
@@ -115,11 +124,19 @@ export default function DhikrPanel({
         </div>
       </section>
 
+      <section className={styles.treeInspector} aria-label="Purpose and virtue note">
+        <span className={styles.detailEyebrow}>Purpose &amp; Established Reference</span>
+        <p className={styles.detailNote}>
+          <strong>Purpose:</strong> {activePhrase.purposeEn}
+        </p>
+        <p className={styles.detailNote}>{activePhrase.virtueSummary}</p>
+      </section>
+
       {recentHistory.length > 0 ? (
         <section className={styles.dhikrHistoryList} aria-label="Daily Dhikr history">
           <span className={styles.detailEyebrow}>Recent Daily History</span>
           {recentHistory.map((entry) => (
-            <div key={entry.date} className={styles.dhikrHistoryRow}>
+            <div key={`${entry.date}-${entry.phraseId}`} className={styles.dhikrHistoryRow}>
               <span>{entry.date}</span>
               <span>
                 {entry.count} repetitions · {entry.cyclesCompleted} × 33 cycles
@@ -135,9 +152,9 @@ export default function DhikrPanel({
           strokeWidth={1.75}
           style={{ display: "inline", verticalAlign: "-2px", marginRight: 6 }}
         />
-        Source note: {activePhrase.sourceNote}. Digital tap records support personal daily consistency
-        only and never verify worship or claim guaranteed divine reward. Dhikr counts separately from
-        Quran memorisation analytics.
+        Honesty notice: Digital tap counts support personal remembrance consistency only and do not
+        verify worship or guarantee religious rewards. Dhikr counts independently from Quran
+        memorisation analytics.
       </p>
     </div>
   );

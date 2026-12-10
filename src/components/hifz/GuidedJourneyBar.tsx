@@ -118,14 +118,14 @@ export default function GuidedJourneyBar({
             <button
               type="button"
               onClick={onRecordConsistency}
-              disabled={consistencyRecorded || outcome.ayahsStudied < 2}
+              disabled={consistencyRecorded || outcome.ayahsStudied < 5}
               className={s.primaryBtn}
             >
               <Sparkles size={14} />
               {consistencyRecorded
                 ? "Logged in Oasis Consistency (+2)"
-                : outcome.ayahsStudied < 2
-                  ? "Study 2+ ayahs for Oasis (+2)"
+                : outcome.ayahsStudied < 5
+                  ? "Study 5+ distinct ayahs for Oasis (+2)"
                   : "Log to Oasis Consistency (+2)"}
             </button>
             <button type="button" onClick={onStartSession} className={s.secondaryBtn}>

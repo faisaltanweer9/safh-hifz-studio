@@ -8,13 +8,13 @@ import GrowthJourneyPanel from "@/components/oasis/GrowthJourneyPanel";
 import MyForestPanel from "@/components/oasis/MyForestPanel";
 import styles from "@/components/oasis/OasisView.module.css";
 import TodayTreePanel from "@/components/oasis/TodayTreePanel";
-import { getHistoricalCompletedTrees } from "@/lib/oasis/daily-engine";
-import type { OasisEnvironmentMode, OasisStateV2 } from "@/lib/oasis/types";
+import { selectHistoricalForest } from "@/lib/oasis/selectors";
+import type { OasisEnvironmentMode, OasisStateV3 } from "@/lib/oasis/types";
 
 export type OasisSectionTab = "today" | "forest" | "dhikr" | "journey";
 
 interface SafhOasisViewProps {
-  oasisState: OasisStateV2;
+  oasisState: OasisStateV3;
   theme?: "dark" | "light";
   waterPulseKey?: number;
   masteredAyahs: number;
@@ -25,6 +25,14 @@ interface SafhOasisViewProps {
   onSelectDhikrPhrase: (phraseId: string) => void;
   onTapDhikr: () => void;
   onUndoDhikr: () => void;
+  onUpdateTodayPersonalization: (patch: {
+    customName?: string | null;
+    privateIntention?: string | null;
+  }) => void;
+  onUpdateHistoricalPersonalization: (
+    treeId: string,
+    patch: { customName?: string | null; privateIntention?: string | null },
+  ) => void;
   onOpenQuranAnalytics?: () => void;
   onNotice?: (message: string) => void;
 }
@@ -41,6 +49,8 @@ export default function SafhOasisView({
   onSelectDhikrPhrase,
   onTapDhikr,
   onUndoDhikr,
+  onUpdateTodayPersonalization,
+  onUpdateHistoricalPersonalization,
   onOpenQuranAnalytics,
   onNotice,
 }: SafhOasisViewProps) {
@@ -57,7 +67,6 @@ export default function SafhOasisView({
     [waterPulseKey],
   );
 
-  // Escape exits fullscreen Oasis Sanctuary cleanly
   useEffect(() => {
     if (!fullscreen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -69,7 +78,7 @@ export default function SafhOasisView({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [fullscreen, onFullscreenChange]);
 
-  const historicalCount = getHistoricalCompletedTrees(oasisState).length;
+  const { totalHistoricalTrees: historicalCount } = selectHistoricalForest(oasisState);
   const toggleFullscreen = () => onFullscreenChange?.(!fullscreen);
 
   return (
@@ -127,7 +136,16 @@ export default function SafhOasisView({
 
           <div className={styles.streakMeta}>
             <span>
-              Streak <strong className={styles.streakStrong}>{oasisState.treeStreak.current}d</strong>
+              Streak{" "}
+              <strong className={styles.streakStrong}>
+                {oasisState.activityStreak.current}d
+              </strong>
+            </span>
+            <span>
+              Freezes{" "}
+              <strong className={styles.streakStrong}>
+                {oasisState.activityStreak.freezesRemaining}
+              </strong>
             </span>
             <span>
               Forest <strong className={styles.streakStrong}>{historicalCount}</strong>
@@ -144,6 +162,7 @@ export default function SafhOasisView({
           waterSignal={waterSignal}
           onChangeEnvironment={setUserEnvironment}
           onToggleFullscreen={toggleFullscreen}
+          onUpdatePersonalization={onUpdateTodayPersonalization}
           onOpenDhikr={() => {
             onFullscreenChange?.(false);
             setSection("dhikr");
@@ -158,6 +177,7 @@ export default function SafhOasisView({
           fullscreen={fullscreen}
           onChangeEnvironment={setUserEnvironment}
           onToggleFullscreen={toggleFullscreen}
+          onUpdateTreePersonalization={onUpdateHistoricalPersonalization}
           onBackToToday={() => {
             onFullscreenChange?.(false);
             setSection("today");

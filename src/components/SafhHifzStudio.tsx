@@ -69,6 +69,7 @@ import type legacyStyles from "./starter-shell.module.css";
 
 interface SafhHifzStudioProps {
   activeChapterId: number;
+  initialVerseNumber?: number | null;
   onSelectChapter: (chapterId: number) => void;
   reviews: Record<string, VerseReviewRecord>;
   onRateVerse: (
@@ -89,6 +90,13 @@ interface SafhHifzStudioProps {
     ayahsStudied: number,
     sessionKey: string,
   ) => void;
+  readHadithKeys?: string[];
+  onMarkHadithRead?: (verseKey: string) => void;
+  onRecordListeningProgress?: (input: {
+    verseKey: string;
+    deltaSeconds: number;
+    ayahCompleted: boolean;
+  }) => void;
   onSaveBookmark: (chapterNumber: number, verseNumber: number) => Promise<void>;
   onSaveNote?: (verseKey: string, body: string) => Promise<boolean>;
   onNotice: (message: string, type?: "success" | "error") => void;
@@ -135,6 +143,7 @@ const createEmptyPracticeLog = (): GuidedPracticeLog => ({
 
 export default function SafhHifzStudio({
   activeChapterId,
+  initialVerseNumber = null,
   onSelectChapter,
   reviews,
   onRateVerse,
@@ -143,6 +152,9 @@ export default function SafhHifzStudio({
   isQuietCanvas = false,
   onToggleQuietCanvas,
   onRecordSessionConsistency,
+  readHadithKeys = [],
+  onMarkHadithRead,
+  onRecordListeningProgress,
   onSaveBookmark,
   onSaveNote,
   onNotice,
@@ -212,7 +224,20 @@ export default function SafhHifzStudio({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const wbwAudioRef = useRef<HTMLAudioElement | null>(null);
-  const pendingResumeVerseRef = useRef<number | null>(null);
+  const listeningTrackerRef = useRef<{
+    verseKey: string | null;
+    lastTimeSec: number;
+    playedOnVerseSec: number;
+    pendingDeltaSec: number;
+    emittedCompleteForKey: string | null;
+  }>({
+    verseKey: null,
+    lastTimeSec: 0,
+    playedOnVerseSec: 0,
+    pendingDeltaSec: 0,
+    emittedCompleteForKey: null,
+  });
+  const pendingResumeVerseRef = useRef<number | null>(initialVerseNumber ?? null);
   const prefsLoadedRef = useRef(false);
   const prevChapterIdRef = useRef<number | null>(null);
   const exerciseAttemptsRef = useRef<ExerciseAttemptRecord[]>([]);
@@ -716,6 +741,16 @@ export default function SafhHifzStudio({
       if (audio.src !== verse.audioUrl) {
         audio.src = verse.audioUrl;
       }
+      listeningTrackerRef.current = {
+        verseKey: verse.verseKey,
+        lastTimeSec: audio.currentTime || 0,
+        playedOnVerseSec: 0,
+        pendingDeltaSec: listeningTrackerRef.current.pendingDeltaSec,
+        emittedCompleteForKey:
+          listeningTrackerRef.current.emittedCompleteForKey === verse.verseKey
+            ? verse.verseKey
+            : null,
+      };
       audio.playbackRate = playbackSpeed;
       audio
         .play()
@@ -816,18 +851,78 @@ export default function SafhHifzStudio({
 
   const handleTimeUpdate = () => {
     if (!audioRef.current) return;
-    setCurrentTimeSec(audioRef.current.currentTime || 0);
-    if (Number.isFinite(audioRef.current.duration)) {
-      setDurationSec(audioRef.current.duration);
+    const curTime = audioRef.current.currentTime || 0;
+    const dur = Number.isFinite(audioRef.current.duration) ? audioRef.current.duration : 0;
+    setCurrentTimeSec(curTime);
+    if (dur > 0) {
+      setDurationSec(dur);
     }
+
+    const tracker = listeningTrackerRef.current;
+    const vKey = activeVerse?.verseKey ?? tracker.verseKey;
+    if (!audioRef.current.paused && vKey) {
+      if (tracker.verseKey !== vKey) {
+        tracker.verseKey = vKey;
+        tracker.lastTimeSec = curTime;
+        tracker.playedOnVerseSec = 0;
+      } else {
+        const rawDelta = curTime - tracker.lastTimeSec;
+        if (rawDelta > 0 && rawDelta <= 1.75) {
+          tracker.playedOnVerseSec += rawDelta;
+          tracker.pendingDeltaSec += rawDelta;
+        }
+        tracker.lastTimeSec = curTime;
+      }
+
+      const ayahCompletedNow =
+        dur >= 2 &&
+        curTime >= dur * 0.85 &&
+        tracker.playedOnVerseSec >= dur * 0.75 &&
+        tracker.emittedCompleteForKey !== vKey;
+
+      if (ayahCompletedNow || tracker.pendingDeltaSec >= 10) {
+        const deltaToFlush = tracker.pendingDeltaSec;
+        tracker.pendingDeltaSec = 0;
+        if (ayahCompletedNow) {
+          tracker.emittedCompleteForKey = vKey;
+        }
+        onRecordListeningProgress?.({
+          verseKey: vKey,
+          deltaSeconds: deltaToFlush,
+          ayahCompleted: ayahCompletedNow,
+        });
+      }
+    }
+
     if (!activeVerse?.segments?.length) return;
-    const ms = audioRef.current.currentTime * 1000;
+    const ms = curTime * 1000;
     const seg = activeVerse.segments.find(([, start, end]) => ms >= start && ms <= end);
     setActiveWordPosition(seg ? seg[0] : null);
   };
 
   const handleAudioEnded = () => {
     setActiveWordPosition(null);
+    const tracker = listeningTrackerRef.current;
+    const dur = Number.isFinite(audioRef.current?.duration) ? audioRef.current?.duration ?? 0 : 0;
+    const vKey = activeVerse?.verseKey ?? tracker.verseKey;
+    if (vKey && tracker.playedOnVerseSec >= Math.max(1.5, dur * 0.7)) {
+      const ayahCompletedNow = tracker.emittedCompleteForKey !== vKey;
+      const deltaToFlush = tracker.pendingDeltaSec;
+      tracker.pendingDeltaSec = 0;
+      if (ayahCompletedNow) {
+        tracker.emittedCompleteForKey = vKey;
+      }
+      if (ayahCompletedNow || deltaToFlush > 0) {
+        onRecordListeningProgress?.({
+          verseKey: vKey,
+          deltaSeconds: deltaToFlush,
+          ayahCompleted: ayahCompletedNow,
+        });
+      }
+    }
+    tracker.playedOnVerseSec = 0;
+    tracker.lastTimeSec = 0;
+
     if (currentLoopCount < loopTarget) {
       setCurrentLoopCount((prev) => prev + 1);
       if (audioRef.current) {
@@ -1099,10 +1194,10 @@ export default function SafhHifzStudio({
   };
 
   const handleRecordConsistencyOnce = () => {
-    if (consistencyLogged || guidedOutcome.ayahsStudied < 2) return;
+    if (consistencyLogged || guidedOutcome.ayahsStudied < 5) return;
     setConsistencyLogged(true);
     onRecordSessionConsistency?.(
-      `Guided Hifz session logged (${guidedOutcome.ayahsStudied} ayahs studied · ${guidedOutcome.independentRecalls} independent recalls · +2 Oasis drops).`,
+      `Guided Hifz session logged (${guidedOutcome.ayahsStudied} ayahs studied · +2 Oasis drops).`,
       guidedOutcome.ayahsStudied,
       guidedSessionId || `${activeChapterId}-${rangeStart}-${rangeEnd}`,
     );
@@ -1952,7 +2047,7 @@ export default function SafhHifzStudio({
                             e.stopPropagation();
                             handleRateAyah(verse.verseKey, "hard");
                           }}
-                          title="Mark Hard (+1 Oasis drop)"
+                          title="Mark Hard · counts toward 5-ayah daily study"
                           className={`${s.gradeBtn} ${
                             lastRated[verse.verseKey] === "hard" ? s.gradeBtnHardActive : ""
                           }`}
@@ -1965,7 +2060,7 @@ export default function SafhHifzStudio({
                             e.stopPropagation();
                             handleRateAyah(verse.verseKey, "good");
                           }}
-                          title="Mark Good (+1 Oasis drop)"
+                          title="Mark Good · counts toward 5-ayah daily study"
                           className={`${s.gradeBtn} ${
                             lastRated[verse.verseKey] === "good" ? s.gradeBtnGoodActive : ""
                           }`}
@@ -1978,7 +2073,7 @@ export default function SafhHifzStudio({
                             e.stopPropagation();
                             handleRateAyah(verse.verseKey, "mastered");
                           }}
-                          title="Mark Mastered (+2 Oasis drops)"
+                          title="Mark Mastered · counts toward 5-ayah daily study"
                           className={`${s.gradeBtn} ${
                             lastRated[verse.verseKey] === "mastered" ? s.gradeBtnMasteredActive : ""
                           }`}
@@ -2025,6 +2120,8 @@ export default function SafhHifzStudio({
               onRetryTafsir={(key) => void loadTafsir(key)}
               onSaveBookmark={onSaveBookmark}
               onSaveNote={handleSaveNoteForVerse}
+              readHadithKeys={readHadithKeys}
+              onMarkHadithRead={onMarkHadithRead}
             />
           ) : null}
         </AnimatePresence>
@@ -2057,6 +2154,7 @@ export default function SafhHifzStudio({
         onSeek={(sec) => {
           if (audioRef.current) {
             audioRef.current.currentTime = sec;
+            listeningTrackerRef.current.lastTimeSec = sec;
             setCurrentTimeSec(sec);
           }
         }}

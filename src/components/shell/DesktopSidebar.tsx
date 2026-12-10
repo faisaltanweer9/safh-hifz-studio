@@ -15,6 +15,7 @@ import {
   PanelLeftOpen,
   Settings,
   Sparkles,
+  Sun,
   Target,
   Trees,
   User,
@@ -47,6 +48,8 @@ interface DesktopSidebarProps {
 
 export function renderPrimaryIcon(key: PrimaryWorkspaceKey) {
   switch (key) {
+    case "today":
+      return <Sun size={19} strokeWidth={1.65} />;
     case "home":
       return <Sparkles size={19} strokeWidth={1.65} />;
     case "exam":
@@ -191,7 +194,7 @@ export default function DesktopSidebar({
                 {SUPPORTING_TOOLS_NAV.map((item) => {
                   const isCurrent =
                     item.key === "progress"
-                      ? route === "oasis" && oasisTab === "analytics"
+                      ? route === "progress" || (route === "oasis" && oasisTab === "analytics")
                       : route === item.routeKey;
 
                   const labelWithAuth =

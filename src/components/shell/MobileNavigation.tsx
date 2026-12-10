@@ -218,7 +218,7 @@ export default function MobileNavigation({
                   {SUPPORTING_TOOLS_NAV.map((item) => {
                     const isCurrent =
                       item.key === "progress"
-                        ? route === "oasis" && oasisTab === "analytics"
+                        ? route === "progress" || (route === "oasis" && oasisTab === "analytics")
                         : route === item.routeKey;
 
                     return (

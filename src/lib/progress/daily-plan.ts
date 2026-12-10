@@ -1,0 +1,228 @@
+import { QURAN_SURAH_META } from "@/lib/hifz-analytics";
+import type { VerseReviewRecord } from "@/lib/hifz-engine";
+import type { PracticeSkillSelection } from "@/lib/hifz-exam";
+
+export type LearnerProfileId = "reader" | "beginner" | "active-hifz" | "hafiz";
+export type DailyDurationPreset = 5 | 15 | 30;
+export type DailyPlanCategory = "sabqi" | "manzil" | "sabaq" | "memory-lab" | "reading-listening";
+export type DailyPlanItemStatus = "pending" | "completed" | "skipped";
+
+export interface DailyPlanItem {
+  id: string;
+  category: DailyPlanCategory;
+  title: string;
+  subtitle: string;
+  estimatedMinutes: number;
+  status: DailyPlanItemStatus;
+  targetRoute: "/" | "/exam";
+  targetChapterId: number;
+  targetVerseNumber?: number;
+  examSkill?: PracticeSkillSelection;
+}
+
+export interface DailyPlanState {
+  date: string;
+  profile: LearnerProfileId;
+  budgetMinutes: number;
+  items: DailyPlanItem[];
+  updatedAt: string;
+}
+
+export const DAILY_PLAN_STORAGE_KEY = "safh_daily_plan_v1";
+
+export const LEARNER_PROFILES: Array<{
+  id: LearnerProfileId;
+  label: string;
+  description: string;
+}> = [
+  {
+    id: "reader",
+    label: "Quran Reader",
+    description: "Listening, Tadabbur & steady daily recitation flow",
+  },
+  {
+    id: "beginner",
+    label: "Beginning Memorisation",
+    description: "Short Surahs & gentle repetition with light review",
+  },
+  {
+    id: "active-hifz",
+    label: "Active Hifz Learner",
+    description: "Balanced Sabaq, Sabqi due review & Memory Lab recall",
+  },
+  {
+    id: "hafiz",
+    label: "Revision-Focused Hafiz",
+    description: "Manzil & Sabqi retention priority before any new ayahs",
+  },
+];
+
+function getSurahName(chapterId: number): string {
+  return QURAN_SURAH_META[chapterId - 1]?.nameSimple ?? `Surah ${chapterId}`;
+}
+
+function parseChapterVerse(key: string): { chapterId: number; verseNumber: number } | null {
+  const [ch, v] = key.split(":").map(Number);
+  if (!ch || !v) return null;
+  return { chapterId: ch, verseNumber: v };
+}
+
+/**
+ * Deterministically builds an adaptive daily plan strictly from real SM-2 records,
+ * due reviews, weak ayahs, active Surah, and user preferences — never overloading new
+ * memorisation when substantial revision is due.
+ */
+export function buildAdaptiveDailyPlan(input: {
+  date: string;
+  profile: LearnerProfileId;
+  budgetMinutes: number;
+  activeChapterId: number;
+  lastStudied?: { chapterId: number; verseNumber: number; nameSimple?: string } | null;
+  reviews: Record<string, VerseReviewRecord>;
+  nowMs?: number;
+}): DailyPlanState {
+  const nowMs = input.nowMs ?? Date.now();
+  const safeBudget = Math.max(5, Math.min(90, Math.round(input.budgetMinutes || 15)));
+  const allReviews = Object.values(input.reviews);
+
+  const dueRecords = allReviews
+    .filter((r) => new Date(r.dueAt).getTime() <= nowMs)
+    .sort((a, b) => a.masteryPercent - b.masteryPercent || a.dueAt.localeCompare(b.dueAt));
+
+  const weakRecords = allReviews
+    .filter((r) => r.masteryPercent < 60)
+    .sort((a, b) => a.masteryPercent - b.masteryPercent);
+
+  const manzilRecords = allReviews
+    .filter((r) => r.intervalDays >= 7 || r.masteryPercent >= 80)
+    .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+
+  const fallbackChapter =
+    input.lastStudied?.chapterId ??
+    (input.profile === "beginner" ? 78 : input.activeChapterId || 67);
+  const fallbackVerse = input.lastStudied?.verseNumber ?? 1;
+
+  const items: DailyPlanItem[] = [];
+  let allocated = 0;
+
+  // 1. Prioritize Due Revision (Sabqi) whenever pending — prevents overloading new memorisation
+  if (dueRecords.length > 0 && input.profile !== "reader") {
+    const firstDue = parseChapterVerse(dueRecords[0]!.verseKey);
+    const dueCh = firstDue?.chapterId ?? fallbackChapter;
+    const dueVerse = firstDue?.verseNumber ?? 1;
+    const mins = dueRecords.length >= 6 ? Math.min(15, Math.round(safeBudget * 0.5)) : Math.min(10, safeBudget);
+    items.push({
+      id: "plan-sabqi",
+      category: "sabqi",
+      title: `Revise ${dueRecords.length} due ayah${dueRecords.length === 1 ? "" : "s"} in ${getSurahName(dueCh)}`,
+      subtitle: "Sabqi · Prioritized due spaced-repetition recall",
+      estimatedMinutes: Math.max(3, mins),
+      status: "pending",
+      targetRoute: "/",
+      targetChapterId: dueCh,
+      targetVerseNumber: dueVerse,
+    });
+    allocated += mins;
+  }
+
+  // 2. Older Retention (Manzil) for Hafiz / Active Hifz when budget & records allow
+  if (
+    allocated < safeBudget &&
+    (input.profile === "hafiz" || input.profile === "active-hifz") &&
+    manzilRecords.length >= 3
+  ) {
+    const oldest = parseChapterVerse(manzilRecords[0]!.verseKey);
+    const ch = oldest?.chapterId ?? fallbackChapter;
+    const mins = Math.min(10, safeBudget - allocated);
+    items.push({
+      id: "plan-manzil",
+      category: "manzil",
+      title: `Manzil cycle · ${getSurahName(ch)}`,
+      subtitle: `${manzilRecords.length} retained ayahs ready for strengthening`,
+      estimatedMinutes: Math.max(3, mins),
+      status: "pending",
+      targetRoute: "/",
+      targetChapterId: ch,
+      targetVerseNumber: oldest?.verseNumber ?? 1,
+    });
+    allocated += mins;
+  }
+
+  // 3. Quran Reading & Listening (core for Readers, gentle complement for others)
+  if (input.profile === "reader" || allocated < safeBudget) {
+    const mins =
+      input.profile === "reader"
+        ? Math.min(20, safeBudget)
+        : Math.min(5, Math.max(2, safeBudget - allocated));
+    items.push({
+      id: "plan-listen-read",
+      category: "reading-listening",
+      title: `Listen & read ${getSurahName(fallbackChapter)} from ayah ${fallbackVerse}`,
+      subtitle:
+        input.profile === "reader"
+          ? "Reflective recitation with live Tafsir & Hadith context"
+          : "Warm up ear & pacing before recall",
+      estimatedMinutes: Math.max(2, mins),
+      status: "pending",
+      targetRoute: "/",
+      targetChapterId: fallbackChapter,
+      targetVerseNumber: fallbackVerse,
+    });
+    allocated += mins;
+  }
+
+  // 4. Memory Lab targeted drill on weak/due ayahs
+  if (allocated < safeBudget && input.profile !== "reader") {
+    const targetCh =
+      (weakRecords[0] ? parseChapterVerse(weakRecords[0].verseKey)?.chapterId : undefined) ??
+      fallbackChapter;
+    const mins = Math.min(7, Math.max(3, safeBudget - allocated));
+    items.push({
+      id: "plan-memory-lab",
+      category: "memory-lab",
+      title: `Memory Lab · ${getSurahName(targetCh)}`,
+      subtitle:
+        weakRecords.length > 0
+          ? `${weakRecords.length} ayah${weakRecords.length === 1 ? "" : "s"} below 60% recall`
+          : "Interactive sequence & next-ayah recall check",
+      estimatedMinutes: mins,
+      status: "pending",
+      targetRoute: "/exam",
+      targetChapterId: targetCh,
+      examSkill: weakRecords.length > 0 ? "mistake-recovery" : "mixed",
+    });
+    allocated += mins;
+  }
+
+  // 5. New Memorisation (Sabaq) ONLY if revision load is modest (< 10 due) and profile isn't pure Hafiz revision
+  const heavyRevisionBacklog = dueRecords.length >= 10;
+  if (
+    !heavyRevisionBacklog &&
+    allocated < safeBudget &&
+    (input.profile === "beginner" || input.profile === "active-hifz")
+  ) {
+    const sabaqMins = Math.max(3, safeBudget - allocated);
+    items.push({
+      id: "plan-sabaq",
+      category: "sabaq",
+      title: `Memorise new lines in ${getSurahName(fallbackChapter)}`,
+      subtitle:
+        input.profile === "beginner"
+          ? "Sabaq · 2–3 new ayahs with Word-by-Word audio"
+          : "Sabaq · Controlled new ayahs alongside due queue",
+      estimatedMinutes: sabaqMins,
+      status: "pending",
+      targetRoute: "/",
+      targetChapterId: fallbackChapter,
+      targetVerseNumber: fallbackVerse,
+    });
+  }
+
+  return {
+    date: input.date,
+    profile: input.profile,
+    budgetMinutes: safeBudget,
+    items,
+    updatedAt: new Date(nowMs).toISOString(),
+  };
+}

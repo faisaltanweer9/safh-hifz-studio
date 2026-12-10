@@ -1,9 +1,9 @@
 import type { StarterRoute } from "@/lib/page-model";
 
-export type PrimaryWorkspaceKey = "home" | "exam" | "oasis" | "circles";
+export type PrimaryWorkspaceKey = "today" | "home" | "exam" | "oasis" | "circles";
 export type SupportingToolKey =
-  | "library"
   | "progress"
+  | "library"
   | "goals"
   | "reflect"
   | "settings";
@@ -24,6 +24,7 @@ export interface SupportingNavItem {
 }
 
 export const PRIMARY_WORKSPACE_NAV: PrimaryNavItem[] = [
+  { key: "today", href: "/today", label: "Today", mobileLabel: "Today" },
   { key: "home", href: "/", label: "Hifz Studio", mobileLabel: "Hifz" },
   { key: "exam", href: "/exam", label: "Memory Lab", mobileLabel: "Practice" },
   { key: "oasis", href: "/oasis", label: "Jannah Oasis", mobileLabel: "Oasis" },
@@ -31,8 +32,8 @@ export const PRIMARY_WORKSPACE_NAV: PrimaryNavItem[] = [
 ];
 
 export const SUPPORTING_TOOLS_NAV: SupportingNavItem[] = [
+  { key: "progress", href: "/progress", label: "Personal Progress", routeKey: "progress" },
   { key: "library", href: "/library", label: "Library", routeKey: "library", requiresLogin: true },
-  { key: "progress", href: "/oasis?tab=analytics", label: "Progress", routeKey: "oasis" },
   { key: "goals", href: "/goals", label: "Goals", routeKey: "goals", requiresLogin: true },
   { key: "reflect", href: "/reflect", label: "Reflections", routeKey: "reflect", requiresLogin: true },
   { key: "settings", href: "/settings", label: "Settings", routeKey: "settings", requiresLogin: true },

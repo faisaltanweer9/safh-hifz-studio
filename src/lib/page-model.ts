@@ -8,10 +8,12 @@ export type StarterRoute =
   | "home"
   | "library"
   | "oasis"
+  | "progress"
   | "reader"
   | "reflect"
   | "search"
-  | "settings";
+  | "settings"
+  | "today";
 
 export interface AuthActionView {
   showLogin: boolean;

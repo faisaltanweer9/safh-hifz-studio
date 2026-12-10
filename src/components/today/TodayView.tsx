@@ -1,0 +1,135 @@
+"use client";
+
+import Link from "next/link";
+import React, { useMemo } from "react";
+import { ArrowRight } from "lucide-react";
+
+import type { VerseReviewRecord } from "@/lib/hifz-engine";
+import type { PracticeSkillSelection } from "@/lib/hifz-exam";
+import type { OasisStateV3 } from "@/lib/oasis/types";
+import type { DailyPlanState, LearnerProfileId } from "@/lib/progress/daily-plan";
+import { classifyQuranCoverageTiers } from "@/lib/progress/progress-selectors";
+import DailyActivitySummary from "./DailyActivitySummary";
+import DailyPlan from "./DailyPlan";
+import ResumeLearning from "./ResumeLearning";
+import s from "./Today.module.css";
+import TodayGreeting from "./TodayGreeting";
+import TodayOasisPreview from "./TodayOasisPreview";
+
+interface TodayViewProps {
+  oasisState: OasisStateV3;
+  reviews: Record<string, VerseReviewRecord>;
+  activeChapterId: number;
+  lastStudied: { chapterId: number; nameSimple: string; verseNumber: number } | null;
+  plan: DailyPlanState;
+  theme: "dark" | "light";
+  isLoggedIn: boolean;
+  onChangeProfile: (next: LearnerProfileId) => void;
+  onChangeBudget: (minutes: number) => void;
+  onRegeneratePlan: () => void;
+  onTogglePlanItem: (itemId: string, status: "completed" | "skipped" | "pending") => void;
+  onMovePlanItem: (itemId: string, direction: "up" | "down") => void;
+  onOpenPlanItem: (item: {
+    targetRoute: "/" | "/exam";
+    targetChapterId: number;
+    targetVerseNumber?: number;
+    examSkill?: PracticeSkillSelection;
+  }) => void;
+  onResumeStudio: (chapterId: number, verseNumber?: number) => void;
+}
+
+export default function TodayView({
+  oasisState,
+  reviews,
+  activeChapterId,
+  lastStudied,
+  plan,
+  theme,
+  isLoggedIn,
+  onChangeProfile,
+  onChangeBudget,
+  onRegeneratePlan,
+  onTogglePlanItem,
+  onMovePlanItem,
+  onOpenPlanItem,
+  onResumeStudio,
+}: TodayViewProps) {
+  const dateLabel = useMemo(() => {
+    const [y, m, d] = oasisState.today.date.split("-").map(Number);
+    const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
+    return dt.toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+  }, [oasisState.today.date]);
+
+  const coverage = useMemo(() => classifyQuranCoverageTiers(reviews), [reviews]);
+  const planCompletedCount = plan.items.filter((i) => i.status === "completed").length;
+
+  return (
+    <div className={s.todayRoot}>
+      <TodayGreeting dateLabel={dateLabel} isLoggedIn={isLoggedIn} />
+
+      <div className={s.workspaceGrid}>
+        <div className={s.columnStack}>
+          <ResumeLearning
+            lastStudied={lastStudied}
+            activeChapterId={activeChapterId}
+            hasAnyReviews={Object.keys(reviews).length > 0}
+            dueReviewsCount={coverage.dueForRevision}
+            masteredCount={coverage.retained}
+            onResumeStudio={onResumeStudio}
+          />
+
+          <DailyPlan
+            plan={plan}
+            onChangeProfile={onChangeProfile}
+            onChangeBudget={onChangeBudget}
+            onRegenerate={onRegeneratePlan}
+            onToggleItemStatus={onTogglePlanItem}
+            onMoveItem={onMovePlanItem}
+            onOpenPlanItem={onOpenPlanItem}
+          />
+        </div>
+
+        <div className={s.columnStack}>
+          <TodayOasisPreview oasisState={oasisState} theme={theme} />
+
+          <DailyActivitySummary
+            oasisState={oasisState}
+            planCompletedCount={planCompletedCount}
+            planTotalCount={plan.items.length}
+          />
+
+          <section className={s.sectionPanel} aria-label="Compact personal progress summary">
+            <div className={s.sectionHeader}>
+              <span className={s.sectionEyebrow}>Personal Progress</span>
+              <Link href="/progress" className={s.secondaryBtn}>
+                <span>Full Progress</span>
+                <ArrowRight size={14} />
+              </Link>
+            </div>
+            <div className={s.metricRow3}>
+              <div className={s.metricMini}>
+                <span className={s.metricValue}>
+                  {coverage.studied + coverage.independentlyRecalled + coverage.retained}
+                </span>
+                <span className={s.metricLabel}>Ayahs Studied</span>
+              </div>
+              <div className={s.metricMini}>
+                <span className={s.metricValue}>{coverage.retained}</span>
+                <span className={s.metricLabel}>Retained</span>
+              </div>
+              <div className={s.metricMini}>
+                <span className={s.metricValue}>{coverage.dueForRevision}</span>
+                <span className={s.metricLabel}>Due Review</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

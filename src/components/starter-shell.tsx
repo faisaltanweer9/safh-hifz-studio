@@ -1601,6 +1601,7 @@ export default function StarterShell() {
           circlesSummary={circlesSummary}
           theme={theme}
           isLoggedIn={Boolean(data?.isLoggedIn)}
+          isAuthLoading={Boolean(isLoading && !data && !bootstrapError)}
           onChangeProfile={(prof) => regenerateDailyPlan(prof, dailyPlan.budgetMinutes)}
           onChangeBudget={(mins) => regenerateDailyPlan(dailyPlan.profile, mins)}
           onRegeneratePlan={() => regenerateDailyPlan()}

@@ -239,6 +239,7 @@ export default function SafhHifzStudio({
   });
   const pendingResumeVerseRef = useRef<number | null>(initialVerseNumber ?? null);
   const prefsLoadedRef = useRef(false);
+  const hasRecordedLastStudiedRef = useRef(false);
   const prevChapterIdRef = useRef<number | null>(null);
   const exerciseAttemptsRef = useRef<ExerciseAttemptRecord[]>([]);
 
@@ -333,6 +334,7 @@ export default function SafhHifzStudio({
           verseNumber?: number;
         };
         if (parsedLast.chapterId && parsedLast.nameSimple && parsedLast.verseNumber) {
+          hasRecordedLastStudiedRef.current = true;
           setLastStudied({
             chapterId: parsedLast.chapterId,
             nameSimple: parsedLast.nameSimple,
@@ -595,21 +597,34 @@ export default function SafhHifzStudio({
   const activeVerse: HifzVerseItem | undefined = verses[activeVerseIndex] ?? verses[0];
 
   // Track last studied surah/ayah safely (passive study cursor only — never alters SM-2 grades)
+  const activeVerseNumber = activeVerse?.verseNumber;
+  const activeChapterTitle = hifzData?.chapter?.nameSimple;
+
   useEffect(() => {
-    if (!prefsLoadedRef.current || !activeVerse || !hifzData?.chapter?.nameSimple) return;
-    if (activeVerseIndex === 0 && activeChapterId === 67 && !lastStudied) return;
+    if (!prefsLoadedRef.current || !activeVerseNumber || !activeChapterTitle) return;
+    if (activeVerseIndex === 0 && activeChapterId === 67 && !hasRecordedLastStudiedRef.current) {
+      return;
+    }
+    hasRecordedLastStudiedRef.current = true;
     const entry = {
       chapterId: activeChapterId,
-      nameSimple: hifzData.chapter.nameSimple,
-      verseNumber: activeVerse.verseNumber,
+      nameSimple: activeChapterTitle,
+      verseNumber: activeVerseNumber,
     };
-    setLastStudied(entry);
+    setLastStudied((prev) =>
+      prev &&
+      prev.chapterId === entry.chapterId &&
+      prev.nameSimple === entry.nameSimple &&
+      prev.verseNumber === entry.verseNumber
+        ? prev
+        : entry,
+    );
     try {
       localStorage.setItem(LAST_STUDIED_KEY, JSON.stringify(entry));
     } catch {
       // Ignore storage errors
     }
-  }, [activeChapterId, activeVerse, activeVerseIndex, hifzData?.chapter?.nameSimple, lastStudied]);
+  }, [activeChapterId, activeChapterTitle, activeVerseIndex, activeVerseNumber]);
 
   // Sync guided stages cleanly to learning state (pauses answer-revealing audio on Recall/Retain)
   const applyGuidedStagePreset = useCallback(

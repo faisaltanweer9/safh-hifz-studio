@@ -81,7 +81,7 @@ export default function ResumeLearning({
         <span className={s.mutedCopy} style={{ fontSize: "0.78rem" }}>
           {dueReviewsCount > 0
             ? `${dueReviewsCount} due for review`
-            : `${masteredCount} ayahs retained`}
+            : `${masteredCount} ${masteredCount === 1 ? "ayah" : "ayahs"} retained`}
         </span>
       </div>
 

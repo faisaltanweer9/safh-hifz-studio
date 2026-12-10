@@ -462,6 +462,8 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+  flex: 1;
+  overflow: hidden;
 }
 
 .mobileBrandWrap {
@@ -475,16 +477,19 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
   font-size: 0.875rem;
 }
 
 .headerBrandCrumb {
   color: var(--text-muted);
   font-weight: 500;
+  flex-shrink: 0;
 }
 
 .headerCrumbSep {
   color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .headerCurrentCrumb {
@@ -499,6 +504,7 @@
 .earlyAccessPill {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-subtle);
@@ -509,6 +515,14 @@
   letter-spacing: 0.02em;
   white-space: nowrap;
   transition: border-color var(--motion-micro) var(--ease-standard), color var(--motion-micro) var(--ease-standard);
+}
+
+@media (max-width: 1080px) {
+  .earlyAccessPill,
+  .headerBrandCrumb,
+  .headerCrumbSep {
+    display: none;
+  }
 }
 
 .earlyAccessPill:hover {

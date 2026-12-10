@@ -8,9 +8,14 @@ import s from "./Today.module.css";
 interface TodayGreetingProps {
   dateLabel: string;
   isLoggedIn: boolean;
+  isAuthLoading?: boolean;
 }
 
-export default function TodayGreeting({ dateLabel, isLoggedIn }: TodayGreetingProps) {
+export default function TodayGreeting({
+  dateLabel,
+  isLoggedIn,
+  isAuthLoading = false,
+}: TodayGreetingProps) {
   return (
     <header className={s.editorialHeader}>
       <div>
@@ -24,6 +29,11 @@ export default function TodayGreeting({ dateLabel, isLoggedIn }: TodayGreetingPr
           <>
             <Cloud size={14} strokeWidth={1.75} style={{ color: "var(--status-success)" }} />
             <span>Synced with Quran ID</span>
+          </>
+        ) : isAuthLoading ? (
+          <>
+            <Cloud size={14} strokeWidth={1.75} style={{ color: "var(--text-muted)" }} />
+            <span>Checking Quran ID...</span>
           </>
         ) : (
           <>

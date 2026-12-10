@@ -26,6 +26,7 @@ interface TodayViewProps {
   circlesSummary?: CircleTodayCommitment[];
   theme: "dark" | "light";
   isLoggedIn: boolean;
+  isAuthLoading?: boolean;
   onChangeProfile: (next: LearnerProfileId) => void;
   onChangeBudget: (minutes: number) => void;
   onRegeneratePlan: () => void;
@@ -49,6 +50,7 @@ export default function TodayView({
   circlesSummary = [],
   theme,
   isLoggedIn,
+  isAuthLoading = false,
   onChangeProfile,
   onChangeBudget,
   onRegeneratePlan,
@@ -73,7 +75,7 @@ export default function TodayView({
 
   return (
     <div className={s.todayRoot}>
-      <TodayGreeting dateLabel={dateLabel} isLoggedIn={isLoggedIn} />
+      <TodayGreeting dateLabel={dateLabel} isLoggedIn={isLoggedIn} isAuthLoading={isAuthLoading} />
 
       <div className={s.workspaceGrid}>
         <div className={s.columnStack}>

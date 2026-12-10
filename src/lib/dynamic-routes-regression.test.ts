@@ -1,42 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/circles-store", () => ({
-  getOrCreateCircle: vi.fn(async (circleId: string, name?: string) => ({
-    circle: {
-      id: circleId,
-      name: name ?? "Test Circle",
-      organizer: "Host",
-      juzSlices: [],
-      createdAt: "2026-12-10T00:00:00.000Z",
-      updatedAt: "2026-12-10T00:00:00.000Z",
-    },
-    persistence: "memory" as const,
-  })),
-  saveCircleState: vi.fn(async () => "memory" as const),
-}));
-
-vi.mock("@/lib/rooms-store", () => ({
-  getOrCreateRoom: vi.fn(async (roomId: string, name?: string) => ({
-    room: {
-      id: roomId,
-      name: name ?? "Test Room",
-      members: [],
-      nudges: [],
-      competition: {
-        title: "Sprint",
-        metric: "ayahsMastered",
-        targetValue: 30,
-        endsLabel: "End of Ramadan",
-      },
-      createdAt: "2026-12-10T00:00:00.000Z",
-      updatedAt: "2026-12-10T00:00:00.000Z",
-    },
-    persistence: "memory" as const,
-  })),
-  saveRoomState: vi.fn(async () => "memory" as const),
-}));
-
 const stubEnv = () => {
   vi.stubEnv("APP_BASE_URL", "http://localhost:3000");
   vi.stubEnv("CLIENT_ID", "test-client-id");
@@ -54,27 +18,52 @@ describe("Next.js 16 async dynamic route params regression", () => {
     vi.unstubAllEnvs();
   });
 
-  it("awaits Promise params in circles/[circleId] and rooms/[roomId] GET handlers", async () => {
+  it("awaits Promise params in circles/[circleId], circles/invite/[code], and rooms/[roomId]", async () => {
+    const store = await import("@/lib/circles/store");
+    store.resetCircleStoreForTest();
+    const circlesCollection = await import("@/app/api/circles/route");
     const circlesRoute = await import("@/app/api/circles/[circleId]/route");
+    const inviteRoute = await import("@/app/api/circles/invite/[code]/route");
     const roomsRoute = await import("@/app/api/rooms/[roomId]/route");
 
+    const createRes = await circlesCollection.POST(
+      new NextRequest("http://localhost:3000/api/circles", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "Regression Circle", type: "khatam" }),
+      }),
+    );
+    expect(createRes.status).toBe(201);
+    const gidCookie = createRes.cookies.get("safh.gid")?.value;
+    const createdJson = (await createRes.json()) as {
+      ok: boolean;
+      circle: { id: string; invite: { code: string | null } };
+    };
+    const circleId = createdJson.circle.id;
+    const inviteCode = createdJson.circle.invite.code!;
+
     const circleRes = await circlesRoute.GET(
-      new NextRequest("http://localhost:3000/api/circles/ramadan-test"),
-      { params: Promise.resolve({ circleId: "ramadan-test" }) },
+      new NextRequest(`http://localhost:3000/api/circles/${circleId}`, {
+        headers: gidCookie ? { cookie: `safh.gid=${gidCookie}` } : undefined,
+      }),
+      { params: Promise.resolve({ circleId }) },
     );
     expect(circleRes.status).toBe(200);
     const circleJson = (await circleRes.json()) as { ok: boolean; circle: { id: string } };
     expect(circleJson.ok).toBe(true);
-    expect(circleJson.circle.id).toBe("ramadan-test");
+    expect(circleJson.circle.id).toBe(circleId);
+
+    const previewRes = await inviteRoute.GET(
+      new NextRequest(`http://localhost:3000/api/circles/invite/${inviteCode}`),
+      { params: Promise.resolve({ code: inviteCode }) },
+    );
+    expect(previewRes.status).toBe(200);
 
     const roomRes = await roomsRoute.GET(
       new NextRequest("http://localhost:3000/api/rooms/safh-friends"),
       { params: Promise.resolve({ roomId: "safh-friends" }) },
     );
-    expect(roomRes.status).toBe(200);
-    const roomJson = (await roomRes.json()) as { ok: boolean; room: { id: string } };
-    expect(roomJson.ok).toBe(true);
-    expect(roomJson.room.id).toBe("safh-friends");
+    expect(roomRes.status).toBe(410);
   });
 
   it("awaits Promise params and validates bounds in hifz/[chapterId], reader/[chapterId], and tafsir/[verseKey]", async () => {

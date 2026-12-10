@@ -1,80 +1,76 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 
-import { getOrCreateCircle, saveCircleState } from "@/lib/circles-store";
-import { applyCircleSliceAction, normalizeCircleId } from "@/lib/hifz-engine";
+import { circleErrorResponse, circleJson, enforceCircleRateLimit } from "@/lib/circles/http";
+import { resolveCircleActor } from "@/lib/circles/identity";
+import {
+  type CircleMutationInput,
+  CircleStoreError,
+  getAuthorizedCircleForActor,
+  mutateAuthorizedCircleForActor,
+} from "@/lib/circles/store";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  req: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ circleId: string }> },
 ) {
-  const { circleId: rawCircleId } = await context.params;
-  const circleId = normalizeCircleId(rawCircleId);
-  const circleName = req.nextUrl.searchParams.get("name") || undefined;
-  const { circle, persistence } = await getOrCreateCircle(circleId, circleName);
-
-  return NextResponse.json({
-    ok: true,
-    circle,
-    persistence,
-  });
+  const actor = await resolveCircleActor(request);
+  try {
+    const { circleId } = await context.params;
+    const result = await getAuthorizedCircleForActor(circleId, actor.actorId);
+    return circleJson(actor, {
+      ok: true,
+      circle: result.circle,
+      persistence: result.persistence,
+      persistenceAvailable: true,
+    });
+  } catch (error) {
+    return circleErrorResponse(actor, error);
+  }
 }
 
 export async function POST(
-  req: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ circleId: string }> },
 ) {
+  const actor = await resolveCircleActor(request);
   try {
-    const { circleId: rawCircleId } = await context.params;
-    const circleId = normalizeCircleId(rawCircleId);
-    const body = (await req.json()) as {
-      action?: "create-circle" | "claim" | "complete" | "release";
-      circleName?: string;
-      organizer?: string;
-      juzNumber?: number;
-      participantName?: string;
-    };
+    const { circleId } = await context.params;
+    const body = (await request.json().catch(() => ({}))) as CircleMutationInput;
 
-    const { circle: current } = await getOrCreateCircle(
-      circleId,
-      body.circleName,
-      body.organizer,
-    );
-    let updated = current;
-
-    if (body.action === "create-circle") {
-      updated = {
-        ...updated,
-        name: body.circleName?.trim() || updated.name,
-        organizer: body.organizer?.trim() || updated.organizer,
-      };
-    } else if (
-      (body.action === "claim" ||
-        body.action === "complete" ||
-        body.action === "release") &&
-      typeof body.juzNumber === "number"
-    ) {
-      updated = applyCircleSliceAction(updated, {
-        action: body.action,
-        juzNumber: body.juzNumber,
-        participantName: body.participantName,
-      });
+    if (!body || typeof body !== "object" || !("action" in body) || !body.action) {
+      throw new CircleStoreError("INVALID_ACTION", "Circle action is required.", 400);
     }
 
-    const persistence = await saveCircleState(updated);
-    return NextResponse.json({
+    if (body.action === "send-encouragement") {
+      const limited = await enforceCircleRateLimit(
+        request,
+        actor,
+        `encourage:${circleId}`,
+        8,
+        60,
+      );
+      if (limited) return limited;
+    }
+
+    const result = await mutateAuthorizedCircleForActor({
+      circleId,
+      actorId: actor.actorId,
+      input: body,
+    });
+
+    return circleJson(actor, {
       ok: true,
-      circle: updated,
-      persistence,
+      circle: result.circle,
+      deleted: result.deleted,
+      left: result.left,
+      khatamEventId: result.khatamEventId,
+      oasisAwardEligible: result.oasisAwardEligible,
+      persistence: result.persistence,
+      persistenceAvailable: true,
     });
   } catch (error) {
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Failed to update circle",
-      },
-      { status: 400 },
-    );
+    return circleErrorResponse(actor, error);
   }
 }

@@ -434,7 +434,7 @@ export function getJuzStartChapterId(juz: number): number {
   return JUZ_START_CHAPTERS[safeIdx] ?? 1;
 }
 
-const JUZ_SUMMARY_RANGES: Array<[string, string]> = [
+export const JUZ_SUMMARY_RANGES: Array<[string, string]> = [
   ["Al-Fatihah 1 — Al-Baqarah 141", "Alif Lam Meem"],
   ["Al-Baqarah 142 — 252", "Sayaqool"],
   ["Al-Baqarah 253 — Ali 'Imran 92", "Tilkar-Rusul"],

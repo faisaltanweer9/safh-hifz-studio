@@ -8,14 +8,21 @@ import useSWR from "swr";
 
 import { starterConfig } from "../../starter.config";
 import AppShell from "@/components/shell/AppShell";
+import CirclesWorkspace from "@/components/circles/CirclesWorkspace";
 import PersonalProgressView from "@/components/progress/PersonalProgressView";
-import SafhCirclesView from "@/components/SafhCirclesView";
 import SafhExamView from "@/components/SafhExamView";
 import SafhHifzStudio from "@/components/SafhHifzStudio";
 import SafhOasisView from "@/components/SafhOasisView";
-import SafhRoomsView from "@/components/SafhRoomsView";
 import TodayView from "@/components/today/TodayView";
-import { normalizeRoomId } from "@/lib/hifz-rooms";
+import {
+  type AuthorizedCircleView,
+  type CirclePersistenceMode,
+  type CircleType,
+  type LearningObjective,
+  type PublicInvitePreview,
+  type SharedProgressSnapshot,
+  toCircleTodayCommitment,
+} from "@/lib/circles/types";
 import { getLocalDateKey, QURAN_SURAH_META } from "@/lib/hifz-analytics";
 import type { ExerciseAttemptRecord } from "@/lib/hifz-exam";
 import {
@@ -42,21 +49,15 @@ import {
 import {
   buildExamSessionEventId,
   buildHifzSessionEventId,
-  buildKhatamJuzEventId,
   buildRevisionBatchEventId,
   type RewardEventInput,
 } from "@/lib/oasis/reward-policy";
+import { selectTodayActivity } from "@/lib/oasis/selectors";
 import type { OasisStateV3 } from "@/lib/oasis/types";
 import {
-  applyCircleSliceAction,
-  computeKhatamGoalPlan,
   computeNextSm2Review,
-  createOpenKhatamCircle,
-  getCircleStats,
   getJuzStartChapterId,
-  normalizeCircleId,
   RAMADAN_HIFZ_PRESETS,
-  type KhatamCircleState,
   type ReviewRating,
   type Sm2ReviewOptions,
   type VerseReviewRecord,
@@ -174,11 +175,12 @@ const STORAGE_KEYS = {
 } as const;
 
 export default function StarterShell() {
-  const params = useParams<{ chapterId?: string }>();
+  const params = useParams<{ chapterId?: string; circleId?: string }>();
   const pathname = usePathname();
   const router = useRouter();
   const route = useMemo(() => getRouteFromPathname(pathname), [pathname]);
   const activeReaderChapterId = route === "reader" ? params?.chapterId ?? "1" : "1";
+  const pathCircleId = route === "circles" ? params?.circleId ?? null : null;
 
   const {
     data,
@@ -215,18 +217,13 @@ export default function StarterShell() {
   const [oasisState, setOasisState] = useState<OasisStateV3>(() => createFreshDailyState());
   const [waterPulseKey, setWaterPulseKey] = useState(0);
   const [streakDays, setStreakDays] = useState(0);
-  const [khatamTargetDays, setKhatamTargetDays] = useState(10);
-  const [circlesTab, setCirclesTab] = useState<"rooms" | "khatam">("rooms");
   const [oasisTab, setOasisTab] = useState<"sanctuary" | "analytics">("sanctuary");
   const [activityLog, setActivityLog] = useState<Record<string, number>>({});
-  const [roomId, setRoomId] = useState("ramadan-hifz-room");
-  const [circleId, setCircleId] = useState("ramadan-khatam");
-  const [circleNameHint, setCircleNameHint] = useState("");
-  const [examAccuracy, setExamAccuracy] = useState(0);
-  const [circle, setCircle] = useState<KhatamCircleState>(() =>
-    createOpenKhatamCircle("ramadan-khatam", "Ramadan Khatam Circle"),
-  );
-  const [participantName, setParticipantName] = useState("Guest Memorizer");
+  const [selectedCircleId, setSelectedCircleId] = useState<string | null>(null);
+  const [inviteCodeFromUrl, setInviteCodeFromUrl] = useState("");
+  const [unauthorizedCircleRequested, setUnauthorizedCircleRequested] = useState(false);
+  const [, setExamAccuracy] = useState(0);
+  const [participantName, setParticipantName] = useState("Learner");
 
   const [searchInput, setSearchInput] = useState("Al-Mulk");
   const [searchQuery, setSearchQuery] = useState("Al-Mulk");
@@ -267,24 +264,9 @@ export default function StarterShell() {
         setStreakDays(Math.max(0, Math.floor(Number(savedStreak))));
       }
 
-      const savedKhatamDays = localStorage.getItem(STORAGE_KEYS.khatamDays);
-      if (savedKhatamDays && Number.isFinite(Number(savedKhatamDays))) {
-        setKhatamTargetDays(Math.max(1, Math.min(60, Number(savedKhatamDays))));
-      }
-
       const savedParticipant = localStorage.getItem(STORAGE_KEYS.participant);
       if (savedParticipant) {
         setParticipantName(savedParticipant);
-      }
-
-      const savedRoomId = localStorage.getItem(STORAGE_KEYS.roomId);
-      if (savedRoomId) {
-        setRoomId(normalizeRoomId(savedRoomId));
-      }
-
-      const savedCircleId = localStorage.getItem(STORAGE_KEYS.circleId);
-      if (savedCircleId) {
-        setCircleId(normalizeCircleId(savedCircleId));
       }
 
       const savedExamAcc = localStorage.getItem(STORAGE_KEYS.examAccuracy);
@@ -362,43 +344,15 @@ export default function StarterShell() {
       if (searchParams.get("tab") === "analytics") {
         setOasisTab("analytics");
       }
-      const urlRoomId = searchParams.get("room");
-      const urlCircleId = searchParams.get("circle");
-      const urlCircleName = searchParams.get("name");
-      const savedCircle = localStorage.getItem(STORAGE_KEYS.circle);
-
-      if (urlRoomId) {
-        const cleanedRoom = normalizeRoomId(urlRoomId);
-        setRoomId(cleanedRoom);
-        setCirclesTab("rooms");
-        localStorage.setItem(STORAGE_KEYS.roomId, cleanedRoom);
+      const urlInvite = searchParams.get("invite")?.trim();
+      const urlCircleId = searchParams.get("circle")?.trim();
+      const urlRoomId = searchParams.get("room")?.trim();
+      if (urlInvite) {
+        setInviteCodeFromUrl(urlInvite.toUpperCase());
       } else if (urlCircleId) {
-        const cleanedCircle = normalizeCircleId(urlCircleId);
-        setCircleId(cleanedCircle);
-        if (urlCircleName) {
-          setCircleNameHint(urlCircleName.trim());
-        }
-        setCirclesTab("khatam");
-        localStorage.setItem(STORAGE_KEYS.circleId, cleanedCircle);
-      }
-
-      if (urlCircleId) {
-        const cleanedCircle = normalizeCircleId(urlCircleId);
-        if (savedCircle) {
-          const parsed = JSON.parse(savedCircle) as KhatamCircleState;
-          if (parsed.id === cleanedCircle) {
-            setCircle(parsed);
-            return;
-          }
-        }
-        setCircle(
-          createOpenKhatamCircle(
-            cleanedCircle,
-            urlCircleName || undefined,
-          ),
-        );
-      } else if (savedCircle) {
-        setCircle(JSON.parse(savedCircle) as KhatamCircleState);
+        setSelectedCircleId(urlCircleId);
+      } else if (urlRoomId) {
+        setUnauthorizedCircleRequested(true);
       }
     } catch {
       // Ignore storage parsing errors
@@ -920,180 +874,167 @@ export default function StarterShell() {
     return Boolean(saved);
   };
 
-  const persistCircle = (nextCircle: KhatamCircleState) => {
-    setCircle(nextCircle);
-    try {
-      localStorage.setItem(STORAGE_KEYS.circle, JSON.stringify(nextCircle));
-    } catch {
-      // Ignore
-    }
-  };
+  const {
+    data: circlesListData,
+    error: circlesListError,
+    isLoading: isCirclesLoading,
+    mutate: mutateCirclesList,
+  } = useSWR<{
+    ok: boolean;
+    circles: AuthorizedCircleView[];
+    persistence: CirclePersistenceMode;
+    persistenceAvailable: boolean;
+    actor?: { isGuest: boolean; defaultDisplayName: string };
+  }>(
+    route === "circles" || route === "today" || route === "oasis" || route === "progress"
+      ? "/api/circles"
+      : null,
+    fetchJson,
+    { refreshInterval: route === "circles" ? 8000 : 30000, revalidateOnFocus: true },
+  );
 
-  const postCircleAction = async (
-    targetId: string,
-    payload: Record<string, unknown>,
-  ) => {
-    try {
-      const response = await fetch(`/api/circles/${encodeURIComponent(targetId)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const result = (await response.json()) as {
-        ok?: boolean;
-        persistence?: "redis" | "file" | "memory";
-        circle?: KhatamCircleState;
-      };
-      if (response.ok && result.circle) {
-        persistCircle(result.circle);
-        if (targetId === circleId) {
-          await mutateCircle(
-            {
-              ok: true,
-              persistence: result.persistence ?? "file",
-              circle: result.circle,
-            },
-            { revalidate: false },
-          );
-        }
-        return result.circle;
-      }
-    } catch {
-      // Keep local update if offline
-    }
-    return null;
-  };
+  const circlesList = useMemo(
+    () => circlesListData?.circles ?? [],
+    [circlesListData?.circles],
+  );
+  const effectiveSelectedCircleId = pathCircleId ?? selectedCircleId;
 
-  const handleClaimJuz = (juzNumber: number) => {
-    const claimer = participantName.trim() || "Guest Memorizer";
-    const optimistic = applyCircleSliceAction(activeCircle, {
-      action: "claim",
-      juzNumber,
-      participantName: claimer,
-    });
-    persistCircle(optimistic);
-    void postCircleAction(activeCircle.id, {
-      action: "claim",
-      juzNumber,
-      participantName: claimer,
-      circleName: activeCircle.name,
-    });
-    pushNotice(`Juz ${juzNumber} claimed for ${claimer}!`, "success");
-  };
-
-  const handleCompleteJuz = (juzNumber: number) => {
-    const actor = participantName.trim() || "Guest Memorizer";
-    const optimistic = applyCircleSliceAction(activeCircle, {
-      action: "complete",
-      juzNumber,
-      participantName: actor,
-    });
-    persistCircle(optimistic);
-    void postCircleAction(activeCircle.id, {
-      action: "complete",
-      juzNumber,
-      participantName: actor,
-      circleName: activeCircle.name,
-    });
-    logReadingSessionIfSignedIn(getJuzStartChapterId(juzNumber), 1);
-    awardOasisEvent(
-      {
-        eventId: buildKhatamJuzEventId(activeCircle.id, juzNumber),
-        category: "khatam",
-        meaningfulUnits: 1,
-        summaryLabel: `Juz ${juzNumber} completed`,
-      },
-      `Masha'Allah! Juz ${juzNumber} completed (+3 daily Oasis drops & Khatam progress synced!)`,
-      true,
-    );
-  };
-
-  const handleReleaseJuz = (juzNumber: number) => {
-    const optimistic = applyCircleSliceAction(activeCircle, {
-      action: "release",
-      juzNumber,
-    });
-    persistCircle(optimistic);
-    void postCircleAction(activeCircle.id, {
-      action: "release",
-      juzNumber,
-      circleName: activeCircle.name,
-    });
-    pushNotice(`Juz ${juzNumber} released back to Open.`, "success");
-  };
-
-  const handleOpenJuzInStudio = (juzNumber: number) => {
-    const chapterId = getJuzStartChapterId(juzNumber);
-    setActiveHifzChapterId(chapterId);
-    pushNotice(`Directed to Juz ${juzNumber} (Surah ${chapterId}) in Hifz Studio.`, "success");
-    router.push("/", { scroll: false });
-  };
-
-  const handleChangeKhatamTargetDays = (days: number) => {
-    const safeDays = Math.max(1, Math.min(60, Math.floor(days)));
-    setKhatamTargetDays(safeDays);
-    try {
-      localStorage.setItem(STORAGE_KEYS.khatamDays, String(safeDays));
-    } catch {
-      // Ignore
-    }
-  };
-
-  const handleSyncKhatamGoal = async (dailyPagesTarget: number) => {
-    const safePages = Math.max(1, Math.round(dailyPagesTarget));
-    setGoalCategory("QURAN");
-    setGoalPeriod("daily");
-    setGoalTargetAmount(String(safePages));
-    setGoalType("PAGES");
-
-    if (!data?.isLoggedIn) {
-      pushNotice(
-        `Khatam Goal pace set to ${safePages} pages/day locally. Sign in with Quran ID to sync to your account!`,
-        "success",
-      );
+  useEffect(() => {
+    if (route !== "circles" || isCirclesLoading || !effectiveSelectedCircleId) {
       return;
     }
+    const found = circlesList.some((item) => item.id === effectiveSelectedCircleId);
+    setUnauthorizedCircleRequested(!found);
+  }, [route, isCirclesLoading, effectiveSelectedCircleId, circlesList]);
 
-    await submitJson("/api/goals", "POST", {
-      payload: {
-        category: "QURAN",
-        period: "daily",
-        targetAmount: safePages,
-        type: "PAGES",
-      },
-    });
+  const parseCircleApiError = async (response: Response, fallback: string) => {
+    const body = (await response.json().catch(() => ({}))) as { message?: string };
+    return new Error(body.message || fallback);
   };
 
-  const handleSelectCircleCode = async (codeOrName: string, displayTitle?: string) => {
-    const cleanedId = normalizeCircleId(codeOrName);
-    setCircleId(cleanedId);
-    setCircleNameHint(displayTitle ?? "");
-    try {
-      localStorage.setItem(STORAGE_KEYS.circleId, cleanedId);
-    } catch {
-      // Ignore
-    }
-
-    const synced = await postCircleAction(cleanedId, {
-      action: "create-circle",
-      circleName: displayTitle,
-      organizer: participantName.trim() || "Circle Organizer",
+  const handleCreatePrivateCircle = async (payload: {
+    name: string;
+    description: string;
+    type: CircleType;
+    learningObjective: LearningObjective;
+    goalLabel: string;
+    targetDate: string | null;
+    displayName: string;
+    shareProgress: boolean;
+  }): Promise<AuthorizedCircleView> => {
+    const response = await fetch("/api/circles", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
     });
-
-    const finalCircle =
-      synced ?? createOpenKhatamCircle(cleanedId, displayTitle, participantName);
-    persistCircle(finalCircle);
-
-    if (typeof window !== "undefined") {
-      const nextUrl = new URL(window.location.href);
-      nextUrl.searchParams.set("circle", finalCircle.id);
-      nextUrl.searchParams.set("name", finalCircle.name);
-      window.history.replaceState({}, "", nextUrl.toString());
+    if (!response.ok) {
+      throw await parseCircleApiError(response, "Unable to create circle.");
     }
-    pushNotice(
-      `Joined synced Khatam Circle "${finalCircle.name}" (code: ${finalCircle.id})!`,
-      "success",
+    const result = (await response.json()) as { ok: boolean; circle: AuthorizedCircleView };
+    await mutateCirclesList();
+    setUnauthorizedCircleRequested(false);
+    return result.circle;
+  };
+
+  const handleLookupCircleInvite = async (code: string): Promise<PublicInvitePreview> => {
+    const response = await fetch(
+      `/api/circles/invite/${encodeURIComponent(code.trim())}`,
+      { credentials: "include", cache: "no-store" },
     );
+    if (!response.ok) {
+      throw await parseCircleApiError(response, "Invitation code is invalid.");
+    }
+    const result = (await response.json()) as { ok: boolean; preview: PublicInvitePreview };
+    return result.preview;
+  };
+
+  const handleJoinCircleInvite = async (payload: {
+    code: string;
+    displayName: string;
+    shareProgress: boolean;
+  }): Promise<{ circle: AuthorizedCircleView; alreadyMember: boolean }> => {
+    const response = await fetch("/api/circles/join", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      throw await parseCircleApiError(response, "Unable to join this circle.");
+    }
+    const result = (await response.json()) as {
+      ok: boolean;
+      circle: AuthorizedCircleView;
+      alreadyMember: boolean;
+    };
+    await mutateCirclesList();
+    setInviteCodeFromUrl("");
+    setUnauthorizedCircleRequested(false);
+    return { circle: result.circle, alreadyMember: Boolean(result.alreadyMember) };
+  };
+
+  const handleMutatePrivateCircle = async (
+    targetCircleId: string,
+    body: Record<string, unknown>,
+  ): Promise<{
+    circle: AuthorizedCircleView | null;
+    deleted: boolean;
+    left: boolean;
+    khatamEventId: string | null;
+    oasisAwardEligible: boolean;
+  }> => {
+    const response = await fetch(`/api/circles/${encodeURIComponent(targetCircleId)}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw await parseCircleApiError(response, "Could not update circle.");
+    }
+    const result = (await response.json()) as {
+      ok: boolean;
+      circle: AuthorizedCircleView | null;
+      deleted: boolean;
+      left: boolean;
+      khatamEventId: string | null;
+      oasisAwardEligible: boolean;
+    };
+
+    if (
+      body.action === "khatam-complete" &&
+      result.oasisAwardEligible &&
+      result.khatamEventId
+    ) {
+      const juzNumber = Number(body.juzNumber) || 1;
+      logReadingSessionIfSignedIn(getJuzStartChapterId(juzNumber), 1);
+      awardOasisEvent(
+        {
+          eventId: result.khatamEventId,
+          category: "khatam",
+          meaningfulUnits: 1,
+          summaryLabel: `Juz ${juzNumber} completed`,
+        },
+        `Juz ${juzNumber} completed (+3 daily Oasis drops).`,
+        true,
+      );
+    }
+
+    await mutateCirclesList();
+    return {
+      circle: result.circle,
+      deleted: Boolean(result.deleted),
+      left: Boolean(result.left),
+      khatamEventId: result.khatamEventId ?? null,
+      oasisAwardEligible: Boolean(result.oasisAwardEligible),
+    };
+  };
+
+  const handleOpenJuzInStudio = (startChapterId: number, juzNumber: number) => {
+    setActiveHifzChapterId(startChapterId);
+    pushNotice(`Opened Juz ${juzNumber} in Hifz Studio.`, "success");
+    router.push("/", { scroll: false });
   };
 
   const authAction = getAuthActionView(data ?? null);
@@ -1119,37 +1060,6 @@ export default function StarterShell() {
     fetchJson,
     { keepPreviousData: true, revalidateOnFocus: false },
   );
-
-  const {
-    data: circleApiData,
-    isValidating: isSyncingCircle,
-    mutate: mutateCircle,
-  } = useSWR<{
-    ok: boolean;
-    persistence: "redis" | "file" | "memory";
-    circle: KhatamCircleState;
-  }>(
-    route === "circles"
-      ? `/api/circles/${encodeURIComponent(circleId)}${
-          circleNameHint ? `?name=${encodeURIComponent(circleNameHint)}` : ""
-        }`
-      : null,
-    fetchJson,
-    { refreshInterval: 6000 },
-  );
-
-  const activeCircle = circleApiData?.circle ?? circle;
-
-  useEffect(() => {
-    if (circleApiData?.circle) {
-      setCircle(circleApiData.circle);
-      try {
-        localStorage.setItem(STORAGE_KEYS.circle, JSON.stringify(circleApiData.circle));
-      } catch {
-        // Ignore
-      }
-    }
-  }, [circleApiData?.circle]);
 
   const {
     data: readerData,
@@ -1312,11 +1222,39 @@ export default function StarterShell() {
   const activeSurahTitle =
     RAMADAN_HIFZ_PRESETS.find((p) => p.chapterId === activeHifzChapterId)?.title ??
     `Surah ${activeHifzChapterId}`;
-  const circleStats = getCircleStats(activeCircle);
-  const khatamPlan = useMemo(
-    () => computeKhatamGoalPlan(activeCircle, participantName, khatamTargetDays),
-    [activeCircle, participantName, khatamTargetDays],
+  const circlesSummary = useMemo(
+    () => circlesList.map(toCircleTodayCommitment),
+    [circlesList],
   );
+  const myKhatamCompletedTotal = useMemo(
+    () =>
+      circlesList.reduce((acc, item) => acc + item.stats.myCompletedJuzCount, 0),
+    [circlesList],
+  );
+  const directedJuzNumber = useMemo(() => {
+    for (const item of circlesList) {
+      if (item.type === "khatam" && item.stats.myAssignedJuz.length > 0) {
+        return item.stats.myAssignedJuz[0] ?? null;
+      }
+    }
+    return null;
+  }, [circlesList]);
+  const mySharedSnapshot: SharedProgressSnapshot = useMemo(() => {
+    const todaySummary = selectTodayActivity(oasisState);
+    const activeWeekDays = new Set(
+      oasisState.activityLedger
+        .slice(-30)
+        .filter((e) => e.meaningfulUnits > 0)
+        .map((e) => e.localDate),
+    ).size;
+    return {
+      dateKey: oasisState.today.date,
+      qualifiedToday: todaySummary.hadActiveActivityToday,
+      completedDaysThisWeek: Math.min(7, activeWeekDays),
+      focusAreaLabel: activeSurahTitle,
+      updatedAt: oasisState.today.date,
+    };
+  }, [oasisState, activeSurahTitle]);
 
   const renderReader = () => (
     <>
@@ -1652,6 +1590,7 @@ export default function StarterShell() {
           activeChapterId={activeHifzChapterId}
           lastStudied={lastStudied}
           plan={dailyPlan}
+          circlesSummary={circlesSummary}
           theme={theme}
           isLoggedIn={Boolean(data?.isLoggedIn)}
           onChangeProfile={(prof) => regenerateDailyPlan(prof, dailyPlan.budgetMinutes)}
@@ -1749,7 +1688,7 @@ export default function StarterShell() {
               waterPulseKey={waterPulseKey}
               masteredAyahs={masteredCount}
               activeSurahTitle={activeSurahTitle}
-              circleJuzCompleted={circleStats.completed}
+              circleJuzCompleted={myKhatamCompletedTotal}
               fullscreen={showFullscreenSanctuary}
               onFullscreenChange={setShellFocusMode}
               onSelectDhikrPhrase={handleSelectDhikrPhrase}
@@ -1780,91 +1719,48 @@ export default function StarterShell() {
 
     if (route === "circles") {
       return (
-        <div className={styles.studioStack}>
-          <div className={styles.segmentedRow}>
-            <button
-              type="button"
-              onClick={() => setCirclesTab("rooms")}
-              className={`${styles.segBtn} ${
-                circlesTab === "rooms" ? styles.segBtnActive : ""
-              }`}
-            >
-              Friend Rooms &amp; Competitions
-            </button>
-            <button
-              type="button"
-              onClick={() => setCirclesTab("khatam")}
-              className={`${styles.segBtn} ${
-                circlesTab === "khatam" ? styles.segBtnActive : ""
-              }`}
-            >
-              30-Juz Khatam Circle
-            </button>
-          </div>
-
-          {circlesTab === "rooms" ? (
-            <SafhRoomsView
-              roomId={roomId}
-              onChangeRoomId={(nextId) => {
-                const cleaned = normalizeRoomId(nextId);
-                setRoomId(cleaned);
-                try {
-                  localStorage.setItem(STORAGE_KEYS.roomId, cleaned);
-                } catch {
-                  // Ignore
-                }
-              }}
-              participantName={participantName}
-              onChangeParticipantName={(val) => {
-                setParticipantName(val);
-                try {
-                  localStorage.setItem(STORAGE_KEYS.participant, val);
-                } catch {
-                  // Ignore
-                }
-              }}
-              activeSurahTitle={activeSurahTitle}
-              ayahsMastered={masteredCount}
-              totalDrops={totalDrops}
-              treesPlanted={treesPlanted}
-              streakDays={oasisState.activityStreak.current}
-              examAccuracy={examAccuracy}
-              onOpenHifzStudio={(chId) => {
-                if (chId) setActiveHifzChapterId(chId);
-                router.push("/", { scroll: false });
-              }}
-              onNotice={pushNotice}
-              stylesMap={styles}
-            />
-          ) : (
-            <SafhCirclesView
-              circle={activeCircle}
-              persistence={circleApiData?.persistence ?? "file"}
-              isSyncingCircle={isSyncingCircle}
-              participantName={participantName}
-              targetDays={khatamTargetDays}
-              isLoggedIn={Boolean(data?.isLoggedIn)}
-              syncedGoalRows={goalRows}
-              onChangeTargetDays={handleChangeKhatamTargetDays}
-              onChangeParticipantName={(val) => {
-                setParticipantName(val);
-                try {
-                  localStorage.setItem(STORAGE_KEYS.participant, val);
-                } catch {
-                  // Ignore
-                }
-              }}
-              onSelectCircleCode={handleSelectCircleCode}
-              onClaimJuz={handleClaimJuz}
-              onCompleteJuz={handleCompleteJuz}
-              onReleaseJuz={handleReleaseJuz}
-              onOpenJuzInStudio={handleOpenJuzInStudio}
-              onSyncKhatamGoal={handleSyncKhatamGoal}
-              onNotice={pushNotice}
-              stylesMap={styles}
-            />
-          )}
-        </div>
+        <CirclesWorkspace
+          circles={circlesList}
+          selectedCircleId={effectiveSelectedCircleId}
+          isLoading={isCirclesLoading}
+          loadError={
+            circlesListError
+              ? getErrorMessage(circlesListError, "Could not load your circles.")
+              : null
+          }
+          persistence={circlesListData?.persistence ?? "file"}
+          persistenceAvailable={circlesListData?.persistenceAvailable ?? true}
+          defaultDisplayName={
+            circlesListData?.actor?.defaultDisplayName ||
+            (participantName && participantName !== "Guest Memorizer"
+              ? participantName
+              : "Learner")
+          }
+          mySharedSnapshot={mySharedSnapshot}
+          initialInviteCode={inviteCodeFromUrl}
+          unauthorizedCircleRequested={unauthorizedCircleRequested}
+          onSelectCircle={(nextCircleId) => {
+            setSelectedCircleId(nextCircleId);
+            setUnauthorizedCircleRequested(false);
+            if (nextCircleId) {
+              router.push(`/circles/${encodeURIComponent(nextCircleId)}`, {
+                scroll: false,
+              });
+            } else {
+              router.push("/circles", { scroll: false });
+            }
+          }}
+          onRefresh={async () => {
+            await mutateCirclesList();
+          }}
+          onCreateCircle={handleCreatePrivateCircle}
+          onLookupInvite={handleLookupCircleInvite}
+          onJoinInvite={handleJoinCircleInvite}
+          onMutateCircle={handleMutatePrivateCircle}
+          onOpenJuzInStudio={handleOpenJuzInStudio}
+          onOpenHifzStudio={() => router.push("/", { scroll: false })}
+          onNotice={pushNotice}
+        />
       );
     }
 
@@ -1909,7 +1805,7 @@ export default function StarterShell() {
         totalDrops={totalDrops}
         treesPlanted={treesPlanted}
         streakDays={oasisState.activityStreak.current}
-        directedJuzNumber={khatamPlan.directedJuz?.juz ?? null}
+        directedJuzNumber={directedJuzNumber}
         isLoggedIn={Boolean(data?.isLoggedIn)}
         remoteNotes={data?.notes?.items ?? []}
         isQuietCanvas={shellFocusMode}

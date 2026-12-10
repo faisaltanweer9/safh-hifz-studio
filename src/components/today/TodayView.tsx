@@ -4,6 +4,7 @@ import Link from "next/link";
 import React, { useMemo } from "react";
 import { ArrowRight } from "lucide-react";
 
+import type { CircleTodayCommitment } from "@/lib/circles/types";
 import type { VerseReviewRecord } from "@/lib/hifz-engine";
 import type { PracticeSkillSelection } from "@/lib/hifz-exam";
 import type { OasisStateV3 } from "@/lib/oasis/types";
@@ -22,6 +23,7 @@ interface TodayViewProps {
   activeChapterId: number;
   lastStudied: { chapterId: number; nameSimple: string; verseNumber: number } | null;
   plan: DailyPlanState;
+  circlesSummary?: CircleTodayCommitment[];
   theme: "dark" | "light";
   isLoggedIn: boolean;
   onChangeProfile: (next: LearnerProfileId) => void;
@@ -44,6 +46,7 @@ export default function TodayView({
   activeChapterId,
   lastStudied,
   plan,
+  circlesSummary = [],
   theme,
   isLoggedIn,
   onChangeProfile,
@@ -128,6 +131,68 @@ export default function TodayView({
               </div>
             </div>
           </section>
+
+          {circlesSummary.length > 0 ? (
+            <section className={s.sectionPanel} aria-label="Circles commitments">
+              <div className={s.sectionHeader}>
+                <span className={s.sectionEyebrow}>Your Circles</span>
+                <Link href="/circles" className={s.secondaryBtn}>
+                  <span>All Circles</span>
+                  <ArrowRight size={14} />
+                </Link>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {circlesSummary.slice(0, 3).map((item) => (
+                  <div
+                    key={item.circleId}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      flexWrap: "wrap",
+                      paddingTop: 8,
+                      borderTop: "1px solid var(--border-subtle)",
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 500, color: "var(--text-primary)", fontSize: "0.9rem" }}>
+                        {item.circleName}
+                      </div>
+                      <div className={s.metricLabel}>
+                        {item.circleType === "khatam"
+                          ? item.myNextAssignedJuz !== null
+                            ? `Assigned: Juz ${item.myNextAssignedJuz} · ${item.khatamCompletedCount}/30 round done`
+                            : `${item.khatamCompletedCount}/30 Juz completed in round`
+                          : item.goalLabel}
+                      </div>
+                    </div>
+
+                    {item.circleType === "khatam" &&
+                    item.myNextAssignedJuz !== null &&
+                    item.myAssignedStartChapterId !== null ? (
+                      <button
+                        type="button"
+                        className={s.secondaryBtn}
+                        onClick={() => onResumeStudio(item.myAssignedStartChapterId!, 1)}
+                      >
+                        <span>Open Juz {item.myNextAssignedJuz}</span>
+                        <ArrowRight size={13} />
+                      </button>
+                    ) : (
+                      <Link
+                        href={`/circles/${encodeURIComponent(item.circleId)}`}
+                        className={s.secondaryBtn}
+                      >
+                        <span>Open</span>
+                        <ArrowRight size={13} />
+                      </Link>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
       </div>
     </div>

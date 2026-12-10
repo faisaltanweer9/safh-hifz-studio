@@ -160,8 +160,13 @@ export function buildHadithReadEventId(dateKey: string, verseKey: string): strin
   return `hadith:${dateKey}:${verseKey}`;
 }
 
-export function buildKhatamJuzEventId(circleId: string, juzNumber: number): string {
-  return `khatam:${circleId}:juz-${juzNumber}`;
+export function buildKhatamJuzEventId(
+  circleId: string,
+  juzNumber: number,
+  roundId = "round-1",
+  actorId = "local",
+): string {
+  return `khatam:${circleId}:${roundId}:${actorId}:juz-${juzNumber}`;
 }
 
 export function buildDhikrCycleEventId(cycleIndex: number): string {

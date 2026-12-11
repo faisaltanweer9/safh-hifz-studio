@@ -530,6 +530,17 @@ export default function SafhHifzStudio({
     translationFontRem,
   ]);
 
+  // Sync late deep-link or resume verse navigation updates into the active verse cursor
+  useEffect(() => {
+    if (!initialVerseNumber || initialVerseNumber < 1) return;
+    pendingResumeVerseRef.current = initialVerseNumber;
+    if (verses.length > 0) {
+      const idx = Math.max(0, Math.min(verses.length - 1, initialVerseNumber - 1));
+      setActiveVerseIndex(idx);
+      pendingResumeVerseRef.current = null;
+    }
+  }, [initialVerseNumber, verses.length]);
+
   // Reset chapter-specific cursors cleanly on actual Surah switch
   useEffect(() => {
     const isInitialSameChapter = prevChapterIdRef.current === activeChapterId;
@@ -1528,6 +1539,17 @@ export default function SafhHifzStudio({
                         title={hint}
                         aria-selected={recallLevel === key}
                         onClick={() => {
+                          if (
+                            activeVerse &&
+                            (didModeProvideAssistance(recallLevel) ||
+                              didModeProvideAssistance(key) ||
+                              revealedKeys[activeVerse.verseKey])
+                          ) {
+                            setAssistedKeys((prev) => ({
+                              ...prev,
+                              [activeVerse.verseKey]: true,
+                            }));
+                          }
                           setRecallLevel(key);
                           setRevealedKeys({});
                         }}
@@ -2134,6 +2156,9 @@ export default function SafhHifzStudio({
                       reviewRecord={review}
                       hasNextAyah={actualIndex < verses.length - 1}
                       onSwitchToRecall={() => {
+                        if (didModeProvideAssistance(recallLevel) || revealed) {
+                          setAssistedKeys((prev) => ({ ...prev, [verse.verseKey]: true }));
+                        }
                         setRecallLevel("blindfold");
                         setRevealedKeys({});
                         setActiveVerseIndex(actualIndex);

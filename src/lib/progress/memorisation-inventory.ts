@@ -771,3 +771,45 @@ export function recordPortionRevisionAssessment(
   };
   return [entry, ...existing].slice(0, 100);
 }
+
+/**
+ * Selects the latest continuous portion assessments that are either due for revision
+ * or flagged for follow-up ("again" / "hard"), without manufacturing per-ayah mastery.
+ */
+export function getRecommendedPortionsFromLogs(
+  logs: PortionRevisionAssessmentRecord[],
+  nowMs = Date.now(),
+): PortionRevisionAssessmentRecord[] {
+  if (!Array.isArray(logs) || logs.length === 0) return [];
+  const latestByPortion = new Map<string, PortionRevisionAssessmentRecord>();
+  const sortedNewestFirst = [...logs].sort((a, b) =>
+    b.reviewedAt.localeCompare(a.reviewedAt),
+  );
+  for (const entry of sortedNewestFirst) {
+    if (!latestByPortion.has(entry.portionKey)) {
+      latestByPortion.set(entry.portionKey, entry);
+    }
+  }
+
+  const urgencyRank = (rating: ReviewRating): number => {
+    if (rating === "again") return 0;
+    if (rating === "hard") return 1;
+    if (rating === "good") return 2;
+    return 3;
+  };
+
+  return Array.from(latestByPortion.values())
+    .filter((entry) => {
+      const dueMs = new Date(entry.recommendedNextReviewAt).getTime();
+      const isDue = Number.isFinite(dueMs) && dueMs <= nowMs;
+      return isDue || entry.selfAssessment === "again" || entry.selfAssessment === "hard";
+    })
+    .sort((a, b) => {
+      const aDue = new Date(a.recommendedNextReviewAt).getTime() <= nowMs ? 0 : 1;
+      const bDue = new Date(b.recommendedNextReviewAt).getTime() <= nowMs ? 0 : 1;
+      if (aDue !== bDue) return aDue - bDue;
+      const rankDiff = urgencyRank(a.selfAssessment) - urgencyRank(b.selfAssessment);
+      if (rankDiff !== 0) return rankDiff;
+      return a.recommendedNextReviewAt.localeCompare(b.recommendedNextReviewAt);
+    });
+}

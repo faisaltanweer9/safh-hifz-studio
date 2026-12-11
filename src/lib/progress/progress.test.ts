@@ -211,4 +211,40 @@ describe("Volume 05 Today & Personal Progress", () => {
     expect(sabaqItem?.status).toBe("completed");
     expect(listenItem?.status).toBe("completed");
   });
+
+  it("prioritizes due or struggled continuous portion assessments in Adaptive Daily Plan without fabricating ayah mastery", () => {
+    const portionPlan = buildAdaptiveDailyPlan({
+      date: "2026-12-10",
+      profile: "active-hifz",
+      budgetMinutes: 20,
+      activeChapterId: 67,
+      reviews: {},
+      portionLogs: [
+        {
+          id: "portion-test-1",
+          portionKey: "surah:78:1-40",
+          portionLabel: "78. An-Naba (All 40 ayahs)",
+          chapterId: 78,
+          startVerse: 1,
+          endVerse: 40,
+          verseCount: 40,
+          recallMode: "blindfold",
+          assisted: false,
+          selfAssessment: "hard",
+          mistakeVerseKeys: ["78:18"],
+          reviewedAt: "2026-12-09T10:00:00Z",
+          recommendedNextReviewAt: "2026-12-12T10:00:00Z",
+          recommendedDays: 3,
+        },
+      ],
+      nowMs: DAY_1.getTime(),
+    });
+
+    const manzilTask = portionPlan.items.find((item) => item.category === "manzil");
+    expect(manzilTask).toBeDefined();
+    expect(manzilTask?.targetRoute).toBe("/revision");
+    expect(manzilTask?.targetChapterId).toBe(78);
+    expect(manzilTask?.title).toContain("An-Naba");
+    expect(classifyQuranCoverageTiers({}, DAY_1.getTime()).retained).toBe(0);
+  });
 });

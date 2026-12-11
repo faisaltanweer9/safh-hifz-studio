@@ -44,6 +44,7 @@ import {
   addDeclaredPortion,
   createEmptyInventoryState,
   loadMemorisationInventory,
+  loadPortionRevisionLogs,
   MEMORISATION_INVENTORY_KEY,
   saveMemorisationInventory,
   type MemorisationInventoryState,
@@ -372,6 +373,7 @@ export default function StarterShell() {
             activeChapterId: hydratedLast?.chapterId ?? activeHifzChapterId,
             lastStudied: hydratedLast,
             reviews: savedReviews ? (JSON.parse(savedReviews) as Record<string, VerseReviewRecord>) : {},
+            portionLogs: loadPortionRevisionLogs(),
           });
           setDailyPlan(freshPlan);
           localStorage.setItem(DAILY_PLAN_STORAGE_KEY, JSON.stringify(freshPlan));
@@ -384,6 +386,7 @@ export default function StarterShell() {
           activeChapterId: hydratedLast?.chapterId ?? activeHifzChapterId,
           lastStudied: hydratedLast,
           reviews: savedReviews ? (JSON.parse(savedReviews) as Record<string, VerseReviewRecord>) : {},
+          portionLogs: loadPortionRevisionLogs(),
         });
         setDailyPlan(initialPlan);
       }
@@ -396,9 +399,9 @@ export default function StarterShell() {
         if (oasisTab === "dhikr" || oasisTab === "forest" || oasisTab === "journey") {
           setOasisInitialTab(oasisTab);
         }
-      } else if (window.location.pathname === "/") {
-        const deepChapter = Number(searchParams.get("chapter"));
-        const deepVerse = Number(searchParams.get("verse"));
+      } else if (window.location.pathname === "/" || window.location.pathname === "/hifz") {
+        const deepChapter = Number(searchParams.get("chapter") ?? searchParams.get("surah"));
+        const deepVerse = Number(searchParams.get("verse") ?? searchParams.get("ayah"));
         const deepJuz = Number(searchParams.get("juz"));
         const viewParam = searchParams.get("view");
         if ((deepChapter >= 1 && deepChapter <= 114) || viewParam === "hifz" || (deepJuz >= 1 && deepJuz <= 30)) {
@@ -410,7 +413,9 @@ export default function StarterShell() {
           if (deepVerse >= 1) {
             setResumeTargetVerse(deepVerse);
           }
-          router.replace(`/hifz${window.location.search}`);
+          if (window.location.pathname === "/") {
+            router.replace(`/hifz${window.location.search}`);
+          }
         }
       }
       const urlInvite = searchParams.get("invite")?.trim();
@@ -448,14 +453,35 @@ export default function StarterShell() {
   }, []);
 
   useEffect(() => {
-    if (route === "oasis" && typeof window !== "undefined") {
-      const tabParam = new URLSearchParams(window.location.search).get("tab");
-      if (tabParam === "analytics") {
-        router.replace("/progress#quran-coverage");
-        return;
-      }
-      if (tabParam === "dhikr" || tabParam === "forest" || tabParam === "journey") {
-        setOasisInitialTab(tabParam);
+    if (typeof window !== "undefined") {
+      const searchParams = new URLSearchParams(window.location.search);
+      if (route === "oasis") {
+        const tabParam = searchParams.get("tab");
+        if (tabParam === "analytics") {
+          router.replace("/progress#quran-coverage");
+          return;
+        }
+        if (tabParam === "dhikr" || tabParam === "forest" || tabParam === "journey") {
+          setOasisInitialTab(tabParam);
+        }
+      } else if (route === "hifz" || route === "today") {
+        const deepChapter = Number(searchParams.get("chapter") ?? searchParams.get("surah"));
+        const deepVerse = Number(searchParams.get("verse") ?? searchParams.get("ayah"));
+        const deepJuz = Number(searchParams.get("juz"));
+        const viewParam = searchParams.get("view");
+        if ((deepChapter >= 1 && deepChapter <= 114) || viewParam === "hifz" || (deepJuz >= 1 && deepJuz <= 30)) {
+          if (deepChapter >= 1 && deepChapter <= 114) {
+            setActiveHifzChapterId(deepChapter);
+          } else if (deepJuz >= 1 && deepJuz <= 30) {
+            setActiveHifzChapterId(getJuzStartChapterId(deepJuz));
+          }
+          if (deepVerse >= 1) {
+            setResumeTargetVerse(deepVerse);
+          }
+          if (route === "today" && window.location.pathname === "/") {
+            router.replace(`/hifz${window.location.search}`);
+          }
+        }
       }
     }
     if (route !== "oasis" && route !== "exam" && route !== "hifz" && route !== "reader") {
@@ -585,6 +611,7 @@ export default function StarterShell() {
       activeChapterId: activeHifzChapterId,
       lastStudied,
       reviews,
+      portionLogs: loadPortionRevisionLogs(),
       preserveEditsFrom: dailyPlan,
     });
     persistDailyPlan(next);

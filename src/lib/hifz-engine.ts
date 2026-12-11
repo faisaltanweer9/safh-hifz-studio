@@ -116,9 +116,9 @@ export const TRANSLATION_OPTIONS = [
 ] as const;
 
 export const RAMADAN_HIFZ_PRESETS = [
-  { chapterId: 67, title: "Al-Mulk", subtitle: "30 ayahs · Nightly Sunnah", tag: "Most Popular" },
-  { chapterId: 18, title: "Al-Kahf", subtitle: "First 10 ayahs · Friday Shield", tag: "Ramadan Goal" },
-  { chapterId: 36, title: "Ya-Sin", subtitle: "83 ayahs · Heart of Quran", tag: "Heart" },
+  { chapterId: 67, title: "Al-Mulk", subtitle: "30 ayahs · Nightly Recitation", tag: "Most Popular" },
+  { chapterId: 18, title: "Al-Kahf", subtitle: "First 10 ayahs · Sahih Muslim 809", tag: "Ramadan Goal" },
+  { chapterId: 36, title: "Ya-Sin", subtitle: "83 ayahs · Makkan Surah", tag: "Makkan" },
   { chapterId: 55, title: "Ar-Rahman", subtitle: "78 ayahs · Mutashabihat Guard", tag: "Rhythm" },
   { chapterId: 78, title: "An-Naba", subtitle: "40 ayahs · Juz 'Amma Opener", tag: "Juz 30" },
   { chapterId: 1, title: "Al-Fatihah", subtitle: "7 ayahs · Pillar of Salah", tag: "Foundation" },

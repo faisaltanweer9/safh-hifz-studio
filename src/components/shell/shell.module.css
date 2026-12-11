@@ -899,7 +899,9 @@
   }
 
   .mainContainerWithDock {
-    padding-bottom: calc(168px + env(safe-area-inset-bottom));
+    padding-bottom: calc(
+      168px + var(--safh-mobile-dock-extra, 0px) + env(safe-area-inset-bottom)
+    );
   }
 
   .mainContainerFocus {
@@ -985,6 +987,8 @@
   }
 
   .mainContainerWithDock {
-    padding-bottom: calc(168px + env(safe-area-inset-bottom));
+    padding-bottom: calc(
+      168px + var(--safh-mobile-dock-extra, 0px) + env(safe-area-inset-bottom)
+    );
   }
 }

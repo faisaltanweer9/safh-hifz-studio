@@ -45,6 +45,7 @@ import {
   buildRevisionSessionTargets,
   computeRevisionOverviewCounts,
   getJuzVerseSegments,
+  getRecommendedPortionsFromLogs,
   loadPortionRevisionLogs,
   loadRevisionPreferences,
   recordPortionRevisionAssessment,
@@ -220,6 +221,11 @@ export default function RevisionWorkspace({
         prefs: revPrefs,
       }),
     [reviews, inventory, targetedTasks, revPrefs],
+  );
+
+  const recommendedPortions = useMemo(
+    () => getRecommendedPortionsFromLogs(portionLogs),
+    [portionLogs],
   );
 
   const previewQueue = useMemo(() => {
@@ -1100,9 +1106,10 @@ export default function RevisionWorkspace({
                   type="button"
                   title={item.hint}
                   onClick={() => {
+                    const prevWasAssisted = didModeProvideAssistance(recallLevel) || revealed;
                     setRecallLevel(item.id);
                     setRevealed(item.id === "visible");
-                    if (didModeProvideAssistance(item.id)) {
+                    if (prevWasAssisted || didModeProvideAssistance(item.id)) {
                       setAssistedInVerse(true);
                     }
                   }}
@@ -1659,6 +1666,55 @@ export default function RevisionWorkspace({
 
               {(activeTab === "manzil" || activeTab === "custom") && portionLogs.length > 0 ? (
                 <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border-subtle)" }}>
+                  {recommendedPortions[0] ? (
+                    <div
+                      className={r.inventoryRow}
+                      style={{ marginBottom: 10, borderColor: "var(--accent)" }}
+                    >
+                      <div>
+                        <span className={r.eyebrow}>Recommended Follow-up Portion</span>
+                        <div>
+                          <strong style={{ color: "var(--text-primary)", fontSize: "0.9rem" }}>
+                            {recommendedPortions[0].portionLabel}
+                          </strong>
+                        </div>
+                        <div className={r.metricHint}>
+                          Prior pass rated {getReviewChoiceLabel(recommendedPortions[0].selfAssessment)} · Next pass:{" "}
+                          {formatReviewDueDate(
+                            recommendedPortions[0].recommendedNextReviewAt,
+                            recommendedPortions[0].recommendedDays,
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const entry = recommendedPortions[0]!;
+                          startContinuousSession(
+                            buildContinuousPortionSelection(
+                              entry.juzNumber
+                                ? {
+                                    kind: "juz",
+                                    juzNumber: entry.juzNumber,
+                                    chapterId: entry.chapterId,
+                                  }
+                                : {
+                                    kind: "surah",
+                                    chapterId: entry.chapterId,
+                                    startVerse: entry.startVerse,
+                                    endVerse: entry.endVerse,
+                                  },
+                            ),
+                            entry.recallMode,
+                          );
+                        }}
+                        className={r.primaryBtn}
+                      >
+                        <RotateCcw size={14} />
+                        <span>Start Recommended Pass</span>
+                      </button>
+                    </div>
+                  ) : null}
                   <span className={r.eyebrow}>Recent Portion Assessments</span>
                   <div className={r.inventoryList} style={{ marginTop: 8 }}>
                     {portionLogs.slice(0, 4).map((entry) => (

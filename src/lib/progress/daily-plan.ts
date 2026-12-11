@@ -1,6 +1,10 @@
 import { QURAN_SURAH_META } from "@/lib/hifz-analytics";
 import type { VerseReviewRecord } from "@/lib/hifz-engine";
 import type { PracticeSkillSelection } from "@/lib/hifz-exam";
+import {
+  getRecommendedPortionsFromLogs,
+  type PortionRevisionAssessmentRecord,
+} from "@/lib/progress/memorisation-inventory";
 
 export type LearnerProfileId = "reader" | "beginner" | "active-hifz" | "hafiz";
 export type DailyDurationPreset = 5 | 15 | 30;
@@ -79,12 +83,14 @@ export function buildAdaptiveDailyPlan(input: {
   activeChapterId: number;
   lastStudied?: { chapterId: number; verseNumber: number; nameSimple?: string } | null;
   reviews: Record<string, VerseReviewRecord>;
+  portionLogs?: PortionRevisionAssessmentRecord[];
   preserveEditsFrom?: DailyPlanState | null;
   nowMs?: number;
 }): DailyPlanState {
   const nowMs = input.nowMs ?? Date.now();
   const safeBudget = Math.max(5, Math.min(90, Math.round(input.budgetMinutes || 15)));
   const allReviews = Object.values(input.reviews);
+  const recommendedPortions = getRecommendedPortionsFromLogs(input.portionLogs ?? [], nowMs);
 
   const dueRecords = allReviews
     .filter((r) => new Date(r.dueAt).getTime() <= nowMs)
@@ -126,27 +132,54 @@ export function buildAdaptiveDailyPlan(input: {
     allocated += mins;
   }
 
-  // 2. Older Retention (Manzil) for Hafiz / Active Hifz when budget & records allow
+  // 2. Older Retention (Manzil) & Due Continuous Portion Assessments
   if (
     allocated < safeBudget &&
     (input.profile === "hafiz" || input.profile === "active-hifz") &&
-    manzilRecords.length >= 3
+    (manzilRecords.length >= 3 || recommendedPortions.length > 0)
   ) {
-    const oldest = parseChapterVerse(manzilRecords[0]!.verseKey);
-    const ch = oldest?.chapterId ?? fallbackChapter;
-    const mins = Math.min(10, safeBudget - allocated);
-    items.push({
-      id: "plan-manzil",
-      category: "manzil",
-      title: `Manzil cycle · ${getSurahName(ch)}`,
-      subtitle: `${manzilRecords.length} retained ayahs ready for strengthening`,
-      estimatedMinutes: Math.max(3, mins),
-      status: "pending",
-      targetRoute: "/revision",
-      targetChapterId: ch,
-      targetVerseNumber: oldest?.verseNumber ?? 1,
-    });
-    allocated += mins;
+    const topPortion = recommendedPortions[0];
+    const prioritizePortion =
+      topPortion &&
+      (manzilRecords.length < 3 ||
+        topPortion.selfAssessment === "again" ||
+        topPortion.selfAssessment === "hard" ||
+        new Date(topPortion.recommendedNextReviewAt).getTime() <= nowMs);
+
+    if (prioritizePortion && topPortion) {
+      const mins = Math.min(12, Math.max(4, safeBudget - allocated));
+      items.push({
+        id: "plan-manzil",
+        category: "manzil",
+        title: `Revise portion · ${topPortion.portionLabel}`,
+        subtitle:
+          topPortion.mistakeVerseKeys.length > 0
+            ? `Continuous portion follow-up (${topPortion.mistakeVerseKeys.length} slip${topPortion.mistakeVerseKeys.length === 1 ? "" : "s"} flagged)`
+            : `Continuous portion review · due from your prior ${topPortion.selfAssessment === "mastered" ? "Easy" : topPortion.selfAssessment} assessment`,
+        estimatedMinutes: mins,
+        status: "pending",
+        targetRoute: "/revision",
+        targetChapterId: topPortion.chapterId,
+        targetVerseNumber: topPortion.startVerse,
+      });
+      allocated += mins;
+    } else if (manzilRecords.length >= 3) {
+      const oldest = parseChapterVerse(manzilRecords[0]!.verseKey);
+      const ch = oldest?.chapterId ?? fallbackChapter;
+      const mins = Math.min(10, safeBudget - allocated);
+      items.push({
+        id: "plan-manzil",
+        category: "manzil",
+        title: `Manzil cycle · ${getSurahName(ch)}`,
+        subtitle: `${manzilRecords.length} retained ayahs ready for strengthening`,
+        estimatedMinutes: Math.max(3, mins),
+        status: "pending",
+        targetRoute: "/revision",
+        targetChapterId: ch,
+        targetVerseNumber: oldest?.verseNumber ?? 1,
+      });
+      allocated += mins;
+    }
   }
 
   // 3. Quran Reading & Listening (core for Readers, gentle complement for others)

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronLeft,
@@ -96,6 +96,17 @@ export default function HifzAudioDock({
   onToggleRangeLoop,
 }: HifzAudioDockProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.style.setProperty(
+      "--safh-mobile-dock-extra",
+      settingsOpen ? "180px" : "0px",
+    );
+    return () => {
+      document.documentElement.style.setProperty("--safh-mobile-dock-extra", "0px");
+    };
+  }, [settingsOpen]);
 
   const isPlaying = audioStatus === "playing";
   const isLoadingAudio = audioStatus === "loading";

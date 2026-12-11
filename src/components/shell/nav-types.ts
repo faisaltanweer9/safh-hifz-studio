@@ -1,51 +1,154 @@
 import type { StarterRoute } from "@/lib/page-model";
 
-export type PrimaryWorkspaceKey = "today" | "home" | "exam" | "oasis" | "circles";
-export type SupportingToolKey =
+export type NavSectionGroupKey = "learning" | "growth" | "personal";
+
+export type NavItemKey =
+  | "today"
+  | "hifz"
+  | "exam"
+  | "oasis"
+  | "circles"
   | "progress"
-  | "feedback"
   | "library"
   | "goals"
   | "reflect"
-  | "settings";
+  | "settings"
+  | "feedback"
+  | "more";
 
-export interface PrimaryNavItem {
-  key: PrimaryWorkspaceKey;
+export interface NavDestinationItem {
+  key: NavItemKey;
   href: string;
   label: string;
-  mobileLabel: string;
-}
-
-export interface SupportingNavItem {
-  key: SupportingToolKey;
-  href: string;
-  label: string;
+  mobileLabel?: string;
   routeKey: StarterRoute;
+  matchRoutes?: StarterRoute[];
   requiresLogin?: boolean;
 }
 
-export const PRIMARY_WORKSPACE_NAV: PrimaryNavItem[] = [
-  { key: "today", href: "/today", label: "Today", mobileLabel: "Today" },
-  { key: "home", href: "/", label: "Hifz Studio", mobileLabel: "Hifz" },
-  { key: "exam", href: "/exam", label: "Memory Lab", mobileLabel: "Practice" },
-  { key: "oasis", href: "/oasis", label: "Jannah Oasis", mobileLabel: "Oasis" },
-  { key: "circles", href: "/circles", label: "Circles", mobileLabel: "Circles" },
+export interface DesktopNavSection {
+  id: NavSectionGroupKey;
+  label: string;
+  items: NavDestinationItem[];
+}
+
+export const DESKTOP_TODAY_ITEM: NavDestinationItem = {
+  key: "today",
+  href: "/",
+  label: "Today",
+  routeKey: "today",
+  matchRoutes: ["today", "home"],
+};
+
+export const DESKTOP_NAV_SECTIONS: DesktopNavSection[] = [
+  {
+    id: "learning",
+    label: "Learning",
+    items: [
+      { key: "hifz", href: "/hifz", label: "Hifz Studio", routeKey: "hifz" },
+      { key: "exam", href: "/exam", label: "Memory Lab", routeKey: "exam" },
+    ],
+  },
+  {
+    id: "growth",
+    label: "Growth",
+    items: [
+      { key: "oasis", href: "/oasis", label: "Jannah Oasis", routeKey: "oasis" },
+      { key: "circles", href: "/circles", label: "Circles", routeKey: "circles" },
+    ],
+  },
+  {
+    id: "personal",
+    label: "Personal",
+    items: [
+      { key: "progress", href: "/progress", label: "Progress", routeKey: "progress" },
+      { key: "library", href: "/library", label: "Library", routeKey: "library", requiresLogin: true },
+      { key: "goals", href: "/goals", label: "Goals", routeKey: "goals", requiresLogin: true },
+      { key: "reflect", href: "/reflect", label: "Reflections", routeKey: "reflect", requiresLogin: true },
+      { key: "settings", href: "/settings", label: "Settings", routeKey: "settings" },
+    ],
+  },
 ];
 
-export const SUPPORTING_TOOLS_NAV: SupportingNavItem[] = [
-  { key: "progress", href: "/progress", label: "Personal Progress", routeKey: "progress" },
-  { key: "feedback", href: "/feedback", label: "Share Feedback", routeKey: "feedback" },
-  { key: "library", href: "/library", label: "Library", routeKey: "library", requiresLogin: true },
-  { key: "goals", href: "/goals", label: "Goals", routeKey: "goals", requiresLogin: true },
-  { key: "reflect", href: "/reflect", label: "Reflections", routeKey: "reflect", requiresLogin: true },
-  { key: "settings", href: "/settings", label: "Settings", routeKey: "settings", requiresLogin: true },
+export const BETA_FEEDBACK_NAV_ITEM: NavDestinationItem = {
+  key: "feedback",
+  href: "/feedback",
+  label: "Share Feedback",
+  routeKey: "feedback",
+  matchRoutes: ["feedback", "feedback-research", "feedback-thanks"],
+};
+
+export const MOBILE_PRIMARY_TABS: Array<{
+  key: NavItemKey;
+  href: string | null;
+  label: string;
+  mobileLabel: string;
+  matchRoutes: StarterRoute[];
+}> = [
+  {
+    key: "today",
+    href: "/",
+    label: "Today",
+    mobileLabel: "Today",
+    matchRoutes: ["today", "home"],
+  },
+  {
+    key: "hifz",
+    href: "/hifz",
+    label: "Learn in Hifz Studio",
+    mobileLabel: "Learn",
+    matchRoutes: ["hifz", "reader"],
+  },
+  {
+    key: "exam",
+    href: "/exam",
+    label: "Memory Lab",
+    mobileLabel: "Practice",
+    matchRoutes: ["exam"],
+  },
+  {
+    key: "oasis",
+    href: "/oasis",
+    label: "Jannah Oasis",
+    mobileLabel: "Oasis",
+    matchRoutes: ["oasis"],
+  },
+  {
+    key: "more",
+    href: null,
+    label: "More tools & account",
+    mobileLabel: "More",
+    matchRoutes: [
+      "circles",
+      "progress",
+      "library",
+      "goals",
+      "reflect",
+      "settings",
+      "feedback",
+      "feedback-research",
+      "feedback-thanks",
+      "beta",
+      "search",
+    ],
+  },
 ];
+
+export const isNavItemActive = (
+  item: Pick<NavDestinationItem, "routeKey" | "matchRoutes">,
+  route: StarterRoute,
+): boolean => {
+  if (item.matchRoutes) {
+    return item.matchRoutes.includes(route);
+  }
+  return item.routeKey === route;
+};
 
 export interface AccountPanelState {
   isLoading: boolean;
   isLoggedIn: boolean;
   sessionSummary: string | null;
   showLogin: boolean;
-  showRefresh: boolean;
   showLogout: boolean;
+  showRefresh: boolean;
 }

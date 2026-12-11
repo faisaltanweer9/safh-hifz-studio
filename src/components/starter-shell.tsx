@@ -15,6 +15,7 @@ import FeedbackThanksView from "@/components/feedback/FeedbackThanksView";
 import FeedbackView from "@/components/feedback/FeedbackView";
 import ResearchSurveyView from "@/components/feedback/ResearchSurveyView";
 import PersonalProgressView from "@/components/progress/PersonalProgressView";
+import SettingsWorkspace from "@/components/settings/SettingsWorkspace";
 import SafhExamView from "@/components/SafhExamView";
 import SafhHifzStudio from "@/components/SafhHifzStudio";
 import SafhOasisView from "@/components/SafhOasisView";
@@ -36,6 +37,7 @@ import {
   type DailyPlanState,
   type LearnerProfileId,
 } from "@/lib/progress/daily-plan";
+import { classifyQuranCoverageTiers } from "@/lib/progress/progress-selectors";
 import {
   applyRewardEvent,
   commitOasisMutation,
@@ -147,7 +149,8 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
 };
 
 const getRouteFromPathname = (pathname: string): StarterRoute => {
-  if (pathname.startsWith("/today")) return "today";
+  if (pathname === "/" || pathname.startsWith("/today")) return "today";
+  if (pathname.startsWith("/hifz")) return "hifz";
   if (pathname.startsWith("/progress")) return "progress";
   if (pathname.startsWith("/exam")) return "exam";
   if (pathname.startsWith("/oasis")) return "oasis";
@@ -163,7 +166,7 @@ const getRouteFromPathname = (pathname: string): StarterRoute => {
   if (pathname.startsWith("/goals")) return "goals";
   if (pathname.startsWith("/reflect")) return "reflect";
   if (pathname.startsWith("/settings")) return "settings";
-  return "home";
+  return "today";
 };
 
 const STORAGE_KEYS = {
@@ -227,7 +230,6 @@ export default function StarterShell() {
   const [oasisState, setOasisState] = useState<OasisStateV3>(() => createFreshDailyState());
   const [waterPulseKey, setWaterPulseKey] = useState(0);
   const [streakDays, setStreakDays] = useState(0);
-  const [oasisTab, setOasisTab] = useState<"sanctuary" | "analytics">("sanctuary");
   const [activityLog, setActivityLog] = useState<Record<string, number>>({});
   const [selectedCircleId, setSelectedCircleId] = useState<string | null>(null);
   const [inviteCodeFromUrl, setInviteCodeFromUrl] = useState("");
@@ -351,8 +353,24 @@ export default function StarterShell() {
       }
 
       const searchParams = new URLSearchParams(window.location.search);
-      if (searchParams.get("tab") === "analytics") {
-        setOasisTab("analytics");
+      if (window.location.pathname === "/oasis" && searchParams.get("tab") === "analytics") {
+        router.replace("/progress");
+      } else if (window.location.pathname === "/") {
+        const deepChapter = Number(searchParams.get("chapter"));
+        const deepVerse = Number(searchParams.get("verse"));
+        const deepJuz = Number(searchParams.get("juz"));
+        const viewParam = searchParams.get("view");
+        if ((deepChapter >= 1 && deepChapter <= 114) || viewParam === "hifz" || (deepJuz >= 1 && deepJuz <= 30)) {
+          if (deepChapter >= 1 && deepChapter <= 114) {
+            setActiveHifzChapterId(deepChapter);
+          } else if (deepJuz >= 1 && deepJuz <= 30) {
+            setActiveHifzChapterId(getJuzStartChapterId(deepJuz));
+          }
+          if (deepVerse >= 1) {
+            setResumeTargetVerse(deepVerse);
+          }
+          router.replace(`/hifz${window.location.search}`);
+        }
       }
       const urlInvite = searchParams.get("invite")?.trim();
       const urlCircleId = searchParams.get("circle")?.trim();
@@ -391,17 +409,20 @@ export default function StarterShell() {
   useEffect(() => {
     if (route === "oasis" && typeof window !== "undefined") {
       const tabParam = new URLSearchParams(window.location.search).get("tab");
-      setOasisTab(tabParam === "analytics" ? "analytics" : "sanctuary");
+      if (tabParam === "analytics") {
+        router.replace("/progress");
+        return;
+      }
     }
-    if (route !== "oasis" && route !== "exam" && route !== "home") {
+    if (route !== "oasis" && route !== "exam" && route !== "hifz" && route !== "reader") {
       setShellFocusMode(false);
     }
-  }, [route, pathname]);
+  }, [route, pathname, router]);
 
   // Keep Today & Personal Progress fresh with Hifz Studio / Memory Lab writes across route transitions
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (route === "today" || route === "progress" || (route === "oasis" && oasisTab === "analytics")) {
+    if (route === "today" || route === "progress") {
       try {
         const rawLast = localStorage.getItem(STORAGE_KEYS.lastStudied);
         if (rawLast) {
@@ -430,16 +451,12 @@ export default function StarterShell() {
         // Ignore storage read errors
       }
     }
-  }, [route, oasisTab]);
+  }, [route]);
 
   // Isolate user-scoped progress if a user explicitly switches to a different signed-in Quran ID
   useEffect(() => {
     if (!data?.isLoggedIn || typeof window === "undefined") return;
-    const info = data.userInfo?.data as Record<string, unknown> | undefined;
-    const nextOwner =
-      (typeof info?.sub === "string" && info.sub) ||
-      (typeof info?.email === "string" && info.email) ||
-      null;
+    const nextOwner = data.accountIsolationKey ?? null;
     if (!nextOwner) return;
     try {
       const prevOwner = localStorage.getItem(STORAGE_KEYS.accountOwner);
@@ -464,7 +481,7 @@ export default function StarterShell() {
     } catch {
       // Ignore storage access failure
     }
-  }, [data?.isLoggedIn, data?.userInfo?.data]);
+  }, [data?.isLoggedIn, data?.accountIsolationKey]);
 
   const persistDailyPlan = (next: DailyPlanState) => {
     setDailyPlan(next);
@@ -531,18 +548,17 @@ export default function StarterShell() {
     } catch {
       // Ignore
     }
-    router.push("/");
+    router.push("/hifz");
   };
   useEffect(() => {
     if (!data?.isLoggedIn) return;
 
-    const info = data.userInfo?.data;
-    if (info && participantName === "Guest Memorizer") {
+    const prof = data.accountProfile;
+    if (prof && participantName === "Guest Memorizer") {
       const displayName =
-        (typeof info.name === "string" && info.name.trim()) ||
-        (typeof info.first_name === "string" && info.first_name.trim()) ||
-        (typeof info.firstName === "string" && info.firstName.trim()) ||
-        (typeof info.email === "string" && info.email.split("@")[0]) ||
+        (prof.displayName && prof.displayName.trim()) ||
+        (prof.username && prof.username.trim()) ||
+        (prof.email && prof.email.split("@")[0]) ||
         "";
       if (displayName) {
         setParticipantName(displayName);
@@ -565,20 +581,43 @@ export default function StarterShell() {
     }
   }, [
     data?.isLoggedIn,
-    data?.userInfo?.data,
+    data?.accountProfile,
     data?.streakSummary?.currentStreakDays,
     participantName,
     streakDays,
   ]);
 
-  const toggleTheme = () => {
-    const next = theme === "dark" ? "light" : "dark";
+  const toggleTheme = (target?: "dark" | "light") => {
+    const next = target ?? (theme === "dark" ? "light" : "dark");
     setTheme(next);
     document.documentElement.setAttribute("data-theme", next);
     try {
       localStorage.setItem(STORAGE_KEYS.theme, next);
     } catch {
       // Ignore
+    }
+  };
+
+  const handleClearLocalDeviceData = () => {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.reviews);
+      localStorage.removeItem(STORAGE_KEYS.lastStudied);
+      localStorage.removeItem(STORAGE_KEYS.exerciseAttempts);
+      localStorage.removeItem(STORAGE_KEYS.activityLog);
+      localStorage.removeItem(STORAGE_KEYS.streak);
+      localStorage.removeItem(STORAGE_KEYS.streakDate);
+      localStorage.removeItem(DAILY_PLAN_STORAGE_KEY);
+      localStorage.removeItem("safh_oasis_state_v3");
+      localStorage.removeItem("safh_oasis_state_v2");
+      setReviews({});
+      setActivityLog({});
+      setStreakDays(0);
+      setLastStudied(null);
+      setExerciseAttempts([]);
+      setOasisState(createFreshDailyState(new Date()));
+      pushNotice("Local learning history and Oasis progress cleared on this device.", "success");
+    } catch {
+      pushNotice("Could not clear local storage in this browser.", "error");
     }
   };
 
@@ -711,7 +750,7 @@ export default function StarterShell() {
         setWaterPulseKey((k) => k + 1);
         pushNotice(`Hadith reading for ${verseKey} logged (+1 Oasis drop).`, "success");
       } else if (!meta.duplicate) {
-        pushNotice(`Hadith reading for ${verseKey} recorded in your activity ledger.`, "success");
+        pushNotice(`Hadith reading for ${verseKey} recorded in your daily activity.`, "success");
       }
     });
   };
@@ -1050,7 +1089,7 @@ export default function StarterShell() {
   const handleOpenJuzInStudio = (startChapterId: number, juzNumber: number) => {
     setActiveHifzChapterId(startChapterId);
     pushNotice(`Opened Juz ${juzNumber} in Hifz Studio.`, "success");
-    router.push("/", { scroll: false });
+    router.push("/hifz", { scroll: false });
   };
 
   const authAction = getAuthActionView(data ?? null);
@@ -1061,9 +1100,6 @@ export default function StarterShell() {
   const collectionsView = getListView("collection", data?.collections);
   const goalRows = getDisplayRows(data?.goals?.data);
   const preferenceRows = getDisplayRows(data?.preferences?.data);
-  const userInfoRows = getDisplayRows(data?.userInfo?.data);
-  const idTokenRows = getDisplayRows(data?.idTokenSummary);
-  const quranReflectProfileRows = getDisplayRows(data?.quranReflect?.profile.data);
 
   const {
     data: searchData,
@@ -1329,7 +1365,7 @@ export default function StarterShell() {
                   className={styles["primary-button"]}
                   onClick={() => {
                     setActiveHifzChapterId(readerData.chapter.id);
-                    router.push("/");
+                    router.push("/hifz");
                   }}
                 >
                   Open in Hifz Studio
@@ -1530,26 +1566,33 @@ export default function StarterShell() {
     </>
   );
 
+  const coverageSnapshot = useMemo(() => classifyQuranCoverageTiers(reviews), [reviews]);
+
   const renderSettings = () => (
-    <section className={cx(styles["workspace-grid"], styles.two)}>
-      <article className={cx(styles.panel, styles["tool-panel"])}>
-        <h2>Session & OAuth2 Diagnostics</h2>
-        {(data?.sessionFacts ?? []).map((fact) => (
-          <div className={styles["fact-row"]} key={fact.label}><span>{fact.label}</span><strong>{fact.value}</strong></div>
-        ))}
-        <div className={styles["scope-list"]}>
-          {(data?.grantedScopes ?? []).map((s) => (
-            <span className={styles["scope-pill"]} key={s}>{s}</span>
-          ))}
-        </div>
-      </article>
-      <article className={cx(styles.panel, styles["tool-panel"])}>
-        <h2>User Profile</h2>
-        {userInfoRows.concat(idTokenRows, quranReflectProfileRows).map((row) => (
-          <div className={styles["fact-row"]} key={row.label}><span>{row.label}</span><strong>{row.value}</strong></div>
-        ))}
-      </article>
-    </section>
+    <SettingsWorkspace
+      theme={theme}
+      onToggleTheme={(target) => toggleTheme(target)}
+      isLoggedIn={Boolean(data?.isLoggedIn)}
+      accountProfile={data?.accountProfile ?? null}
+      syncStatus={data?.syncStatus ?? null}
+      profileId={dailyPlan.profile}
+      budgetMinutes={dailyPlan.budgetMinutes}
+      onChangeProfile={(prof) => regenerateDailyPlan(prof, dailyPlan.budgetMinutes)}
+      onChangeBudget={(mins) => regenerateDailyPlan(dailyPlan.profile, mins)}
+      localStats={{
+        ayahsStudied:
+          coverageSnapshot.studied +
+          coverageSnapshot.independentlyRecalled +
+          coverageSnapshot.retained,
+        ayahsRetained: coverageSnapshot.retained,
+        completedTrees: oasisState.treeCompletionStats.totalCompletedTrees,
+        streakDays: oasisState.activityStreak.current,
+      }}
+      onRefreshSession={() => void refreshUserSession()}
+      onSyncProgress={() => void handleSyncToQuranId()}
+      onClearLocalData={handleClearLocalDeviceData}
+      onNotice={pushNotice}
+    />
   );
 
   const handleSyncToQuranId = async () => {
@@ -1598,7 +1641,7 @@ export default function StarterShell() {
       );
     }
 
-    if (route === "today") {
+    if (route === "today" || route === "home") {
       return (
         <TodayView
           oasisState={oasisState}
@@ -1610,6 +1653,7 @@ export default function StarterShell() {
           theme={theme}
           isLoggedIn={Boolean(data?.isLoggedIn)}
           isAuthLoading={Boolean(isLoading && !data && !bootstrapError)}
+          syncStatus={data?.syncStatus ?? null}
           onChangeProfile={(prof) => regenerateDailyPlan(prof, dailyPlan.budgetMinutes)}
           onChangeBudget={(mins) => regenerateDailyPlan(dailyPlan.profile, mins)}
           onRegeneratePlan={() => regenerateDailyPlan()}
@@ -1672,65 +1716,27 @@ export default function StarterShell() {
     }
 
     if (route === "oasis") {
-      const showFullscreenSanctuary = oasisTab === "sanctuary" && shellFocusMode;
       return (
-        <div className={styles.studioStack}>
-          {!showFullscreenSanctuary ? (
-            <div className={styles.segmentedRow}>
-              <button
-                type="button"
-                onClick={() => setOasisTab("sanctuary")}
-                className={`${styles.segBtn} ${
-                  oasisTab === "sanctuary" ? styles.segBtnActive : ""
-                }`}
-              >
-                Jannah Oasis &amp; Milestones
-              </button>
-              <button
-                type="button"
-                onClick={() => setOasisTab("analytics")}
-                className={`${styles.segBtn} ${
-                  oasisTab === "analytics" ? styles.segBtnActive : ""
-                }`}
-              >
-                Quran &amp; 30-Juz Heatmap
-              </button>
-            </div>
-          ) : null}
-
-          {oasisTab === "sanctuary" ? (
-            <SafhOasisView
-              oasisState={oasisState}
-              theme={theme}
-              waterPulseKey={waterPulseKey}
-              masteredAyahs={masteredCount}
-              activeSurahTitle={activeSurahTitle}
-              circleJuzCompleted={myKhatamCompletedTotal}
-              fullscreen={showFullscreenSanctuary}
-              onFullscreenChange={setShellFocusMode}
-              onSelectDhikrPhrase={handleSelectDhikrPhrase}
-              onTapDhikr={handleTapDhikr}
-              onUndoDhikr={handleUndoDhikr}
-              onUpdateTodayPersonalization={handleUpdateTodayPersonalization}
-              onUpdateHistoricalPersonalization={handleUpdateHistoricalPersonalization}
-              onOpenQuranAnalytics={() => {
-                setShellFocusMode(false);
-                setOasisTab("analytics");
-              }}
-              onNotice={(msg) => pushNotice(msg, "success")}
-            />
-          ) : (
-            <PersonalProgressView
-              reviews={reviews}
-              activityLog={activityLog}
-              oasisState={oasisState}
-              attempts={exerciseAttempts}
-              activeChapterId={activeHifzChapterId}
-              isLoggedIn={Boolean(data?.isLoggedIn)}
-              onOpenSurahInStudio={(chapterId) => handleResumeStudioAt(chapterId, 1)}
-            />
-          )}
-        </div>
+        <SafhOasisView
+          oasisState={oasisState}
+          theme={theme}
+          waterPulseKey={waterPulseKey}
+          masteredAyahs={masteredCount}
+          activeSurahTitle={activeSurahTitle}
+          circleJuzCompleted={myKhatamCompletedTotal}
+          fullscreen={shellFocusMode}
+          onFullscreenChange={setShellFocusMode}
+          onSelectDhikrPhrase={handleSelectDhikrPhrase}
+          onTapDhikr={handleTapDhikr}
+          onUndoDhikr={handleUndoDhikr}
+          onUpdateTodayPersonalization={handleUpdateTodayPersonalization}
+          onUpdateHistoricalPersonalization={handleUpdateHistoricalPersonalization}
+          onOpenQuranAnalytics={() => {
+            setShellFocusMode(false);
+            router.push("/progress");
+          }}
+          onNotice={(msg) => pushNotice(msg, "success")}
+        />
       );
     }
 
@@ -1799,7 +1805,7 @@ export default function StarterShell() {
           onJoinInvite={handleJoinCircleInvite}
           onMutateCircle={handleMutatePrivateCircle}
           onOpenJuzInStudio={handleOpenJuzInStudio}
-          onOpenHifzStudio={() => router.push("/", { scroll: false })}
+          onOpenHifzStudio={() => router.push("/hifz", { scroll: false })}
           onNotice={pushNotice}
         />
       );
@@ -1875,18 +1881,16 @@ export default function StarterShell() {
   };
 
   const currentSectionLabel =
-    route === "today"
+    route === "today" || route === "home"
       ? "Today"
       : route === "progress"
         ? "Personal Progress"
-        : route === "home"
+        : route === "hifz"
           ? "Hifz Studio"
           : route === "exam"
             ? "Memory Lab"
             : route === "oasis"
-              ? oasisTab === "analytics"
-                ? "Personal Progress"
-                : "Jannah Oasis"
+              ? "Jannah Oasis"
               : route === "circles"
                 ? "Circles"
                 : route === "beta"
@@ -1911,6 +1915,9 @@ export default function StarterShell() {
                           ? "Settings"
                           : "Surah Reader";
 
+  const showFocusAction =
+    route === "hifz" || route === "oasis" || route === "exam" || route === "reader";
+
   const handleOpenSearch = (query: string) => {
     if (query) {
       setSearchInput(query);
@@ -1922,25 +1929,28 @@ export default function StarterShell() {
   return (
     <AppShell
       route={route}
-      oasisTab={oasisTab}
       currentSectionLabel={currentSectionLabel}
       account={{
         isLoading: Boolean(isLoading && !data && !bootstrapError),
         isLoggedIn: Boolean(data?.isLoggedIn),
-        sessionSummary: data?.sessionFacts?.[0]?.value ?? null,
+        sessionSummary:
+          data?.accountProfile?.displayName ??
+          data?.accountProfile?.email ??
+          data?.sessionFacts?.[0]?.value ??
+          null,
         showLogin: authAction.showLogin,
         showRefresh: authAction.showRefresh,
         showLogout: authAction.showLogout,
       }}
       theme={theme}
-      onToggleTheme={toggleTheme}
+      onToggleTheme={() => toggleTheme()}
       onSyncProgress={() => void handleSyncToQuranId()}
       onRefreshSession={() => void refreshUserSession()}
-      onOpenProgress={() => setOasisTab("analytics")}
       onOpenSearch={handleOpenSearch}
       focusMode={shellFocusMode}
-      wideFocusMode={route === "oasis" && oasisTab === "sanctuary"}
-      suppressFocusTopBar={route === "exam" || (route === "oasis" && oasisTab === "sanctuary")}
+      showFocusAction={showFocusAction}
+      wideFocusMode={route === "oasis"}
+      suppressFocusTopBar={route === "exam" || route === "oasis"}
       onFocusModeChange={setShellFocusMode}
       noticeBanner={
         notice ? (

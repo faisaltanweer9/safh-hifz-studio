@@ -19,7 +19,7 @@ export default function ProgressOverview({ overview }: ProgressOverviewProps) {
     {
       label: "Validated Retained",
       value: `${overview.ayahsRetained}`,
-      note: ">=80% SM-2 mastery & repetitions",
+      note: ">=80% recall strength & spaced reviews",
     },
     {
       label: "Reviews Due",

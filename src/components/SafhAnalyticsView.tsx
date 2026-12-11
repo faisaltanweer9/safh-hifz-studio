@@ -117,7 +117,7 @@ export default function SafhAnalyticsView({
               {analytics.wholeQuran.masteredAyahs} / 6,236 Ayahs Known
             </h1>
             <p className={stylesMap.heroSubtitle}>
-              Live SM-2 retention map across all 114 Surahs and 30 Juz. Tap any
+              Live retention map across all 114 Surahs and 30 Juz. Tap any
               Surah or Juz square to inspect weak spots, due ayahs, and jump
               straight into study.
             </p>
@@ -372,7 +372,7 @@ export default function SafhAnalyticsView({
               30-JUZ HEATMAP · JUZ-BY-JUZ RETENTION
             </span>
             <span className={stylesMap.metaTag}>
-              Amber dot = due SM-2 review inside Juz
+              Amber dot = due review inside Juz
             </span>
           </div>
 

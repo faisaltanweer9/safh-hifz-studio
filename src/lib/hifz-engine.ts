@@ -718,7 +718,7 @@ export const GUIDED_STAGES: readonly GuidedStageDefinition[] = [
     id: "retain",
     order: 6,
     label: "Retain",
-    summary: "Grade each ayah honestly so the SM-2 scheduler sets next review.",
+    summary: "Grade each ayah honestly so your next spaced review is scheduled accurately.",
   },
 ] as const;
 

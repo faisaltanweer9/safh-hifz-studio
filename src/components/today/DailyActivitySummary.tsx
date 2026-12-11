@@ -56,7 +56,7 @@ export default function DailyActivitySummary({
       <p className={s.mutedCopy} style={{ fontSize: "0.82rem" }}>
         Today: {todayActivity.distinctAyahsStudiedCount} ayahs studied · {listenMins}m{" "}
         {listenSecs}s listening · {todayActivity.dhikrTapsToday} Dhikr taps ·{" "}
-        {todayActivity.entries.length} qualifying ledger events.
+        {todayActivity.entries.length} qualifying sessions &amp; checks.
       </p>
     </section>
   );

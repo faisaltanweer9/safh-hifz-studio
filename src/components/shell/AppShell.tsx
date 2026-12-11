@@ -14,17 +14,16 @@ import shellStyles from "./shell.module.css";
 
 interface AppShellProps {
   route: StarterRoute;
-  oasisTab: "sanctuary" | "analytics";
   currentSectionLabel: string;
   account: AccountPanelState;
   theme: "dark" | "light";
   onToggleTheme: () => void;
   onSyncProgress: () => void;
   onRefreshSession: () => void;
-  onOpenProgress: () => void;
   onOpenSearch: (query: string) => void;
   focusMode?: boolean;
   wideFocusMode?: boolean;
+  showFocusAction?: boolean;
   suppressFocusTopBar?: boolean;
   onFocusModeChange?: (next: boolean) => void;
   noticeBanner?: React.ReactNode;
@@ -35,17 +34,16 @@ const SIDEBAR_COLLAPSE_STORAGE_KEY = "safh_sidebar_collapsed_v1";
 
 export default function AppShell({
   route,
-  oasisTab,
   currentSectionLabel,
   account,
   theme,
   onToggleTheme,
   onSyncProgress,
   onRefreshSession,
-  onOpenProgress,
   onOpenSearch,
   focusMode: controlledFocusMode,
   wideFocusMode = false,
+  showFocusAction = false,
   suppressFocusTopBar = false,
   onFocusModeChange,
   noticeBanner,
@@ -153,10 +151,8 @@ export default function AppShell({
         {!focusMode ? (
           <DesktopSidebar
             route={route}
-            oasisTab={oasisTab}
             collapsed={sidebarCollapsed}
             onToggleCollapse={handleToggleCollapse}
-            onOpenProgress={onOpenProgress}
             onOpenAccountMenu={() => setDrawerOpen(true)}
             account={account}
             onSyncProgress={onSyncProgress}
@@ -171,6 +167,7 @@ export default function AppShell({
               menuTriggerRef={menuTriggerRef}
               currentSectionLabel={currentSectionLabel}
               theme={theme}
+              showFocusAction={showFocusAction}
               onToggleTheme={onToggleTheme}
               onEnterFocusMode={() => setFocusMode(true)}
               onOpenDrawer={() => setDrawerOpen(true)}
@@ -239,13 +236,12 @@ export default function AppShell({
 
         <MobileNavigation
           route={route}
-          oasisTab={oasisTab}
           drawerOpen={drawerOpen}
+          onOpenDrawer={() => setDrawerOpen(true)}
           onCloseDrawer={() => setDrawerOpen(false)}
           returnFocusRef={menuTriggerRef}
           keyboardOpen={keyboardOpen}
           focusMode={focusMode}
-          onOpenProgress={onOpenProgress}
           account={account}
           onSyncProgress={onSyncProgress}
           onRefreshSession={onRefreshSession}

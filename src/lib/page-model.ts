@@ -10,6 +10,7 @@ export type StarterRoute =
   | "feedback-research"
   | "feedback-thanks"
   | "goals"
+  | "hifz"
   | "home"
   | "library"
   | "oasis"
@@ -138,7 +139,6 @@ const userOnlyRoutes = new Set<StarterRoute>([
   "goals",
   "library",
   "reflect",
-  "settings",
 ]);
 
 export const getAuthActionView = (data: AuthPayload | null): AuthActionView => {

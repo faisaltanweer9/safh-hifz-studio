@@ -145,9 +145,13 @@ describe("getRouteAccess", () => {
     });
   });
 
-  it("keeps reader and search available without a user session", () => {
+  it("keeps settings, hifz, reader, and search available without a user session", () => {
+    expect(getRouteAccess("settings", signedOutPayload).canAccess).toBe(true);
+    expect(getRouteAccess("hifz", signedOutPayload).canAccess).toBe(true);
     expect(getRouteAccess("reader", signedOutPayload).canAccess).toBe(true);
     expect(getRouteAccess("search", signedOutPayload).canAccess).toBe(true);
+    expect(getRouteAccess("library", signedOutPayload).requiresLogin).toBe(true);
+    expect(getRouteAccess("reflect", signedOutPayload).requiresLogin).toBe(true);
   });
 });
 

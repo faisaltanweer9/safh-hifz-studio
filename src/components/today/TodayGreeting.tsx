@@ -3,18 +3,21 @@
 import React from "react";
 import { Cloud, HardDrive } from "lucide-react";
 
+import type { BootstrapSyncStatus } from "@/lib/types";
 import s from "./Today.module.css";
 
 interface TodayGreetingProps {
   dateLabel: string;
   isLoggedIn: boolean;
   isAuthLoading?: boolean;
+  syncStatus?: BootstrapSyncStatus | null;
 }
 
 export default function TodayGreeting({
   dateLabel,
   isLoggedIn,
   isAuthLoading = false,
+  syncStatus = null,
 }: TodayGreetingProps) {
   return (
     <header className={s.editorialHeader}>
@@ -26,10 +29,17 @@ export default function TodayGreeting({
 
       <span className={s.syncBadge}>
         {isLoggedIn ? (
-          <>
-            <Cloud size={14} strokeWidth={1.75} style={{ color: "var(--status-success)" }} />
-            <span>Synced with Quran ID</span>
-          </>
+          syncStatus?.anyResourceSynced ? (
+            <>
+              <Cloud size={14} strokeWidth={1.75} style={{ color: "var(--status-success)" }} />
+              <span>Quran ID Connected · Library synced</span>
+            </>
+          ) : (
+            <>
+              <HardDrive size={14} strokeWidth={1.75} style={{ color: "var(--accent-primary)" }} />
+              <span>Quran ID Connected · Saved on this device</span>
+            </>
+          )
         ) : isAuthLoading ? (
           <>
             <Cloud size={14} strokeWidth={1.75} style={{ color: "var(--text-muted)" }} />

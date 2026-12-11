@@ -9,23 +9,25 @@ import { X } from "lucide-react";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 import type { StarterRoute } from "@/lib/page-model";
 import AccountMenu from "./AccountMenu";
-import { renderPrimaryIcon, renderSupportingIcon } from "./DesktopSidebar";
+import { renderNavIcon } from "./DesktopSidebar";
 import {
-  PRIMARY_WORKSPACE_NAV,
-  SUPPORTING_TOOLS_NAV,
+  BETA_FEEDBACK_NAV_ITEM,
+  DESKTOP_NAV_SECTIONS,
+  DESKTOP_TODAY_ITEM,
+  MOBILE_PRIMARY_TABS,
+  isNavItemActive,
   type AccountPanelState,
 } from "./nav-types";
 import shellStyles from "./shell.module.css";
 
 interface MobileNavigationProps {
   route: StarterRoute;
-  oasisTab: "sanctuary" | "analytics";
   drawerOpen: boolean;
+  onOpenDrawer: () => void;
   onCloseDrawer: () => void;
   returnFocusRef: React.RefObject<HTMLButtonElement | null>;
   keyboardOpen: boolean;
   focusMode: boolean;
-  onOpenProgress: () => void;
   account: AccountPanelState;
   onSyncProgress: () => void;
   onRefreshSession: () => void;
@@ -36,13 +38,12 @@ const FOCUSABLE_SELECTOR =
 
 export default function MobileNavigation({
   route,
-  oasisTab,
   drawerOpen,
+  onOpenDrawer,
   onCloseDrawer,
   returnFocusRef,
   keyboardOpen,
   focusMode,
-  onOpenProgress,
   account,
   onSyncProgress,
   onRefreshSession,
@@ -98,7 +99,7 @@ export default function MobileNavigation({
 
   return (
     <>
-      {/* Fixed Bottom Navigation (< 768px): 4 active primary destinations */}
+      {/* Fixed Bottom Navigation (< 768px): Today, Learn, Practice, Oasis, More */}
       {!focusMode ? (
         <nav
           aria-label="Mobile workspace navigation"
@@ -106,11 +107,26 @@ export default function MobileNavigation({
             keyboardOpen ? shellStyles.bottomNavKeyboardHidden : ""
           }`}
         >
-          {PRIMARY_WORKSPACE_NAV.map((item) => {
-            const isCurrent =
-              item.key === "oasis"
-                ? route === "oasis" && oasisTab !== "analytics"
-                : route === item.key;
+          {MOBILE_PRIMARY_TABS.map((item) => {
+            const isCurrent = item.matchRoutes.includes(route);
+
+            if (!item.href) {
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={onOpenDrawer}
+                  aria-expanded={drawerOpen}
+                  aria-label={item.label}
+                  className={`${shellStyles.bottomNavItem} ${
+                    isCurrent || drawerOpen ? shellStyles.bottomNavItemActive : ""
+                  }`}
+                >
+                  <span className={shellStyles.bottomNavIcon}>{renderNavIcon(item.key, 19)}</span>
+                  <span>{item.mobileLabel}</span>
+                </button>
+              );
+            }
 
             return (
               <Link
@@ -122,7 +138,7 @@ export default function MobileNavigation({
                   isCurrent ? shellStyles.bottomNavItemActive : ""
                 }`}
               >
-                <span className={shellStyles.bottomNavIcon}>{renderPrimaryIcon(item.key)}</span>
+                <span className={shellStyles.bottomNavIcon}>{renderNavIcon(item.key, 19)}</span>
                 <span>{item.mobileLabel}</span>
               </Link>
             );
@@ -169,7 +185,7 @@ export default function MobileNavigation({
                   </span>
                   <span className={shellStyles.wordmarkText}>
                     <span className={shellStyles.wordmarkPrimary}>Safh</span>
-                    <span className={shellStyles.wordmarkSub}>Hifz Studio</span>
+                    <span className={shellStyles.wordmarkSub}>Quran Memorisation</span>
                   </span>
                 </Link>
 
@@ -184,63 +200,65 @@ export default function MobileNavigation({
                 </button>
               </div>
 
-              <div>
-                <p className={shellStyles.navGroupLabel}>Workspace</p>
-                <nav className={shellStyles.navList} aria-label="Primary sections">
-                  {PRIMARY_WORKSPACE_NAV.map((item) => {
-                    const isCurrent =
-                      item.key === "oasis"
-                        ? route === "oasis" && oasisTab !== "analytics"
-                        : route === item.key;
-                    return (
-                      <Link
-                        key={item.key}
-                        href={item.href}
-                        onClick={onCloseDrawer}
-                        aria-current={isCurrent ? "page" : undefined}
-                        className={`${shellStyles.railItem} ${
-                          isCurrent ? shellStyles.railItemActive : ""
-                        }`}
-                      >
-                        <span className={shellStyles.railItemIcon}>{renderPrimaryIcon(item.key)}</span>
-                        <span className={shellStyles.railItemLabel}>{item.label}</span>
-                      </Link>
-                    );
-                  })}
-                </nav>
-              </div>
+              <nav className={shellStyles.navList} aria-label="Daily overview">
+                <Link
+                  href={DESKTOP_TODAY_ITEM.href}
+                  onClick={onCloseDrawer}
+                  aria-current={isNavItemActive(DESKTOP_TODAY_ITEM, route) ? "page" : undefined}
+                  className={`${shellStyles.railItem} ${
+                    isNavItemActive(DESKTOP_TODAY_ITEM, route) ? shellStyles.railItemActive : ""
+                  }`}
+                >
+                  <span className={shellStyles.railItemIcon}>{renderNavIcon("today", 18)}</span>
+                  <span className={shellStyles.railItemLabel}>{DESKTOP_TODAY_ITEM.label}</span>
+                </Link>
+              </nav>
+
+              {DESKTOP_NAV_SECTIONS.map((section) => (
+                <div key={section.id}>
+                  <div className={shellStyles.sidebarDivider} role="separator" />
+                  <p className={shellStyles.navGroupLabel}>{section.label}</p>
+                  <nav className={shellStyles.navList} aria-label={section.label}>
+                    {section.items.map((item) => {
+                      const isCurrent = isNavItemActive(item, route);
+                      return (
+                        <Link
+                          key={item.key}
+                          href={item.href}
+                          onClick={onCloseDrawer}
+                          aria-current={isCurrent ? "page" : undefined}
+                          className={`${shellStyles.railItem} ${
+                            isCurrent ? shellStyles.railItemActive : ""
+                          }`}
+                        >
+                          <span className={shellStyles.railItemIcon}>
+                            {renderNavIcon(item.key, 17)}
+                          </span>
+                          <span className={shellStyles.railItemLabel}>{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </nav>
+                </div>
+              ))}
 
               <div className={shellStyles.sidebarDivider} role="separator" />
 
-              <div>
-                <p className={shellStyles.navGroupLabel}>Personal Tools</p>
-                <nav className={shellStyles.navList} aria-label="Supporting tools">
-                  {SUPPORTING_TOOLS_NAV.map((item) => {
-                    const isCurrent =
-                      item.key === "progress"
-                        ? route === "progress" || (route === "oasis" && oasisTab === "analytics")
-                        : route === item.routeKey;
-
-                    return (
-                      <Link
-                        key={item.key}
-                        href={item.href}
-                        onClick={() => {
-                          if (item.key === "progress") onOpenProgress();
-                          onCloseDrawer();
-                        }}
-                        aria-current={isCurrent ? "page" : undefined}
-                        className={`${shellStyles.railItem} ${
-                          isCurrent ? shellStyles.railItemActive : ""
-                        }`}
-                      >
-                        <span className={shellStyles.railItemIcon}>{renderSupportingIcon(item.key)}</span>
-                        <span className={shellStyles.railItemLabel}>{item.label}</span>
-                      </Link>
-                    );
-                  })}
-                </nav>
-              </div>
+              <nav className={shellStyles.navList} aria-label="Beta feedback">
+                <Link
+                  href={BETA_FEEDBACK_NAV_ITEM.href}
+                  onClick={onCloseDrawer}
+                  aria-current={isNavItemActive(BETA_FEEDBACK_NAV_ITEM, route) ? "page" : undefined}
+                  className={`${shellStyles.railItem} ${
+                    isNavItemActive(BETA_FEEDBACK_NAV_ITEM, route)
+                      ? shellStyles.railItemActive
+                      : ""
+                  }`}
+                >
+                  <span className={shellStyles.railItemIcon}>{renderNavIcon("feedback", 17)}</span>
+                  <span className={shellStyles.railItemLabel}>{BETA_FEEDBACK_NAV_ITEM.label}</span>
+                </Link>
+              </nav>
 
               <div className={shellStyles.sidebarFooterAccount}>
                 <AccountMenu

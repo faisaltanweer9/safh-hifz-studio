@@ -178,7 +178,7 @@ export default function DailyPlan({
       </div>
 
       <p className={s.mutedCopy} style={{ fontSize: "0.78rem" }}>
-        Editing or skipping plan steps never removes earned Jannah Oasis drops or SM-2 review history.
+        Editing or skipping plan steps never removes earned Jannah Oasis drops or scheduled review history.
       </p>
     </section>
   );

@@ -10,6 +10,7 @@ import shellStyles from "./shell.module.css";
 interface AppHeaderProps {
   currentSectionLabel: string;
   theme: "dark" | "light";
+  showFocusAction?: boolean;
   onToggleTheme: () => void;
   onEnterFocusMode: () => void;
   onOpenDrawer: () => void;
@@ -21,6 +22,7 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
   {
     currentSectionLabel,
     theme,
+    showFocusAction = false,
     onToggleTheme,
     onEnterFocusMode,
     onOpenDrawer,
@@ -97,17 +99,19 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
           <Search size={17} strokeWidth={1.75} />
         </Link>
 
-        <button
-          ref={focusTriggerRef}
-          type="button"
-          onClick={onEnterFocusMode}
-          aria-label="Enter focus mode"
-          title="Enter Quiet Canvas focus mode"
-          className={shellStyles.headerBtn}
-        >
-          <Maximize2 size={15} strokeWidth={1.75} />
-          <span className={shellStyles.desktopFocusText}>Focus</span>
-        </button>
+        {showFocusAction ? (
+          <button
+            ref={focusTriggerRef}
+            type="button"
+            onClick={onEnterFocusMode}
+            aria-label="Enter focus mode"
+            title="Enter Quiet Canvas focus mode"
+            className={shellStyles.headerBtn}
+          >
+            <Maximize2 size={15} strokeWidth={1.75} />
+            <span className={shellStyles.desktopFocusText}>Focus</span>
+          </button>
+        ) : null}
 
         <button
           type="button"

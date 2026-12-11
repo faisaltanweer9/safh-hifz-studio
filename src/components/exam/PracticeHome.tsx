@@ -148,7 +148,7 @@ export default function PracticeHome({
             <div>
               <h2 className={m.dailyHeading}>Your daily practice</h2>
               <p className={m.dailyDesc}>
-                Mixed P0 drills in <strong>{chapterName}</strong> ({verseCount} ayahs) with gentle
+                Balanced recall drills in <strong>{chapterName}</strong> ({verseCount} ayahs) with gentle
                 adaptive difficulty and immediate feedback.
               </p>
             </div>

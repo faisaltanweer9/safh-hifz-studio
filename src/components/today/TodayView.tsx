@@ -10,6 +10,7 @@ import type { PracticeSkillSelection } from "@/lib/hifz-exam";
 import type { OasisStateV3 } from "@/lib/oasis/types";
 import type { DailyPlanState, LearnerProfileId } from "@/lib/progress/daily-plan";
 import { classifyQuranCoverageTiers } from "@/lib/progress/progress-selectors";
+import type { BootstrapSyncStatus } from "@/lib/types";
 import DailyActivitySummary from "./DailyActivitySummary";
 import DailyPlan from "./DailyPlan";
 import ResumeLearning from "./ResumeLearning";
@@ -27,6 +28,7 @@ interface TodayViewProps {
   theme: "dark" | "light";
   isLoggedIn: boolean;
   isAuthLoading?: boolean;
+  syncStatus?: BootstrapSyncStatus | null;
   onChangeProfile: (next: LearnerProfileId) => void;
   onChangeBudget: (minutes: number) => void;
   onRegeneratePlan: () => void;
@@ -51,6 +53,7 @@ export default function TodayView({
   theme,
   isLoggedIn,
   isAuthLoading = false,
+  syncStatus = null,
   onChangeProfile,
   onChangeBudget,
   onRegeneratePlan,
@@ -75,7 +78,12 @@ export default function TodayView({
 
   return (
     <div className={s.todayRoot}>
-      <TodayGreeting dateLabel={dateLabel} isLoggedIn={isLoggedIn} isAuthLoading={isAuthLoading} />
+      <TodayGreeting
+        dateLabel={dateLabel}
+        isLoggedIn={isLoggedIn}
+        isAuthLoading={isAuthLoading}
+        syncStatus={syncStatus}
+      />
 
       <div className={s.workspaceGrid}>
         <div className={s.columnStack}>

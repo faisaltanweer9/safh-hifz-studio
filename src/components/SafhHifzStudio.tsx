@@ -1668,7 +1668,7 @@ export default function SafhHifzStudio({
                             {filterDueOnly ? "Show All" : `${dueVerseCount} Due for Review`}
                           </button>
                         ) : null}
-                        <Link href="/oasis?tab=analytics" className={s.secondaryBtn}>
+                        <Link href="/progress" className={s.secondaryBtn}>
                           <BarChart3 size={13} />
                           30-Juz Heatmap
                         </Link>

@@ -321,11 +321,11 @@ export default function TodayTreePanel({
           </form>
 
           <div className={styles.actionRow}>
-            <Link href="/" className={styles.primaryActionLink}>
+            <Link href="/hifz" className={styles.primaryActionLink}>
               <BookOpen size={16} strokeWidth={1.75} />
               <span>Hifz &amp; Hadith (+2 / +1)</span>
             </Link>
-            <Link href="/" className={styles.secondaryActionBtn}>
+            <Link href="/hifz" className={styles.secondaryActionBtn}>
               <Headphones size={16} strokeWidth={1.75} />
               <span>Listen Ayah / 2m (+1 / +2)</span>
             </Link>

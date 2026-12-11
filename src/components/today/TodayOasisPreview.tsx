@@ -39,7 +39,7 @@ export default function TodayOasisPreview({ oasisState, theme }: TodayOasisPrevi
       <div className={s.oasisPreviewStage}>
         <JannahForestCanvas
           slots={slots}
-          selectedSlotIndex={0}
+          selectedSlotIndex={null}
           environment={theme === "light" ? "daylight" : "moonlight"}
           viewMode="today"
           onSelectTree={() => undefined}

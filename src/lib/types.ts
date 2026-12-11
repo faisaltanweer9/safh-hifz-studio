@@ -76,7 +76,30 @@ export interface ReaderPayload {
   verses: ReaderVerse[];
 }
 
+export interface AccountProfileSummary {
+  displayName: string | null;
+  email: string | null;
+  username: string | null;
+}
+
+export interface BootstrapSyncStatus {
+  quranIdConnected: boolean;
+  resourcesSynced: {
+    bookmarks: boolean;
+    collections: boolean;
+    goals: boolean;
+    notes: boolean;
+    preferences: boolean;
+    streak: boolean;
+  };
+  syncedResourceCount: number;
+  anyResourceSynced: boolean;
+  lastMutationAt: number | null;
+}
+
 export interface BootstrapPayload {
+  accountIsolationKey?: string | null;
+  accountProfile?: AccountProfileSummary | null;
   authError: string | null;
   bookmarks: ListSlice<BookmarkItem>;
   collections: ListSlice<CollectionItem>;
@@ -119,6 +142,7 @@ export interface BootstrapPayload {
     lastMutationAt: number | null;
     syncEnabled: boolean;
   } | null;
+  syncStatus?: BootstrapSyncStatus | null;
   userInfo: {
     data: Record<string, unknown> | null;
     error: string | null;

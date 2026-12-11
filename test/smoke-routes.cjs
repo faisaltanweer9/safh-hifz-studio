@@ -134,6 +134,13 @@ const run = async () => {
       throw new Error("Home page failed smoke check.");
     }
 
+    for (const extraRoute of ["/today", "/hifz", "/settings", "/progress", "/oasis"]) {
+      const routeResponse = await fetch(`${BASE_URL}${extraRoute}`);
+      if (!routeResponse.ok) {
+        throw new Error(`Route ${extraRoute} failed smoke check: ${routeResponse.status}`);
+      }
+    }
+
     const bootstrapResponse = await fetch(`${BASE_URL}/api/bootstrap`);
     if (!bootstrapResponse.ok) {
       const body = await safeBodyText(bootstrapResponse);

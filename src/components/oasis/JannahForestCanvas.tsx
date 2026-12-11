@@ -29,7 +29,7 @@ import type {
 
 interface JannahForestCanvasProps {
   slots: OasisTreeSlot[];
-  selectedSlotIndex: number;
+  selectedSlotIndex: number | null;
   environment: OasisEnvironmentMode;
   viewMode?: "today" | "forest";
   waterSignal?: { key: number; slotIndex: number; growMorph: boolean } | null;

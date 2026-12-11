@@ -60,7 +60,7 @@ export default function PersonalProgressView({
           {isLoggedIn ? (
             <>
               <Cloud size={14} style={{ color: "var(--status-success)" }} />
-              <span>Quran ID Connected · Detailed SM-2 &amp; Oasis stored locally on this device</span>
+              <span>Quran ID Connected · Learning history &amp; Oasis saved on this device</span>
             </>
           ) : (
             <>

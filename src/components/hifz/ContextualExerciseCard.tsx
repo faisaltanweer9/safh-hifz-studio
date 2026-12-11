@@ -501,7 +501,7 @@ export default function ContextualExerciseCard({
                     <div className={s.audioSub}>
                       {submittedState === "correct"
                         ? "Recorded as practice evidence — recognition checks do not auto-mark verses Mastered."
-                        : "Queued for targeted review; SM-2 interval unchanged."}
+                        : "Queued for targeted review; scheduled interval unchanged."}
                     </div>
                   </div>
                 </div>

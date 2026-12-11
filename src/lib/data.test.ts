@@ -4,6 +4,7 @@ import {
   buildReaderUrlFromKey,
   ensureUserScope,
   getGrantedScopes,
+  loadBootstrapData,
   loadReaderData,
   loadSearchData,
   parsePositiveInteger,
@@ -242,5 +243,60 @@ describe("parseVerseKey", () => {
   it("rejects malformed values", () => {
     expect(parseVerseKey("1-7")).toBeNull();
     expect(parseVerseKey("chapter:1")).toBeNull();
+  });
+});
+
+describe("loadBootstrapData privacy & sync transparency", () => {
+  it("strips raw token claims, sub/iss, and scopes while returning truthful sync status", async () => {
+    sdkMocks.serverClient = {
+      auth: {
+        v1: {
+          bookmarks: { list: vi.fn(async () => ({ data: [] })) },
+          notes: { list: vi.fn(async () => { throw new Error("Notes API temporary outage"); }) },
+          preferences: { get: vi.fn(async () => ({ fontSize: 3 })) },
+        },
+      },
+      content: {
+        v4: {
+          chapters: { list: vi.fn(async () => []) },
+        },
+      },
+      oauth2: {
+        v1: {
+          getUserInfo: vi.fn(async () => ({
+            sub: "private-sub-123",
+            iss: "https://oauth2.quran.foundation",
+            email: "hifz@example.com",
+            name: "Faisal",
+          })),
+        },
+      },
+    };
+
+    const result = await loadBootstrapData(
+      {
+        userSession: {
+          accessToken: "secret-access",
+          refreshToken: "secret-refresh",
+          expiresAt: 9999999999,
+          scope: "openid offline_access bookmark note preference",
+        },
+      } as never,
+      "redis",
+    );
+
+    expect(result.isLoggedIn).toBe(true);
+    expect(result.grantedScopes).toEqual([]);
+    expect(result.idTokenSummary).toBeNull();
+    expect(result.userInfo.data).toBeNull();
+    expect(JSON.stringify(result)).not.toContain("private-sub-123");
+    expect(JSON.stringify(result)).not.toContain("Refresh token");
+    expect(result.accountIsolationKey).toMatch(/^[a-f0-9]{24}$/);
+    expect(result.accountProfile?.displayName).toBe("Faisal");
+    expect(result.syncStatus?.quranIdConnected).toBe(true);
+    expect(result.syncStatus?.resourcesSynced.bookmarks).toBe(true);
+    expect(result.syncStatus?.resourcesSynced.preferences).toBe(true);
+    expect(result.syncStatus?.resourcesSynced.notes).toBe(false);
+    expect(result.syncStatus?.anyResourceSynced).toBe(true);
   });
 });

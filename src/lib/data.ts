@@ -1,5 +1,7 @@
 import "server-only";
 
+import crypto from "node:crypto";
+
 import { DEFAULT_BOOKMARK_MUSHAF, DEFAULT_FEED_QUERY, LIST_PREVIEW_LIMIT, SESSION_EXPIRED_MESSAGE } from "@/lib/constants";
 import { getConfig } from "@/lib/env";
 import { decodeJwt } from "@/lib/oauth";
@@ -90,21 +92,6 @@ const formatError = (error: unknown): string => String((error as Error)?.message
 const containsArabic = (value: string | null): boolean =>
   Boolean(value && /[\u0600-\u06ff]/.test(value));
 
-const formatTimestamp = (value: unknown): string | null => {
-  if (!value) {
-    return null;
-  }
-
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) {
-    return null;
-  }
-
-  const milliseconds = numeric > 1_000_000_000_000 ? numeric : numeric * 1000;
-  const date = new Date(milliseconds);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-};
-
 const cleanTranslationMarkup = (text: string | null): string | null => {
   if (!text) return null;
   return text
@@ -191,67 +178,67 @@ export const getGrantedScopes = (session: StoredSession): string[] => {
 const hasScope = (grantedScopes: string[], scope: string): boolean =>
   grantedScopes.includes(scope);
 
-const summarizeIdToken = (idToken: unknown): Record<string, unknown> | null => {
-  if (typeof idToken !== "string") {
-    return null;
-  }
+const computeAccountIsolationKey = (
+  rawSubject: string | null | undefined,
+  secret: string,
+): string | null => {
+  if (!rawSubject) return null;
+  return crypto
+    .createHmac("sha256", secret || "safh-local-isolation")
+    .update(rawSubject)
+    .digest("hex")
+    .slice(0, 24);
+};
 
-  const payload = decodeJwt(idToken);
-  if (!payload) {
-    return null;
-  }
+const buildAccountProfile = (
+  idTokenPayload: Record<string, unknown> | null,
+  userInfo: Record<string, unknown> | null,
+  profile: Record<string, unknown> | null,
+) => {
+  const first =
+    asNullableString(userInfo?.first_name ?? userInfo?.firstName ?? idTokenPayload?.first_name) ?? "";
+  const last =
+    asNullableString(userInfo?.last_name ?? userInfo?.lastName ?? idTokenPayload?.last_name) ?? "";
+  const fullName =
+    asNullableString(userInfo?.name) ??
+    ([first, last].filter(Boolean).join(" ").trim() || null);
+  const email = asNullableString(userInfo?.email ?? idTokenPayload?.email);
+  const username = asNullableString(profile?.username);
 
   return {
-    audience: payload.aud,
-    email: payload.email ?? null,
-    expiresAt: payload.exp ?? null,
-    firstName: payload.first_name ?? null,
-    issuedAt: payload.iat ?? null,
-    issuer: payload.iss ?? null,
-    lastName: payload.last_name ?? null,
-    sessionId: payload.sid ?? null,
-    subject: payload.sub ?? null,
+    displayName: fullName ?? username ?? email ?? null,
+    email,
+    username,
   };
 };
 
 const buildSessionFacts = (
-  userSession: Record<string, unknown>,
-  grantedScopes: string[],
-  idTokenSummary: Record<string, unknown> | null,
+  accountProfile: { displayName: string | null; email: string | null },
 ): FactItem[] => {
-  const subject =
-    String(idTokenSummary?.email ?? idTokenSummary?.subject ?? "Unknown user");
-
-  return [
-    {
-      label: "Signed in as",
-      value: subject,
-    },
-    {
-      label: "Granted scopes",
-      value: `${grantedScopes.length}`,
-    },
-    {
-      label: "Refresh token",
-      value: userSession.refreshToken ? "Available" : "Missing",
-    },
-    {
-      label: "Expires at",
-      value: formatTimestamp(userSession.expiresAt) ?? "Unknown",
-    },
-  ];
-};
-
-const buildUserInfoFacts = (userInfo: Record<string, unknown> | null): FactItem[] => {
-  if (!userInfo) {
+  const labelValue = accountProfile.displayName ?? accountProfile.email;
+  if (!labelValue) {
     return [];
   }
 
   return [
-    { label: "Subject", value: String(userInfo.sub ?? "Unavailable") },
-    { label: "Email", value: String(userInfo.email ?? "Unavailable") },
-    { label: "Issuer", value: String(userInfo.iss ?? "Unavailable") },
+    {
+      label: "Signed in as",
+      value: labelValue,
+    },
   ];
+};
+
+const buildUserInfoFacts = (
+  accountProfile: { displayName: string | null; email: string | null },
+): FactItem[] => {
+  const facts: FactItem[] = [];
+  if (accountProfile.displayName) {
+    facts.push({ label: "Name", value: accountProfile.displayName });
+  }
+  if (accountProfile.email) {
+    facts.push({ label: "Email", value: accountProfile.email });
+  }
+  return facts;
 };
 
 const buildProfileFacts = (profile: Record<string, unknown> | null): FactItem[] => {
@@ -561,6 +548,8 @@ const createSignedOutBootstrap = ({
   flashNotice: BootstrapPayload["flashNotice"];
   sessionStoreSummary: string;
 }): BootstrapPayload => ({
+  accountIsolationKey: null,
+  accountProfile: null,
   authError,
   bookmarks: createEmptySlice(),
   collections: createEmptySlice(),
@@ -592,6 +581,20 @@ const createSignedOutBootstrap = ({
   sessionFacts: [],
   sessionStoreSummary,
   streakSummary: null,
+  syncStatus: {
+    quranIdConnected: false,
+    resourcesSynced: {
+      bookmarks: false,
+      collections: false,
+      goals: false,
+      notes: false,
+      preferences: false,
+      streak: false,
+    },
+    syncedResourceCount: 0,
+    anyResourceSynced: false,
+    lastMutationAt: null,
+  },
   userInfo: {
     data: null,
     error: null,
@@ -696,13 +699,22 @@ export const loadBootstrapData = async (
     });
   }
 
+  const config = getConfig();
   const currentSession = (session.userSession ?? initialUserSession) as Record<string, unknown>;
   const currentScopes = getGrantedScopes(session);
-  const idTokenSummary = summarizeIdToken(currentSession.idToken);
+  const rawIdClaims =
+    typeof currentSession.idToken === "string" ? decodeJwt(currentSession.idToken) : null;
   const normalizedUserInfo = asNullableObject(userInfoResult.data);
   const normalizedGoals = asNullableObject(goalsResult.data);
   const normalizedPreferences = asNullableObject(preferencesResult.data);
   const normalizedProfile = asNullableObject(profileResult.data);
+  const accountProfile = buildAccountProfile(rawIdClaims, normalizedUserInfo, normalizedProfile);
+  const rawSubject =
+    asNullableString(normalizedUserInfo?.sub ?? rawIdClaims?.sub ?? normalizedUserInfo?.email ?? rawIdClaims?.email);
+  const accountIsolationKey = computeAccountIsolationKey(
+    rawSubject,
+    config.sessionSecret ?? "safh-local-isolation",
+  );
 
   const streakObj = asNullableObject(streakResult.data);
   const rawStreakDays =
@@ -712,7 +724,19 @@ export const loadBootstrapData = async (
   const syncMetaObj = asNullableObject(syncMetaResult.data);
   const syncDataObj = asNullableObject(syncMetaObj?.data) ?? syncMetaObj;
 
+  const resourcesSynced = {
+    bookmarks: hasScope(currentScopes, "bookmark") && !bookmarksResult.error,
+    collections: hasScope(currentScopes, "collection") && !collectionsResult.error,
+    goals: hasScope(currentScopes, "goal") && !goalsResult.error,
+    notes: hasScope(currentScopes, "note") && !notesResult.error,
+    preferences: hasScope(currentScopes, "preference") && !preferencesResult.error,
+    streak: hasScope(currentScopes, "streak") && !streakResult.error,
+  };
+  const syncedResourceCount = Object.values(resourcesSynced).filter(Boolean).length;
+
   return {
+    accountIsolationKey,
+    accountProfile,
     authError,
     bookmarks: hasScope(currentScopes, "bookmark")
       ? {
@@ -735,8 +759,8 @@ export const loadBootstrapData = async (
       error: goalsResult.error,
       gatingMessage: hasScope(currentScopes, "goal") ? null : createScopeGate("goal"),
     },
-    grantedScopes: currentScopes,
-    idTokenSummary,
+    grantedScopes: [],
+    idTokenSummary: null,
     isLoggedIn: true,
     notes: hasScope(currentScopes, "note")
       ? {
@@ -759,23 +783,36 @@ export const loadBootstrapData = async (
           }
         : createEmptySlice(createScopeGate("post")),
       profile: {
-        data: normalizedProfile,
+        data: normalizedProfile
+          ? {
+              username: asNullableString(normalizedProfile.username),
+              firstName: asNullableString(normalizedProfile.firstName),
+              lastName: asNullableString(normalizedProfile.lastName),
+            }
+          : null,
         error: profileResult.error,
         facts: buildProfileFacts(normalizedProfile),
         gatingMessage: hasScope(currentScopes, "user") ? null : createScopeGate("user"),
       },
     },
-    sessionFacts: buildSessionFacts(currentSession, currentScopes, idTokenSummary),
-    sessionStoreSummary,
+    sessionFacts: buildSessionFacts(accountProfile),
+    sessionStoreSummary: "active",
     streakSummary: {
       currentStreakDays: asNullableNumber(rawStreakDays),
       lastMutationAt: asNullableNumber(syncDataObj?.lastMutationAt),
       syncEnabled: hasScope(currentScopes, "sync"),
     },
+    syncStatus: {
+      quranIdConnected: true,
+      resourcesSynced,
+      syncedResourceCount,
+      anyResourceSynced: syncedResourceCount > 0,
+      lastMutationAt: asNullableNumber(syncDataObj?.lastMutationAt),
+    },
     userInfo: {
-      data: normalizedUserInfo,
+      data: null,
       error: userInfoResult.error,
-      facts: buildUserInfoFacts(normalizedUserInfo),
+      facts: buildUserInfoFacts(accountProfile),
       gatingMessage: null,
     },
   };

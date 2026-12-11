@@ -76,10 +76,21 @@ export async function GET(request: NextRequest) {
     response.cookies.delete(OAUTH_STATE_COOKIE);
     return response;
   } catch (err) {
-    setFlashError(
-      `Code exchange failed: ${(err as Error).message || String(err)}`,
-      sessionContext.session,
-    );
+    const httpErr = err as {
+      message?: string;
+      payload?: { error?: unknown; error_description?: unknown };
+    };
+    const oauthError =
+      typeof httpErr.payload?.error === "string" ? httpErr.payload.error : null;
+    const oauthDescription =
+      typeof httpErr.payload?.error_description === "string"
+        ? httpErr.payload.error_description
+        : null;
+    const detail = [httpErr.message || String(err), oauthError, oauthDescription]
+      .filter(Boolean)
+      .join(" · ");
+
+    setFlashError(`Code exchange failed: ${detail}`, sessionContext.session);
     const response = await withSessionRedirect(sessionContext, homeUrl);
     response.cookies.delete(OAUTH_STATE_COOKIE);
     return response;

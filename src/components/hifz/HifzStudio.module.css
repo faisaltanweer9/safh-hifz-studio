@@ -1476,9 +1476,9 @@
 
   .headerControls {
     width: 100%;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 8px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
   .headerFocusIconBtn {
@@ -1487,8 +1487,10 @@
 
   .selectCompact {
     max-width: none;
-    min-width: 110px;
-    flex: 1 1 auto;
+    min-width: 120px;
+    min-height: 44px;
+    height: auto;
+    flex: 1 1 130px;
   }
 
   .toolbarStrip {
@@ -1517,8 +1519,12 @@
   }
 
   .modeTab {
-    min-height: 36px;
+    min-height: 44px;
     font-size: 0.8rem;
+  }
+
+  .ghostBtn {
+    min-height: 44px;
   }
 
   .bismillah {

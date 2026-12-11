@@ -4,7 +4,7 @@ import type { VerseReviewRecord } from "@/lib/hifz-engine";
 import type { ExerciseAttemptRecord } from "@/lib/hifz-exam";
 import { createFreshDailyState, recordHadithRead, recordListeningProgress, rolloverIfNewDay } from "@/lib/oasis/daily-engine";
 import { aggregateLearningActivity, buildConsistencyHeatmap } from "./activity-aggregation";
-import { buildAdaptiveDailyPlan } from "./daily-plan";
+import { applyActivityToDailyPlan, buildAdaptiveDailyPlan } from "./daily-plan";
 import {
   buildMemoryLabPerformance,
   classifyQuranCoverageTiers,
@@ -179,5 +179,36 @@ describe("Volume 05 Today & Personal Progress", () => {
     expect(snapshot.overview.currentActivityStreak).toBe(1);
     expect(snapshot.overview.remainingFreezes).toBe(1);
     expect(snapshot.oasisHistory.frozenDaysCount).toBe(1);
+  });
+
+  it("auto-recognises qualifying canonical activity in daily plan while preserving skipped items", () => {
+    const basePlan = buildAdaptiveDailyPlan({
+      date: "2026-12-10",
+      profile: "active-hifz",
+      budgetMinutes: 15,
+      activeChapterId: 67,
+      reviews: {},
+      nowMs: DAY_1.getTime(),
+    });
+
+    const withSkipped = {
+      ...basePlan,
+      items: basePlan.items.map((item) =>
+        item.category === "memory-lab" ? { ...item, status: "skipped" as const } : item,
+      ),
+    };
+
+    const matched = applyActivityToDailyPlan(withSkipped, {
+      date: "2026-12-10",
+      todayCategories: new Set(["exam", "hifz", "listen_ayah"]),
+    });
+
+    const labItem = matched.items.find((i) => i.category === "memory-lab");
+    const sabaqItem = matched.items.find((i) => i.category === "sabaq");
+    const listenItem = matched.items.find((i) => i.category === "reading-listening");
+
+    expect(labItem?.status).toBe("skipped"); // Preserved user skip!
+    expect(sabaqItem?.status).toBe("completed");
+    expect(listenItem?.status).toBe("completed");
   });
 });

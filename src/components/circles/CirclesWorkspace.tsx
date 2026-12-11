@@ -521,33 +521,35 @@ export default function CirclesWorkspace({
           </p>
         </div>
 
-        <div className={c.headerActions}>
-          <button
-            type="button"
-            className={c.secondaryBtn}
-            disabled={!persistenceAvailable}
-            onClick={() => {
-              setInviteSeed("");
-              setShowJoin(true);
-            }}
-          >
-            <KeyRound size={15} />
-            <span>Join with code</span>
-          </button>
+        {circles.length > 0 ? (
+          <div className={c.headerActions}>
+            <button
+              type="button"
+              className={c.secondaryBtn}
+              disabled={!persistenceAvailable}
+              onClick={() => {
+                setInviteSeed("");
+                setShowJoin(true);
+              }}
+            >
+              <KeyRound size={15} />
+              <span>Join with code</span>
+            </button>
 
-          <button
-            type="button"
-            className={c.primaryBtn}
-            disabled={!persistenceAvailable}
-            onClick={() => {
-              setCreateError(null);
-              setShowCreate(true);
-            }}
-          >
-            <Plus size={16} />
-            <span>Create circle</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              className={c.primaryBtn}
+              disabled={!persistenceAvailable}
+              onClick={() => {
+                setCreateError(null);
+                setShowCreate(true);
+              }}
+            >
+              <Plus size={16} />
+              <span>Create circle</span>
+            </button>
+          </div>
+        ) : null}
       </header>
 
       {!persistenceAvailable ? (
@@ -612,9 +614,12 @@ export default function CirclesWorkspace({
         <section className={c.emptyPanel} aria-label="Introduction to Circles">
           <h2 className={c.emptyTitle}>Private companionship around the Quran</h2>
           <p className={c.emptyCopy}>
-            Create an invitation-only <strong>Khatam Circle</strong> to share all 30 Juz cleanly
-            among family or friends, or start a <strong>Learning Circle</strong> for quiet daily
-            consistency and dua without public rankings or pressure.
+            All circles are private and invitation-only, with no public leaderboards.
+          </p>
+          <p className={c.emptyCopy} style={{ fontSize: "0.86rem" }}>
+            <strong>Khatam Circles</strong> coordinate claiming and completing all 30 Juz together as a
+            group. <strong>Learning Circles</strong> bring family or friends together around shared
+            weekly memorisation or revision goals and encouragement.
           </p>
           <div className={c.headerActions}>
             <button

@@ -25,6 +25,7 @@ export interface VerseReviewRecord {
 export interface MutashabihatHint {
   verseKey: string;
   similarVerseKey: string;
+  kind?: "mutashabihat" | "transition";
   note: string;
   focusDifference: string;
 }
@@ -128,48 +129,56 @@ export const MUTASHABIHAT_HINTS: Record<string, MutashabihatHint> = {
   "1:6": {
     verseKey: "1:6",
     similarVerseKey: "1:7",
+    kind: "transition",
     note: "Distinguish 'ihdina' (direct petition) before 'sirat alladhina an'amta alayhim'.",
     focusDifference: "اِهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ vs صِرَاطَ الَّذِينَ أَنْعَمْتَ",
   },
   "2:35": {
     verseKey: "2:35",
     similarVerseKey: "7:19",
+    kind: "mutashabihat",
     note: "In Al-Baqarah 2:35 it uses 'wa kula minha raghadan haythu shi'tuma' (with raghadan); Al-A'raf 7:19 omits 'raghadan'.",
     focusDifference: "رَغَدًا حَيْثُ شِئْتُمَا (2:35) vs فَكُلَا مِنْ حَيْثُ شِئْتُمَا (7:19)",
   },
   "2:255": {
     verseKey: "2:255",
     similarVerseKey: "3:2",
+    kind: "mutashabihat",
     note: "Ayat al-Kursi begins with 'Allahu la ilaha illa huwa al-Hayyul-Qayyum', followed immediately by 'la ta'khudhuhu sinatun wa la nawm'.",
     focusDifference: "لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ",
   },
   "55:13": {
     verseKey: "55:13",
     similarVerseKey: "55:16",
+    kind: "mutashabihat",
     note: "Ar-Rahman repeats 'Fabi-ayyi ala-i Rabbikuma tukadhdhiban' 31 times — anchor the exact preceding blessing each time.",
     focusDifference: "Anchor the ayah right before each refrain to stay on count.",
   },
   "67:1": {
     verseKey: "67:1",
     similarVerseKey: "67:2",
+    kind: "transition",
     note: "Keep the ending sequence crisp: 'wa Huwa 'ala kulli shay'in Qadir' precedes 'Alladhi khalaqa al-mawta wal-hayah'.",
     focusDifference: "عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ → الَّذِي خَلَقَ الْمَوْتَ",
   },
   "67:14": {
     verseKey: "67:14",
     similarVerseKey: "67:13",
+    kind: "transition",
     note: "Notice the transition from 'Alimun bidhatis-sudur' (67:13) to 'Ala ya'lamu man khalaq, wa Huwal-Latiful-Khabir' (67:14).",
     focusDifference: "عَلِيمٌ بِذَاتِ الصُّدُورِ → أَلَا يَعْلَمُ مَنْ خَلَقَ",
   },
   "109:3": {
     verseKey: "109:3",
     similarVerseKey: "109:5",
+    kind: "mutashabihat",
     note: "Al-Kafirun echoes 109:3 and 109:5 with identical wording: 'Wa la antum 'abiduna ma a'bud', while 109:4 uses 'ana 'abidun ma 'abadtum'.",
     focusDifference: "109:3 & 109:5 identical vs 109:4",
   },
   "112:3": {
     verseKey: "112:3",
     similarVerseKey: "112:4",
+    kind: "transition",
     note: "Crisp ending distinction: 'Lam yalid wa lam yulad' leads into 'wa lam yakun lahu kufuwan ahad'.",
     focusDifference: "لَمْ يَلِدْ وَلَمْ يُولَدْ → كُفُوًا أَحَدٌ",
   },
@@ -711,8 +720,8 @@ export const GUIDED_STAGES: readonly GuidedStageDefinition[] = [
   {
     id: "verify",
     order: 5,
-    label: "Verify",
-    summary: "Reveal Mushaf text and Mutashabihat checkpoints to confirm accuracy.",
+    label: "Check",
+    summary: "Reveal Mushaf text and parallel-verse checkpoints to confirm accuracy.",
   },
   {
     id: "retain",

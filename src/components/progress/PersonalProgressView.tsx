@@ -7,6 +7,7 @@ import { ArrowRight, Cloud, HardDrive } from "lucide-react";
 import type { VerseReviewRecord } from "@/lib/hifz-engine";
 import type { ExerciseAttemptRecord } from "@/lib/hifz-exam";
 import type { OasisStateV3 } from "@/lib/oasis/types";
+import type { MemorisationInventoryState } from "@/lib/progress/memorisation-inventory";
 import { selectPersonalProgressSnapshot } from "@/lib/progress/progress-selectors";
 import ConsistencyHeatmap from "./ConsistencyHeatmap";
 import LearningActivityChart from "./LearningActivityChart";
@@ -20,6 +21,7 @@ interface PersonalProgressViewProps {
   activityLog: Record<string, number>;
   oasisState: OasisStateV3;
   attempts: ExerciseAttemptRecord[];
+  inventory?: MemorisationInventoryState;
   activeChapterId: number;
   isLoggedIn: boolean;
   onOpenSurahInStudio: (chapterId: number) => void;
@@ -30,6 +32,7 @@ export default function PersonalProgressView({
   activityLog,
   oasisState,
   attempts,
+  inventory,
   activeChapterId,
   isLoggedIn,
   onOpenSurahInStudio,
@@ -41,8 +44,9 @@ export default function PersonalProgressView({
         activityLog,
         oasisState,
         attempts,
+        inventory,
       }),
-    [reviews, activityLog, oasisState, attempts],
+    [reviews, activityLog, oasisState, attempts, inventory],
   );
 
   return (

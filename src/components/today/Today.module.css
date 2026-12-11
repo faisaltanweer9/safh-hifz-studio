@@ -136,7 +136,7 @@
 
 .selectInput,
 .numberInput {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 12px;
   border-radius: var(--radius-button);
   border: 1px solid var(--border-interactive);
@@ -379,11 +379,8 @@
   .primaryBtn,
   .secondaryBtn,
   .iconBtn {
+    min-width: 44px;
     min-height: 44px;
-  }
-
-  .iconBtn {
-    min-width: 40px;
   }
 }
 

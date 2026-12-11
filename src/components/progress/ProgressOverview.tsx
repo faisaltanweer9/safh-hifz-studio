@@ -22,6 +22,16 @@ export default function ProgressOverview({ overview }: ProgressOverviewProps) {
       note: ">=80% recall strength & spaced reviews",
     },
     {
+      label: "Self-Reported Memorised",
+      value: `${overview.selfReportedAyahs}`,
+      note:
+        overview.declaredPortionsCount > 0
+          ? `${overview.declaredPortionsCount} declared portion${
+              overview.declaredPortionsCount === 1 ? "" : "s"
+            } (separate)`
+          : "Declare past Juz/Surahs in Revision",
+    },
+    {
       label: "Reviews Due",
       value: `${overview.reviewsDue}`,
       note: overview.reviewsDue > 0 ? "Prioritized in Today plan" : "Review queue clear",

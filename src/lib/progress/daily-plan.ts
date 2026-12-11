@@ -79,6 +79,7 @@ export function buildAdaptiveDailyPlan(input: {
   activeChapterId: number;
   lastStudied?: { chapterId: number; verseNumber: number; nameSimple?: string } | null;
   reviews: Record<string, VerseReviewRecord>;
+  preserveEditsFrom?: DailyPlanState | null;
   nowMs?: number;
 }): DailyPlanState {
   const nowMs = input.nowMs ?? Date.now();
@@ -218,11 +219,75 @@ export function buildAdaptiveDailyPlan(input: {
     });
   }
 
+  let orderedItems = items;
+  if (input.preserveEditsFrom && input.preserveEditsFrom.date === input.date) {
+    const prevById = new Map(input.preserveEditsFrom.items.map((item, idx) => [item.id, { item, idx }]));
+    orderedItems = items
+      .map((item, fallbackIdx) => {
+        const prev = prevById.get(item.id);
+        return {
+          sortRank: prev ? prev.idx : 100 + fallbackIdx,
+          nextItem: prev ? { ...item, status: prev.item.status } : item,
+        };
+      })
+      .sort((a, b) => a.sortRank - b.sortRank)
+      .map((x) => x.nextItem);
+  }
+
   return {
     date: input.date,
     profile: input.profile,
     budgetMinutes: safeBudget,
-    items,
+    items: orderedItems,
     updatedAt: new Date(nowMs).toISOString(),
+  };
+}
+
+/**
+ * Automatically recognises completed plan items when matching canonical today activity exists
+ * (never overrides manually skipped items and never fabricates learning records).
+ */
+export function applyActivityToDailyPlan(
+  plan: DailyPlanState,
+  input: {
+    date: string;
+    todayCategories: Set<string>;
+    ratedDueOrRecentToday?: boolean;
+  },
+): DailyPlanState {
+  if (plan.date !== input.date) return plan;
+
+  let changed = false;
+  const nextItems = plan.items.map((item) => {
+    if (item.status !== "pending") return item;
+    let matched = false;
+    if (item.category === "sabaq" && input.todayCategories.has("hifz")) {
+      matched = true;
+    } else if (
+      (item.category === "sabqi" || item.category === "manzil") &&
+      (input.todayCategories.has("revision") || Boolean(input.ratedDueOrRecentToday))
+    ) {
+      matched = true;
+    } else if (item.category === "memory-lab" && input.todayCategories.has("exam")) {
+      matched = true;
+    } else if (
+      item.category === "reading-listening" &&
+      (input.todayCategories.has("listen_ayah") ||
+        input.todayCategories.has("listen_duration") ||
+        input.todayCategories.has("hadith") ||
+        input.todayCategories.has("hifz"))
+    ) {
+      matched = true;
+    }
+    if (!matched) return item;
+    changed = true;
+    return { ...item, status: "completed" as const };
+  });
+
+  if (!changed) return plan;
+  return {
+    ...plan,
+    items: nextItems,
+    updatedAt: new Date().toISOString(),
   };
 }

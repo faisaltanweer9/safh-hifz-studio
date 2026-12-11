@@ -33,12 +33,15 @@ import {
 import { getLocalDateKey, QURAN_SURAH_META } from "@/lib/hifz-analytics";
 import type { ExerciseAttemptRecord, TargetedPracticeTask } from "@/lib/hifz-exam";
 import {
+  applyActivityToDailyPlan,
   buildAdaptiveDailyPlan,
   DAILY_PLAN_STORAGE_KEY,
+  type DailyDurationPreset,
   type DailyPlanState,
   type LearnerProfileId,
 } from "@/lib/progress/daily-plan";
 import {
+  addDeclaredPortion,
   createEmptyInventoryState,
   loadMemorisationInventory,
   MEMORISATION_INVENTORY_KEY,
@@ -194,6 +197,7 @@ const STORAGE_KEYS = {
   lastStudied: "safh_last_studied_v1",
   exerciseAttempts: "safh_exercise_attempts_v1",
   accountOwner: "safh_account_owner_v1",
+  onboarding: "safh_onboarding_v1",
 } as const;
 
 export default function StarterShell() {
@@ -230,6 +234,7 @@ export default function StarterShell() {
   const [memorisationInventory, setMemorisationInventory] = useState<MemorisationInventoryState>(() =>
     createEmptyInventoryState(),
   );
+  const [onboardingHandled, setOnboardingHandled] = useState(true);
   const [dailyPlan, setDailyPlan] = useState<DailyPlanState>(() =>
     buildAdaptiveDailyPlan({
       date: getLocalDateKey(),
@@ -335,7 +340,15 @@ export default function StarterShell() {
         }
       }
 
-      setMemorisationInventory(loadMemorisationInventory());
+      const hydratedInventory = loadMemorisationInventory();
+      setMemorisationInventory(hydratedInventory);
+      const savedOnboard = localStorage.getItem(STORAGE_KEYS.onboarding);
+      setOnboardingHandled(
+        Boolean(savedOnboard) ||
+          Boolean(savedReviews && savedReviews !== "{}") ||
+          Boolean(hydratedLast) ||
+          hydratedInventory.portions.length > 0,
+      );
       const savedTargetedRaw = localStorage.getItem("safh_targeted_practice_v1");
       if (savedTargetedRaw) {
         const parsedTargeted = JSON.parse(savedTargetedRaw) as TargetedPracticeTask[];
@@ -441,6 +454,34 @@ export default function StarterShell() {
     }
   }, [route, pathname, router]);
 
+  useEffect(() => {
+    const todayKey = oasisState.today.date;
+    const todayCategories = new Set(
+      oasisState.activityLedger
+        .filter((e) => e.localDate === todayKey)
+        .map((e) => e.category),
+    );
+    const ratedDueOrRecentToday = Object.values(reviews).some(
+      (r) => r.lastRatedAt.slice(0, 10) === todayKey,
+    );
+    if (todayCategories.size === 0 && !ratedDueOrRecentToday) return;
+    setDailyPlan((prev) => {
+      const updated = applyActivityToDailyPlan(prev, {
+        date: todayKey,
+        todayCategories,
+        ratedDueOrRecentToday,
+      });
+      if (updated !== prev) {
+        try {
+          localStorage.setItem(DAILY_PLAN_STORAGE_KEY, JSON.stringify(updated));
+        } catch {
+          // Ignore
+        }
+      }
+      return updated;
+    });
+  }, [oasisState.activityLedger, oasisState.today.date, reviews]);
+
   // Keep Today & Personal Progress fresh with Hifz Studio / Memory Lab writes across route transitions
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -535,8 +576,41 @@ export default function StarterShell() {
       activeChapterId: activeHifzChapterId,
       lastStudied,
       reviews,
+      preserveEditsFrom: dailyPlan,
     });
     persistDailyPlan(next);
+  };
+
+  const handleCompleteOnboarding = (config: {
+    profile: LearnerProfileId;
+    budgetMinutes: DailyDurationPreset;
+    declareJuz: number | null;
+  }) => {
+    if (config.declareJuz) {
+      const nextInv = addDeclaredPortion(memorisationInventory, {
+        kind: "juz",
+        juzNumber: config.declareJuz,
+      });
+      setMemorisationInventory(nextInv);
+      saveMemorisationInventory(nextInv);
+    }
+    regenerateDailyPlan(config.profile, config.budgetMinutes);
+    setOnboardingHandled(true);
+    try {
+      localStorage.setItem(STORAGE_KEYS.onboarding, "done");
+    } catch {
+      // Ignore
+    }
+    pushNotice("Your Today path is set up.", "success");
+  };
+
+  const handleSkipOnboarding = () => {
+    setOnboardingHandled(true);
+    try {
+      localStorage.setItem(STORAGE_KEYS.onboarding, "skipped");
+    } catch {
+      // Ignore
+    }
   };
 
   const handleTogglePlanItem = (
@@ -640,6 +714,7 @@ export default function StarterShell() {
       localStorage.removeItem(STORAGE_KEYS.streakDate);
       localStorage.removeItem(DAILY_PLAN_STORAGE_KEY);
       localStorage.removeItem(MEMORISATION_INVENTORY_KEY);
+      localStorage.removeItem(STORAGE_KEYS.onboarding);
       localStorage.removeItem("safh_targeted_practice_v1");
       localStorage.removeItem("safh_oasis_state_v3");
       localStorage.removeItem("safh_oasis_state_v2");
@@ -1690,6 +1765,9 @@ export default function StarterShell() {
           isLoggedIn={Boolean(data?.isLoggedIn)}
           isAuthLoading={Boolean(isLoading && !data && !bootstrapError)}
           syncStatus={data?.syncStatus ?? null}
+          showOnboarding={!onboardingHandled}
+          onCompleteOnboarding={handleCompleteOnboarding}
+          onSkipOnboarding={handleSkipOnboarding}
           onChangeProfile={(prof) => regenerateDailyPlan(prof, dailyPlan.budgetMinutes)}
           onChangeBudget={(mins) => regenerateDailyPlan(dailyPlan.profile, mins)}
           onRegeneratePlan={() => regenerateDailyPlan()}
@@ -1748,6 +1826,7 @@ export default function StarterShell() {
           activityLog={activityLog}
           oasisState={oasisState}
           attempts={exerciseAttempts}
+          inventory={memorisationInventory}
           activeChapterId={activeHifzChapterId}
           isLoggedIn={Boolean(data?.isLoggedIn)}
           onOpenSurahInStudio={(chapterId) => handleResumeStudioAt(chapterId, 1)}

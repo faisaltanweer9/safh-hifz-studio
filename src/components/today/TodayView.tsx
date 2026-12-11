@@ -8,11 +8,12 @@ import type { CircleTodayCommitment } from "@/lib/circles/types";
 import type { VerseReviewRecord } from "@/lib/hifz-engine";
 import type { PracticeSkillSelection } from "@/lib/hifz-exam";
 import type { OasisStateV3 } from "@/lib/oasis/types";
-import type { DailyPlanState, LearnerProfileId } from "@/lib/progress/daily-plan";
+import type { DailyPlanState, LearnerProfileId, DailyDurationPreset } from "@/lib/progress/daily-plan";
 import { classifyQuranCoverageTiers } from "@/lib/progress/progress-selectors";
 import type { BootstrapSyncStatus } from "@/lib/types";
 import DailyActivitySummary from "./DailyActivitySummary";
 import DailyPlan from "./DailyPlan";
+import OnboardingFlow from "./OnboardingFlow";
 import ResumeLearning from "./ResumeLearning";
 import s from "./Today.module.css";
 import TodayGreeting from "./TodayGreeting";
@@ -29,6 +30,13 @@ interface TodayViewProps {
   isLoggedIn: boolean;
   isAuthLoading?: boolean;
   syncStatus?: BootstrapSyncStatus | null;
+  showOnboarding?: boolean;
+  onCompleteOnboarding?: (config: {
+    profile: LearnerProfileId;
+    budgetMinutes: DailyDurationPreset;
+    declareJuz: number | null;
+  }) => void;
+  onSkipOnboarding?: () => void;
   onChangeProfile: (next: LearnerProfileId) => void;
   onChangeBudget: (minutes: number) => void;
   onRegeneratePlan: () => void;
@@ -54,6 +62,9 @@ export default function TodayView({
   isLoggedIn,
   isAuthLoading = false,
   syncStatus = null,
+  showOnboarding = false,
+  onCompleteOnboarding,
+  onSkipOnboarding,
   onChangeProfile,
   onChangeBudget,
   onRegeneratePlan,
@@ -84,6 +95,15 @@ export default function TodayView({
         isAuthLoading={isAuthLoading}
         syncStatus={syncStatus}
       />
+
+      {showOnboarding && onCompleteOnboarding && onSkipOnboarding ? (
+        <OnboardingFlow
+          initialProfile={plan.profile}
+          initialBudget={plan.budgetMinutes}
+          onComplete={onCompleteOnboarding}
+          onSkip={onSkipOnboarding}
+        />
+      ) : null}
 
       <div className={s.workspaceGrid}>
         <div className={s.columnStack}>

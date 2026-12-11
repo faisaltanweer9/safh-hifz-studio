@@ -207,6 +207,7 @@ export default function SafhHifzStudio({
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoadingAudio, setIsLoadingAudio] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const [portionFilter, setPortionFilter] = useState("");
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [durationSec, setDurationSec] = useState(0);
   const [currentLoopCount, setCurrentLoopCount] = useState(1);
@@ -1296,13 +1297,33 @@ export default function SafhHifzStudio({
               </div>
 
               <div className={s.headerControls}>
+                <input
+                  type="search"
+                  value={portionFilter}
+                  onChange={(e) => setPortionFilter(e.target.value)}
+                  placeholder="Filter Surah or #..."
+                  aria-label="Filter Surahs by name or number"
+                  className={s.selectCompact}
+                  style={{ width: 138 }}
+                />
                 <select
                   aria-label="Choose any of 114 Surahs"
                   className={s.selectCompact}
                   value={activeChapterId}
                   onChange={(e) => onSelectChapter(Number(e.target.value))}
                 >
-                  {chapters.map((ch) => (
+                  {(portionFilter.trim()
+                    ? chapters.filter((ch) => {
+                        const q = portionFilter.trim().toLowerCase();
+                        return (
+                          String(ch.id) === q ||
+                          ch.nameSimple.toLowerCase().includes(q) ||
+                          ch.translatedName.toLowerCase().includes(q) ||
+                          ch.id === activeChapterId
+                        );
+                      })
+                    : chapters
+                  ).map((ch) => (
                     <option key={ch.id} value={ch.id}>
                       {ch.id}. {ch.nameSimple} ({ch.versesCount}v)
                     </option>
@@ -1332,7 +1353,7 @@ export default function SafhHifzStudio({
                     className={s.primaryBtn}
                   >
                     <Compass size={14} />
-                    <span>Guided Practice</span>
+                    <span>Start Memorisation</span>
                   </button>
                 ) : (
                   <button
@@ -1348,16 +1369,13 @@ export default function SafhHifzStudio({
                   </button>
                 )}
 
-                {onToggleQuietCanvas ? (
+                {isQuietCanvas && onToggleQuietCanvas ? (
                   <button
                     type="button"
-                    onClick={() => onToggleQuietCanvas(!isQuietCanvas)}
-                    className={`${s.headerFocusIconBtn} ${
-                      isQuietCanvas ? s.secondaryBtnActive : ""
-                    }`}
-                    aria-pressed={isQuietCanvas}
-                    aria-label="Toggle Quiet Canvas focus mode"
-                    title="Quiet Canvas focus mode"
+                    onClick={() => onToggleQuietCanvas(false)}
+                    className={`${s.headerFocusIconBtn} ${s.secondaryBtnActive}`}
+                    aria-label="Exit Quiet Canvas focus mode"
+                    title="Exit Quiet Canvas"
                   >
                     <Maximize2 size={14} />
                   </button>
@@ -1432,16 +1450,17 @@ export default function SafhHifzStudio({
                   <div className={s.modeTabs} role="tablist" aria-label="Recall level">
                     {(
                       [
-                        ["visible", "Study"],
-                        ["first-words", "First Words"],
-                        ["blur", "Masked"],
-                        ["blindfold", "Blindfold"],
-                      ] as Array<[RecallLevel, string]>
-                    ).map(([key, label]) => (
+                        ["visible", "Study", "Free study with full Arabic and cues"],
+                        ["first-words", "First Words", "2-word opener cue to prompt memory"],
+                        ["blur", "Masked", "Hidden softly until revealed"],
+                        ["blindfold", "Blindfold", "Recite from pure memory"],
+                      ] as Array<[RecallLevel, string, string]>
+                    ).map(([key, label, hint]) => (
                       <button
                         key={key}
                         type="button"
                         role="tab"
+                        title={hint}
                         aria-selected={recallLevel === key}
                         onClick={() => {
                           setRecallLevel(key);
@@ -1494,6 +1513,16 @@ export default function SafhHifzStudio({
                 </button>
               </div>
             </div>
+
+            <p style={{ margin: "6px 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
+              {recallLevel === "visible"
+                ? "Free study · Full Mushaf text with word meanings & audio"
+                : recallLevel === "first-words"
+                  ? "First Words · 2-word opener cue to prompt memory"
+                  : recallLevel === "blur"
+                    ? "Masked · Soft blur until revealed (revealing counts as assisted)"
+                    : "Blindfold · Recite completely from memory"}
+            </p>
 
             <AnimatePresence initial={false}>
               {optionsOpen ? (
@@ -1670,7 +1699,10 @@ export default function SafhHifzStudio({
                         ) : null}
                         <Link href="/progress" className={s.secondaryBtn}>
                           <BarChart3 size={13} />
-                          30-Juz Heatmap
+                          Progress &amp; Coverage
+                        </Link>
+                        <Link href="/exam" className={s.secondaryBtn}>
+                          Memory Lab
                         </Link>
                       </div>
 
@@ -2018,7 +2050,9 @@ export default function SafhHifzStudio({
                             <div className={s.mutashabihatHeading}>
                               <AlertTriangle size={13} />
                               <span>
-                                Mutashabihat · cf. {verse.mutashabihat.similarVerseKey}
+                                {verse.mutashabihat.kind === "transition"
+                                  ? `Ayah Transition · ${verse.verseKey} → ${verse.mutashabihat.similarVerseKey}`
+                                  : `Mutashabihat Parallel · cf. ${verse.mutashabihat.similarVerseKey}`}
                               </span>
                             </div>
                             <p className={s.mutashabihatBody}>{verse.mutashabihat.note}</p>

@@ -16,6 +16,10 @@ import {
   selectTodayTree,
 } from "@/lib/oasis/selectors";
 import type { OasisStateV3 } from "@/lib/oasis/types";
+import {
+  countSelfReportedAyahs,
+  type MemorisationInventoryState,
+} from "@/lib/progress/memorisation-inventory";
 
 export interface QuranCoverageTiers {
   notStarted: number;
@@ -43,6 +47,8 @@ export interface PersonalProgressSnapshot {
   overview: {
     uniqueAyahsStudied: number;
     ayahsRetained: number;
+    selfReportedAyahs: number;
+    declaredPortionsCount: number;
     reviewsDue: number;
     currentActivityStreak: number;
     longestActivityStreak: number;
@@ -179,6 +185,7 @@ export function selectPersonalProgressSnapshot(input: {
   activityLog: Record<string, number>;
   oasisState: OasisStateV3;
   attempts: ExerciseAttemptRecord[];
+  inventory?: MemorisationInventoryState;
   nowMs?: number;
 }): PersonalProgressSnapshot {
   const nowMs = input.nowMs ?? Date.now();
@@ -203,11 +210,16 @@ export function selectPersonalProgressSnapshot(input: {
         ? `${Math.round(totalListenSecs)}s`
         : `${Math.round(totalListenSecs / 60)} min`;
 
+  const selfReportedAyahs = input.inventory ? countSelfReportedAyahs(input.inventory) : 0;
+  const declaredPortionsCount = input.inventory ? input.inventory.portions.length : 0;
+
   return {
     overview: {
       uniqueAyahsStudied:
         coverage.studied + coverage.independentlyRecalled + coverage.retained,
       ayahsRetained: coverage.retained,
+      selfReportedAyahs,
+      declaredPortionsCount,
       reviewsDue: coverage.dueForRevision,
       currentActivityStreak: streak.current,
       longestActivityStreak: streak.longest,

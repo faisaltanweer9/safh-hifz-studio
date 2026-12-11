@@ -65,6 +65,7 @@ interface RevisionWorkspaceProps {
   inventory: MemorisationInventoryState;
   targetedTasks: TargetedPracticeTask[];
   activeChapterId: number;
+  initialTab?: RevisionTab | null;
   onUpdateInventory: (next: MemorisationInventoryState) => void;
   onRateVerse: (verseKey: string, rating: ReviewRating, options?: Sm2ReviewOptions) => void;
   onCompleteRevisionBatch: (eventId: string, reviewedCount: number, summaryLabel: string) => void;
@@ -72,7 +73,7 @@ interface RevisionWorkspaceProps {
   onNotice: (message: string, type?: "success" | "error") => void;
 }
 
-type RevisionTab = RevisionMode | "inventory";
+export type RevisionTab = RevisionMode | "inventory";
 
 interface StudioPrefsLite {
   scriptVariant: ScriptVariant;
@@ -125,13 +126,30 @@ export default function RevisionWorkspace({
   inventory,
   targetedTasks,
   activeChapterId,
+  initialTab = null,
   onUpdateInventory,
   onRateVerse,
   onCompleteRevisionBatch,
   onOpenHifzStudio,
   onNotice,
 }: RevisionWorkspaceProps) {
-  const [activeTab, setActiveTab] = useState<RevisionTab>("due");
+  const [activeTab, setActiveTab] = useState<RevisionTab>(() => {
+    if (typeof window !== "undefined") {
+      const p = new URLSearchParams(window.location.search).get("tab");
+      if (
+        p === "due" ||
+        p === "sabqi" ||
+        p === "manzil" ||
+        p === "weak" ||
+        p === "mistake-recovery" ||
+        p === "custom" ||
+        p === "inventory"
+      ) {
+        return p;
+      }
+    }
+    return initialTab ?? "due";
+  });
   const [revPrefs, setRevPrefs] = useState<RevisionPreferences>(() => loadRevisionPreferences());
   const [studioPrefs, setStudioPrefs] = useState<StudioPrefsLite>({
     scriptVariant: "uthmani",
@@ -141,11 +159,37 @@ export default function RevisionWorkspace({
 
   // Custom range selection state
   const [customKind, setCustomKind] = useState<"surah" | "juz">("surah");
-  const [customChapterId, setCustomChapterId] = useState<number>(activeChapterId || 67);
+  const [customChapterId, setCustomChapterId] = useState<number>(activeChapterId || 1);
   const [customStartVerse, setCustomStartVerse] = useState<number>(1);
   const [customEndVerse, setCustomEndVerse] = useState<number>(10);
   const [customJuz, setCustomJuz] = useState<number>(30);
   const [portionLogs, setPortionLogs] = useState<PortionRevisionAssessmentRecord[]>([]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const search = new URLSearchParams(window.location.search);
+      const urlTab = search.get("tab");
+      if (
+        urlTab === "due" ||
+        urlTab === "sabqi" ||
+        urlTab === "manzil" ||
+        urlTab === "weak" ||
+        urlTab === "mistake-recovery" ||
+        urlTab === "custom" ||
+        urlTab === "inventory"
+      ) {
+        setActiveTab(urlTab);
+      } else if (initialTab) {
+        setActiveTab(initialTab);
+      }
+      const urlCh = Number(search.get("chapter") ?? search.get("surah"));
+      if (urlCh >= 1 && urlCh <= 114) {
+        setCustomChapterId(urlCh);
+      }
+    } else if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
 
   // Inventory builder state
   const [invAddKind, setInvAddKind] = useState<"juz" | "surah" | "range">("juz");

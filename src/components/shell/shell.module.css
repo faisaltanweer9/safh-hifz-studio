@@ -722,6 +722,51 @@
   gap: 8px;
 }
 
+.hifzSubNav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 2px;
+  margin-bottom: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.hifzSubNav::-webkit-scrollbar {
+  display: none;
+}
+
+.hifzSubTab {
+  min-height: 38px;
+  padding: 6px 2px;
+  border-bottom: 2px solid transparent;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  transition:
+    color var(--motion-micro) var(--ease-standard),
+    border-color var(--motion-micro) var(--ease-standard);
+}
+
+.hifzSubTab:hover {
+  color: var(--text-primary);
+}
+
+.hifzSubTabSecondary {
+  margin-left: auto;
+  font-size: 0.81rem;
+}
+
+.hifzSubTabActive {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent-primary);
+  font-weight: 600;
+}
+
 /* Mobile Fixed Bottom Navigation (< 768px) */
 .bottomNav {
   display: none;

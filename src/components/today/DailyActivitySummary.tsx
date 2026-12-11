@@ -12,14 +12,16 @@ import s from "./Today.module.css";
 
 interface DailyActivitySummaryProps {
   oasisState: OasisStateV3;
-  planCompletedCount: number;
-  planTotalCount: number;
+  showPlanMetric?: boolean;
+  planCompletedCount?: number;
+  planTotalCount?: number;
 }
 
 export default function DailyActivitySummary({
   oasisState,
-  planCompletedCount,
-  planTotalCount,
+  showPlanMetric = false,
+  planCompletedCount = 0,
+  planTotalCount = 0,
 }: DailyActivitySummaryProps) {
   const todayActivity = selectTodayActivity(oasisState);
   const streak = selectActivityStreak(oasisState);
@@ -32,7 +34,7 @@ export default function DailyActivitySummary({
       <div className={s.sectionHeader}>
         <span className={s.sectionEyebrow}>Daily Activity</span>
         <span className={s.metricLabel}>
-          {todayActivity.hadActiveActivityToday ? "Qualified today" : "No activity logged yet"}
+          {todayActivity.hadActiveActivityToday ? "Active today" : "Not started yet"}
         </span>
       </div>
 
@@ -45,18 +47,24 @@ export default function DailyActivitySummary({
           <span className={s.metricValue}>{freezes.remaining}</span>
           <span className={s.metricLabel}>Freezes Left</span>
         </div>
-        <div className={s.metricMini}>
-          <span className={s.metricValue}>
-            {planCompletedCount}/{planTotalCount}
-          </span>
-          <span className={s.metricLabel}>Plan Done</span>
-        </div>
+        {showPlanMetric ? (
+          <div className={s.metricMini}>
+            <span className={s.metricValue}>
+              {planCompletedCount}/{planTotalCount}
+            </span>
+            <span className={s.metricLabel}>Optional Plan</span>
+          </div>
+        ) : (
+          <div className={s.metricMini}>
+            <span className={s.metricValue}>{todayActivity.distinctAyahsStudiedCount}</span>
+            <span className={s.metricLabel}>Ayahs Today</span>
+          </div>
+        )}
       </div>
 
       <p className={s.mutedCopy} style={{ fontSize: "0.82rem" }}>
         Today: {todayActivity.distinctAyahsStudiedCount} ayahs studied · {listenMins}m{" "}
-        {listenSecs}s listening · {todayActivity.dhikrTapsToday} Dhikr taps ·{" "}
-        {todayActivity.entries.length} qualifying sessions &amp; checks.
+        {listenSecs}s listening · {todayActivity.dhikrTapsToday} Dhikr taps.
       </p>
     </section>
   );

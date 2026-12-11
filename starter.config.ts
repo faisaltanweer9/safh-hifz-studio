@@ -13,7 +13,7 @@ export const starterConfig = {
     text: "#E5E7F0",
   },
   defaults: {
-    chapterId: "67",
+    chapterId: "1",
     mushafId: 4,
     recitationId: "7",
     searchPlaceholder: "Search an ayah, surah, theme, or verse key (e.g. 2:255)",

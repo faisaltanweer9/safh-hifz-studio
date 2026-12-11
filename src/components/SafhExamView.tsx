@@ -56,6 +56,7 @@ interface BrowserSpeechRecognition {
 
 interface SafhExamViewProps {
   activeChapterId: number;
+  initialSkill?: PracticeSkillSelection | null;
   onSelectChapter: (chapterId: number) => void;
   reviews?: Record<string, VerseReviewRecord>;
   treesPlanted: number;
@@ -125,6 +126,7 @@ function createLabSessionId(): string {
 
 export function SafhExamView({
   activeChapterId,
+  initialSkill = null,
   onSelectChapter,
   reviews = {},
   onAddDrops,
@@ -178,6 +180,7 @@ export function SafhExamView({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const consumedAutoSkillRef = useRef<string | null>(null);
 
   const { data: chaptersData } = useSWR<{ chapters: ChapterSummary[] }>(
     "/api/chapters",
@@ -391,6 +394,30 @@ export function SafhExamView({
       resetQuestionState,
     ],
   );
+
+  // Respect explicit deep-linked or planner skill selection (/exam?skill=...) cleanly once
+  useEffect(() => {
+    if (view !== "home") return;
+    let urlSkill: PracticeSkillSelection | null = null;
+    if (typeof window !== "undefined") {
+      const search = new URLSearchParams(window.location.search);
+      const urlCh = Number(search.get("chapter") ?? search.get("surah"));
+      if (urlCh >= 1 && urlCh <= 114 && urlCh !== activeChapterId) {
+        onSelectChapter(urlCh);
+        return;
+      }
+      const rawSkill = search.get("skill") as PracticeSkillSelection | null;
+      if (rawSkill && rawSkill in SKILL_DISPLAY_NAMES) {
+        urlSkill = rawSkill;
+      }
+    }
+    const target = urlSkill ?? initialSkill;
+    if (!target || verses.length === 0) return;
+    const token = `${activeChapterId}:${target}`;
+    if (consumedAutoSkillRef.current === token) return;
+    consumedAutoSkillRef.current = token;
+    startSession(target);
+  }, [activeChapterId, initialSkill, onSelectChapter, startSession, verses.length, view]);
 
   // Guarded exit back to Practice Home
   const requestExitSession = useCallback(() => {

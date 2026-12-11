@@ -15,12 +15,13 @@ import FeedbackThanksView from "@/components/feedback/FeedbackThanksView";
 import FeedbackView from "@/components/feedback/FeedbackView";
 import ResearchSurveyView from "@/components/feedback/ResearchSurveyView";
 import PersonalProgressView from "@/components/progress/PersonalProgressView";
-import RevisionWorkspace from "@/components/revision/RevisionWorkspace";
+import RevisionWorkspace, { type RevisionTab } from "@/components/revision/RevisionWorkspace";
 import SettingsWorkspace from "@/components/settings/SettingsWorkspace";
 import SafhExamView from "@/components/SafhExamView";
 import SafhHifzStudio from "@/components/SafhHifzStudio";
 import SafhOasisView from "@/components/SafhOasisView";
 import TodayView from "@/components/today/TodayView";
+import type { UnfinishedSessionSummary } from "@/components/today/ResumeLearning";
 import {
   type AuthorizedCircleView,
   type CirclePersistenceMode,
@@ -31,17 +32,19 @@ import {
   toCircleTodayCommitment,
 } from "@/lib/circles/types";
 import { getLocalDateKey, QURAN_SURAH_META } from "@/lib/hifz-analytics";
-import type { ExerciseAttemptRecord, TargetedPracticeTask } from "@/lib/hifz-exam";
+import type {
+  ExerciseAttemptRecord,
+  PracticeSkillSelection,
+  TargetedPracticeTask,
+} from "@/lib/hifz-exam";
 import {
   applyActivityToDailyPlan,
   buildAdaptiveDailyPlan,
   DAILY_PLAN_STORAGE_KEY,
-  type DailyDurationPreset,
   type DailyPlanState,
   type LearnerProfileId,
 } from "@/lib/progress/daily-plan";
 import {
-  addDeclaredPortion,
   createEmptyInventoryState,
   loadMemorisationInventory,
   loadPortionRevisionLogs,
@@ -76,6 +79,7 @@ import type { OasisStateV3 } from "@/lib/oasis/types";
 import {
   computeNextSm2Review,
   getJuzStartChapterId,
+  GUIDED_STAGES,
   RAMADAN_HIFZ_PRESETS,
   type ReviewRating,
   type Sm2ReviewOptions,
@@ -221,7 +225,7 @@ export default function StarterShell() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [activeHifzChapterId, setActiveHifzChapterId] = useState(
-    () => Number(starterConfig.defaults.chapterId) || 67,
+    () => Number(starterConfig.defaults.chapterId) || 1,
   );
   const [reviews, setReviews] = useState<Record<string, VerseReviewRecord>>({});
   const [resumeTargetVerse, setResumeTargetVerse] = useState<number | null>(null);
@@ -230,18 +234,24 @@ export default function StarterShell() {
     nameSimple: string;
     verseNumber: number;
   } | null>(null);
+  const [unfinishedSession, setUnfinishedSession] =
+    useState<UnfinishedSessionSummary | null>(null);
+  const [pendingExamSkill, setPendingExamSkill] =
+    useState<PracticeSkillSelection | null>(null);
+  const [pendingRevisionTab, setPendingRevisionTab] =
+    useState<RevisionTab | null>(null);
   const [exerciseAttempts, setExerciseAttempts] = useState<ExerciseAttemptRecord[]>([]);
   const [targetedTasks, setTargetedTasks] = useState<TargetedPracticeTask[]>([]);
   const [memorisationInventory, setMemorisationInventory] = useState<MemorisationInventoryState>(() =>
     createEmptyInventoryState(),
   );
-  const [onboardingHandled, setOnboardingHandled] = useState(true);
+  const [dailyPlanOptIn, setDailyPlanOptIn] = useState(false);
   const [dailyPlan, setDailyPlan] = useState<DailyPlanState>(() =>
     buildAdaptiveDailyPlan({
       date: getLocalDateKey(),
       profile: "active-hifz",
       budgetMinutes: 15,
-      activeChapterId: Number(starterConfig.defaults.chapterId) || 67,
+      activeChapterId: Number(starterConfig.defaults.chapterId) || 1,
       reviews: {},
     }),
   );
@@ -330,9 +340,60 @@ export default function StarterShell() {
               verseNumber: parsedLast.verseNumber,
             }
           : null;
+      let derivedReviewCh = 0;
       if (hydratedLast) {
         setLastStudied(hydratedLast);
+        setActiveHifzChapterId(hydratedLast.chapterId);
+        setResumeTargetVerse(hydratedLast.verseNumber);
+      } else if (savedReviews) {
+        const parsedReviews = JSON.parse(savedReviews) as Record<string, VerseReviewRecord>;
+        const latestRev = Object.values(parsedReviews).sort((a, b) =>
+          b.lastRatedAt.localeCompare(a.lastRatedAt),
+        )[0];
+        const latestCh = latestRev ? Number(latestRev.verseKey.split(":")[0]) : 0;
+        if (latestCh >= 1 && latestCh <= 114) {
+          derivedReviewCh = latestCh;
+          setActiveHifzChapterId(latestCh);
+        }
       }
+
+      const savedGuidedRaw = localStorage.getItem("safh_guided_session_v1");
+      if (savedGuidedRaw) {
+        const parsedGuided = JSON.parse(savedGuidedRaw) as {
+          chapterId?: number;
+          guidedRunning?: boolean;
+          guidedCompleted?: boolean;
+          guidedStageIdx?: number;
+          rangeStart?: number;
+          rangeEnd?: number;
+        };
+        if (
+          parsedGuided.guidedRunning &&
+          !parsedGuided.guidedCompleted &&
+          parsedGuided.chapterId &&
+          parsedGuided.chapterId >= 1 &&
+          parsedGuided.chapterId <= 114
+        ) {
+          const chMeta = QURAN_SURAH_META[parsedGuided.chapterId - 1];
+          const stageMeta =
+            GUIDED_STAGES[
+              Math.max(0, Math.min(GUIDED_STAGES.length - 1, parsedGuided.guidedStageIdx ?? 0))
+            ] ?? GUIDED_STAGES[0];
+          setUnfinishedSession({
+            chapterId: parsedGuided.chapterId,
+            chapterName: chMeta?.nameSimple ?? `Surah ${parsedGuided.chapterId}`,
+            rangeStart: Math.max(1, parsedGuided.rangeStart ?? 1),
+            rangeEnd: Math.max(
+              Math.max(1, parsedGuided.rangeStart ?? 1),
+              parsedGuided.rangeEnd ?? 3,
+            ),
+            stageLabel: stageMeta.label,
+          });
+        }
+      }
+
+      const savedPlanOptIn = localStorage.getItem("safh_daily_plan_optin_v1");
+      setDailyPlanOptIn(savedPlanOptIn === "true");
 
       const savedAttemptsRaw = localStorage.getItem(STORAGE_KEYS.exerciseAttempts);
       if (savedAttemptsRaw) {
@@ -344,13 +405,6 @@ export default function StarterShell() {
 
       const hydratedInventory = loadMemorisationInventory();
       setMemorisationInventory(hydratedInventory);
-      const savedOnboard = localStorage.getItem(STORAGE_KEYS.onboarding);
-      setOnboardingHandled(
-        Boolean(savedOnboard) ||
-          Boolean(savedReviews && savedReviews !== "{}") ||
-          Boolean(hydratedLast) ||
-          hydratedInventory.portions.length > 0,
-      );
       const savedTargetedRaw = localStorage.getItem("safh_targeted_practice_v1");
       if (savedTargetedRaw) {
         const parsedTargeted = JSON.parse(savedTargetedRaw) as TargetedPracticeTask[];
@@ -359,6 +413,8 @@ export default function StarterShell() {
         }
       }
 
+      const effectiveStartCh =
+        hydratedLast?.chapterId ?? (derivedReviewCh || Number(starterConfig.defaults.chapterId) || 1);
       const todayKeyForPlan = getLocalDateKey();
       const savedPlanRaw = localStorage.getItem(DAILY_PLAN_STORAGE_KEY);
       if (savedPlanRaw) {
@@ -370,7 +426,7 @@ export default function StarterShell() {
             date: todayKeyForPlan,
             profile: parsedPlan.profile ?? "active-hifz",
             budgetMinutes: parsedPlan.budgetMinutes ?? 15,
-            activeChapterId: hydratedLast?.chapterId ?? activeHifzChapterId,
+            activeChapterId: effectiveStartCh,
             lastStudied: hydratedLast,
             reviews: savedReviews ? (JSON.parse(savedReviews) as Record<string, VerseReviewRecord>) : {},
             portionLogs: loadPortionRevisionLogs(),
@@ -383,7 +439,7 @@ export default function StarterShell() {
           date: todayKeyForPlan,
           profile: "active-hifz",
           budgetMinutes: 15,
-          activeChapterId: hydratedLast?.chapterId ?? activeHifzChapterId,
+          activeChapterId: effectiveStartCh,
           lastStudied: hydratedLast,
           reviews: savedReviews ? (JSON.parse(savedReviews) as Record<string, VerseReviewRecord>) : {},
           portionLogs: loadPortionRevisionLogs(),
@@ -496,15 +552,35 @@ export default function StarterShell() {
         .filter((e) => e.localDate === todayKey)
         .map((e) => e.category),
     );
-    const ratedDueOrRecentToday = Object.values(reviews).some(
-      (r) => r.lastRatedAt.slice(0, 10) === todayKey,
+    const revisedChapters = new Set<number>();
+    const studiedChapters = new Set<number>();
+    for (const r of Object.values(reviews)) {
+      if (r.lastRatedAt.slice(0, 10) === todayKey) {
+        const ch = Number(r.verseKey.split(":")[0]);
+        if (ch >= 1 && ch <= 114) {
+          revisedChapters.add(ch);
+          studiedChapters.add(ch);
+        }
+      }
+    }
+    const portionLogsToday = loadPortionRevisionLogs().filter(
+      (p) => p.reviewedAt.slice(0, 10) === todayKey,
     );
-    if (todayCategories.size === 0 && !ratedDueOrRecentToday) return;
+    for (const p of portionLogsToday) {
+      revisedChapters.add(p.chapterId);
+    }
+    if (todayCategories.has("hifz")) {
+      studiedChapters.add(activeHifzChapterId);
+    }
+
+    if (todayCategories.size === 0 && revisedChapters.size === 0) return;
     setDailyPlan((prev) => {
       const updated = applyActivityToDailyPlan(prev, {
         date: todayKey,
         todayCategories,
-        ratedDueOrRecentToday,
+        ratedDueOrRecentToday: revisedChapters.size > 0,
+        studiedChapters,
+        revisedChapters,
       });
       if (updated !== prev) {
         try {
@@ -515,12 +591,12 @@ export default function StarterShell() {
       }
       return updated;
     });
-  }, [oasisState.activityLedger, oasisState.today.date, reviews]);
+  }, [oasisState.activityLedger, oasisState.today.date, reviews, activeHifzChapterId]);
 
-  // Keep Today & Personal Progress fresh with Hifz Studio / Memory Lab writes across route transitions
+  // Keep Today & Personal Progress fresh with Hifz Studio / Memory Lab / Guided state across route transitions
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (route === "today" || route === "progress" || route === "revision") {
+    if (route === "today" || route === "home" || route === "progress" || route === "revision") {
       try {
         setMemorisationInventory(loadMemorisationInventory());
         const rawTargeted = localStorage.getItem("safh_targeted_practice_v1");
@@ -544,6 +620,42 @@ export default function StarterShell() {
                 `Surah ${p.chapterId}`,
               verseNumber: p.verseNumber,
             });
+          }
+        }
+        const rawGuided = localStorage.getItem("safh_guided_session_v1");
+        if (rawGuided) {
+          const parsedGuided = JSON.parse(rawGuided) as {
+            chapterId?: number;
+            guidedRunning?: boolean;
+            guidedCompleted?: boolean;
+            guidedStageIdx?: number;
+            rangeStart?: number;
+            rangeEnd?: number;
+          };
+          if (
+            parsedGuided.guidedRunning &&
+            !parsedGuided.guidedCompleted &&
+            parsedGuided.chapterId &&
+            parsedGuided.chapterId >= 1 &&
+            parsedGuided.chapterId <= 114
+          ) {
+            const chMeta = QURAN_SURAH_META[parsedGuided.chapterId - 1];
+            const stageMeta =
+              GUIDED_STAGES[
+                Math.max(0, Math.min(GUIDED_STAGES.length - 1, parsedGuided.guidedStageIdx ?? 0))
+              ] ?? GUIDED_STAGES[0];
+            setUnfinishedSession({
+              chapterId: parsedGuided.chapterId,
+              chapterName: chMeta?.nameSimple ?? `Surah ${parsedGuided.chapterId}`,
+              rangeStart: Math.max(1, parsedGuided.rangeStart ?? 1),
+              rangeEnd: Math.max(
+                Math.max(1, parsedGuided.rangeStart ?? 1),
+                parsedGuided.rangeEnd ?? 3,
+              ),
+              stageLabel: stageMeta.label,
+            });
+          } else {
+            setUnfinishedSession(null);
           }
         }
         const rawAtt = localStorage.getItem(STORAGE_KEYS.exerciseAttempts);
@@ -617,33 +729,10 @@ export default function StarterShell() {
     persistDailyPlan(next);
   };
 
-  const handleCompleteOnboarding = (config: {
-    profile: LearnerProfileId;
-    budgetMinutes: DailyDurationPreset;
-    declareJuz: number | null;
-  }) => {
-    if (config.declareJuz) {
-      const nextInv = addDeclaredPortion(memorisationInventory, {
-        kind: "juz",
-        juzNumber: config.declareJuz,
-      });
-      setMemorisationInventory(nextInv);
-      saveMemorisationInventory(nextInv);
-    }
-    regenerateDailyPlan(config.profile, config.budgetMinutes);
-    setOnboardingHandled(true);
+  const handleToggleDailyPlanOptIn = (enabled: boolean) => {
+    setDailyPlanOptIn(enabled);
     try {
-      localStorage.setItem(STORAGE_KEYS.onboarding, "done");
-    } catch {
-      // Ignore
-    }
-    pushNotice("Your Today path is set up.", "success");
-  };
-
-  const handleSkipOnboarding = () => {
-    setOnboardingHandled(true);
-    try {
-      localStorage.setItem(STORAGE_KEYS.onboarding, "skipped");
+      localStorage.setItem("safh_daily_plan_optin_v1", enabled ? "true" : "false");
     } catch {
       // Ignore
     }
@@ -678,19 +767,15 @@ export default function StarterShell() {
     });
   };
 
-  const handleResumeStudioAt = (chapterId: number, verseNumber = 1) => {
-    const surahName =
-      QURAN_SURAH_META[chapterId - 1]?.nameSimple ?? `Surah ${chapterId}`;
+  // Navigate cleanly to Hifz Studio without fabricating lastStudied before actual study
+  const handleNavigateStudioAt = (chapterId: number, verseNumber = 1) => {
     setActiveHifzChapterId(chapterId);
     setResumeTargetVerse(verseNumber);
-    const nextLast = { chapterId, nameSimple: surahName, verseNumber };
-    setLastStudied(nextLast);
-    try {
-      localStorage.setItem(STORAGE_KEYS.lastStudied, JSON.stringify(nextLast));
-    } catch {
-      // Ignore
-    }
     router.push("/hifz");
+  };
+
+  const handleOpenReadingOnly = (chapterId: number) => {
+    router.push(`/read/${chapterId}`);
   };
   useEffect(() => {
     if (!data?.isLoggedIn) return;
@@ -752,12 +837,16 @@ export default function StarterShell() {
       localStorage.removeItem(MEMORISATION_INVENTORY_KEY);
       localStorage.removeItem(STORAGE_KEYS.onboarding);
       localStorage.removeItem("safh_targeted_practice_v1");
+      localStorage.removeItem("safh_guided_session_v1");
+      localStorage.removeItem("safh_daily_plan_optin_v1");
       localStorage.removeItem("safh_oasis_state_v3");
       localStorage.removeItem("safh_oasis_state_v2");
       setReviews({});
       setActivityLog({});
       setStreakDays(0);
       setLastStudied(null);
+      setUnfinishedSession(null);
+      setDailyPlanOptIn(false);
       setExerciseAttempts([]);
       setTargetedTasks([]);
       setMemorisationInventory(createEmptyInventoryState(new Date()));
@@ -1726,6 +1815,8 @@ export default function StarterShell() {
       syncStatus={data?.syncStatus ?? null}
       profileId={dailyPlan.profile}
       budgetMinutes={dailyPlan.budgetMinutes}
+      dailyPlanOptIn={dailyPlanOptIn}
+      onToggleDailyPlanOptIn={handleToggleDailyPlanOptIn}
       onChangeProfile={(prof) => regenerateDailyPlan(prof, dailyPlan.budgetMinutes)}
       onChangeBudget={(mins) => regenerateDailyPlan(dailyPlan.profile, mins)}
       localStats={{
@@ -1797,15 +1888,15 @@ export default function StarterShell() {
           reviews={reviews}
           activeChapterId={activeHifzChapterId}
           lastStudied={lastStudied}
+          unfinishedSession={unfinishedSession}
           plan={dailyPlan}
+          dailyPlanOptIn={dailyPlanOptIn}
+          onToggleDailyPlanOptIn={handleToggleDailyPlanOptIn}
           circlesSummary={circlesSummary}
           theme={theme}
           isLoggedIn={Boolean(data?.isLoggedIn)}
           isAuthLoading={Boolean(isLoading && !data && !bootstrapError)}
           syncStatus={data?.syncStatus ?? null}
-          showOnboarding={!onboardingHandled}
-          onCompleteOnboarding={handleCompleteOnboarding}
-          onSkipOnboarding={handleSkipOnboarding}
           onChangeProfile={(prof) => regenerateDailyPlan(prof, dailyPlan.budgetMinutes)}
           onChangeBudget={(mins) => regenerateDailyPlan(dailyPlan.profile, mins)}
           onRegeneratePlan={() => regenerateDailyPlan()}
@@ -1814,15 +1905,29 @@ export default function StarterShell() {
           onOpenPlanItem={(item) => {
             if (item.targetRoute === "/exam") {
               setActiveHifzChapterId(item.targetChapterId);
-              router.push("/exam");
+              const targetSkill = item.examSkill ?? "mixed";
+              setPendingExamSkill(targetSkill);
+              router.push(`/exam?skill=${encodeURIComponent(targetSkill)}&chapter=${item.targetChapterId}`);
             } else if (item.targetRoute === "/revision") {
               setActiveHifzChapterId(item.targetChapterId);
-              router.push("/revision");
+              const revTab: RevisionTab =
+                item.category === "manzil"
+                  ? "manzil"
+                  : item.category === "sabqi"
+                    ? "sabqi"
+                    : "due";
+              setPendingRevisionTab(revTab);
+              router.push(`/revision?tab=${encodeURIComponent(revTab)}&chapter=${item.targetChapterId}`);
             } else {
-              handleResumeStudioAt(item.targetChapterId, item.targetVerseNumber ?? 1);
+              handleNavigateStudioAt(item.targetChapterId, item.targetVerseNumber ?? 1);
             }
           }}
-          onResumeStudio={handleResumeStudioAt}
+          onResumeStudio={handleNavigateStudioAt}
+          onBeginRevision={() => {
+            setPendingRevisionTab("due");
+            router.push("/revision?tab=due");
+          }}
+          onReadChapter={handleOpenReadingOnly}
         />
       );
     }
@@ -1834,6 +1939,7 @@ export default function StarterShell() {
           inventory={memorisationInventory}
           targetedTasks={targetedTasks}
           activeChapterId={activeHifzChapterId}
+          initialTab={pendingRevisionTab}
           onUpdateInventory={(next) => {
             setMemorisationInventory(next);
             saveMemorisationInventory(next);
@@ -1851,7 +1957,7 @@ export default function StarterShell() {
               true,
             );
           }}
-          onOpenHifzStudio={handleResumeStudioAt}
+          onOpenHifzStudio={handleNavigateStudioAt}
           onNotice={pushNotice}
         />
       );
@@ -1867,7 +1973,7 @@ export default function StarterShell() {
           inventory={memorisationInventory}
           activeChapterId={activeHifzChapterId}
           isLoggedIn={Boolean(data?.isLoggedIn)}
-          onOpenSurahInStudio={(chapterId) => handleResumeStudioAt(chapterId, 1)}
+          onOpenSurahInStudio={(chapterId) => handleNavigateStudioAt(chapterId, 1)}
         />
       );
     }
@@ -1876,6 +1982,7 @@ export default function StarterShell() {
       return (
         <SafhExamView
           activeChapterId={activeHifzChapterId}
+          initialSkill={pendingExamSkill}
           onSelectChapter={setActiveHifzChapterId}
           reviews={reviews}
           treesPlanted={treesPlanted}

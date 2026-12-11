@@ -241,7 +241,6 @@ export default function SafhHifzStudio({
   });
   const pendingResumeVerseRef = useRef<number | null>(initialVerseNumber ?? null);
   const prefsLoadedRef = useRef(false);
-  const hasRecordedLastStudiedRef = useRef(false);
   const prevChapterIdRef = useRef<number | null>(null);
   const exerciseAttemptsRef = useRef<ExerciseAttemptRecord[]>([]);
 
@@ -336,7 +335,6 @@ export default function SafhHifzStudio({
           verseNumber?: number;
         };
         if (parsedLast.chapterId && parsedLast.nameSimple && parsedLast.verseNumber) {
-          hasRecordedLastStudiedRef.current = true;
           setLastStudied({
             chapterId: parsedLast.chapterId,
             nameSimple: parsedLast.nameSimple,
@@ -629,35 +627,48 @@ export default function SafhHifzStudio({
     }
   }, [activeVerse?.verseKey, recallLevel, lastRated, revealedKeys]);
 
-  // Track last studied surah/ayah safely (passive study cursor only — never alters SM-2 grades)
-  const activeVerseNumber = activeVerse?.verseNumber;
-  const activeChapterTitle = hifzData?.chapter?.nameSimple;
+  // Record study position strictly upon genuine verse interaction (never on passive navigation)
+  const persistLastStudiedAt = useCallback(
+    (verseIdx: number) => {
+      const verse = verses[verseIdx];
+      const chapterTitle = hifzData?.chapter?.nameSimple;
+      if (!prefsLoadedRef.current || !verse || !chapterTitle) return;
+      const entry = {
+        chapterId: activeChapterId,
+        nameSimple: chapterTitle,
+        verseNumber: verse.verseNumber,
+      };
+      setLastStudied((prev) =>
+        prev &&
+        prev.chapterId === entry.chapterId &&
+        prev.nameSimple === entry.nameSimple &&
+        prev.verseNumber === entry.verseNumber
+          ? prev
+          : entry,
+      );
+      try {
+        localStorage.setItem(LAST_STUDIED_KEY, JSON.stringify(entry));
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [activeChapterId, hifzData?.chapter?.nameSimple, verses],
+  );
 
-  useEffect(() => {
-    if (!prefsLoadedRef.current || !activeVerseNumber || !activeChapterTitle) return;
-    if (activeVerseIndex === 0 && activeChapterId === 67 && !hasRecordedLastStudiedRef.current) {
-      return;
-    }
-    hasRecordedLastStudiedRef.current = true;
-    const entry = {
-      chapterId: activeChapterId,
-      nameSimple: activeChapterTitle,
-      verseNumber: activeVerseNumber,
-    };
-    setLastStudied((prev) =>
-      prev &&
-      prev.chapterId === entry.chapterId &&
-      prev.nameSimple === entry.nameSimple &&
-      prev.verseNumber === entry.verseNumber
-        ? prev
-        : entry,
-    );
-    try {
-      localStorage.setItem(LAST_STUDIED_KEY, JSON.stringify(entry));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [activeChapterId, activeChapterTitle, activeVerseIndex, activeVerseNumber]);
+  const selectVerseWithEngagement = useCallback(
+    (nextIndexOrUpdater: number | ((prev: number) => number)) => {
+      setActiveVerseIndex((prev) => {
+        const resolved =
+          typeof nextIndexOrUpdater === "function"
+            ? nextIndexOrUpdater(prev)
+            : nextIndexOrUpdater;
+        const clamped = Math.max(0, Math.min(Math.max(0, verses.length - 1), resolved));
+        persistLastStudiedAt(clamped);
+        return clamped;
+      });
+    },
+    [persistLastStudiedAt, verses.length],
+  );
 
   // Sync guided stages cleanly to learning state (pauses answer-revealing audio on Recall/Retain)
   const applyGuidedStagePreset = useCallback(
@@ -750,6 +761,9 @@ export default function SafhHifzStudio({
       const idx = verses.findIndex((v) => v.verseKey === verseKey);
       if (idx >= 0) {
         setActiveVerseIndex(idx);
+        persistLastStudiedAt(idx);
+      } else {
+        persistLastStudiedAt(activeVerseIndex);
       }
       setInspectorTab(tab);
       setInspectorOpen(true);
@@ -757,7 +771,7 @@ export default function SafhHifzStudio({
         void loadTafsir(verseKey);
       }
     },
-    [verses, loadTafsir],
+    [verses, activeVerseIndex, persistLastStudiedAt, loadTafsir],
   );
 
   // Lazy-fetch tafsir when user switches to Tafsir tab while inspector is open
@@ -778,6 +792,7 @@ export default function SafhHifzStudio({
       }
 
       setActiveVerseIndex(clamped);
+      persistLastStudiedAt(clamped);
       setActiveWordPosition(null);
       setAudioError(null);
       setAudioStatus("loading");
@@ -816,7 +831,7 @@ export default function SafhHifzStudio({
           setAudioError("Tap Retry to play audio.");
         });
     },
-    [verses, playbackSpeed],
+    [verses, playbackSpeed, persistLastStudiedAt],
   );
 
   useEffect(() => {
@@ -835,22 +850,32 @@ export default function SafhHifzStudio({
     playVerseAtIndex(activeVerseIndex, false);
   }, [isPlaying, playVerseAtIndex, activeVerseIndex]);
 
-  const toggleRevealVerse = useCallback((verseKey: string, markAsHint = true) => {
-    setRevealedKeys((prev) => {
-      const nextValue = !prev[verseKey];
-      if (nextValue && markAsHint) {
-        setAssistedKeys((a) => ({ ...a, [verseKey]: true }));
-      }
-      return {
-        ...prev,
-        [verseKey]: nextValue,
-      };
-    });
-  }, []);
+  const toggleRevealVerse = useCallback(
+    (verseKey: string, markAsHint = true) => {
+      const idx = verses.findIndex((v) => v.verseKey === verseKey);
+      if (idx >= 0) persistLastStudiedAt(idx);
+      setRevealedKeys((prev) => {
+        const nextValue = !prev[verseKey];
+        if (nextValue && markAsHint) {
+          setAssistedKeys((a) => ({ ...a, [verseKey]: true }));
+        }
+        return {
+          ...prev,
+          [verseKey]: nextValue,
+        };
+      });
+    },
+    [persistLastStudiedAt, verses],
+  );
 
-  const revealForCompare = useCallback((verseKey: string) => {
-    setRevealedKeys((prev) => ({ ...prev, [verseKey]: true }));
-  }, []);
+  const revealForCompare = useCallback(
+    (verseKey: string) => {
+      const idx = verses.findIndex((v) => v.verseKey === verseKey);
+      if (idx >= 0) persistLastStudiedAt(idx);
+      setRevealedKeys((prev) => ({ ...prev, [verseKey]: true }));
+    },
+    [persistLastStudiedAt, verses],
+  );
 
   const startFreshAttemptForVerse = useCallback((verseKey: string) => {
     setLastRated((prev) => {
@@ -903,9 +928,9 @@ export default function SafhHifzStudio({
         event.preventDefault();
         togglePlayActive();
       } else if (event.key === "ArrowRight" && verses.length > 0) {
-        setActiveVerseIndex((prev) => Math.min(verses.length - 1, prev + 1));
+        selectVerseWithEngagement((prev) => Math.min(verses.length - 1, prev + 1));
       } else if (event.key === "ArrowLeft" && verses.length > 0) {
-        setActiveVerseIndex((prev) => Math.max(0, prev - 1));
+        selectVerseWithEngagement((prev) => Math.max(0, prev - 1));
       } else if (
         (event.key === "r" || event.key === "R") &&
         activeVerse &&
@@ -919,7 +944,7 @@ export default function SafhHifzStudio({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [verses.length, activeVerse, recallLevel, togglePlayActive, toggleRevealVerse]);
+  }, [verses.length, activeVerse, recallLevel, togglePlayActive, toggleRevealVerse, selectVerseWithEngagement]);
 
   const handleTimeUpdate = () => {
     if (!audioRef.current) return;
@@ -1042,6 +1067,8 @@ export default function SafhHifzStudio({
     // Prevent duplicate scheduling/reward writes within the same recall attempt
     if (lastRated[verseKey]) return;
 
+    const ratedIdx = verses.findIndex((v) => v.verseKey === verseKey);
+    persistLastStudiedAt(ratedIdx >= 0 ? ratedIdx : activeVerseIndex);
     const usedAssist = Boolean(
       assistedKeys[verseKey] || didModeProvideAssistance(recallLevel),
     );
@@ -1230,6 +1257,7 @@ export default function SafhHifzStudio({
     const nextId = `guided-${activeChapterId}-${Date.now()}`;
     setGuidedSessionId(nextId);
     setActiveVerseIndex(startIdx);
+    persistLastStudiedAt(startIdx);
     setPracticeLog({
       ...createEmptyPracticeLog(),
       track: sessionTrack,
@@ -1500,7 +1528,7 @@ export default function SafhHifzStudio({
                       <button
                         type="button"
                         disabled={activeVerseIndex <= 0}
-                        onClick={() => setActiveVerseIndex((prev) => Math.max(0, prev - 1))}
+                        onClick={() => selectVerseWithEngagement((prev) => Math.max(0, prev - 1))}
                         className={s.stepperBtn}
                         aria-label="Previous ayah"
                       >
@@ -1513,7 +1541,7 @@ export default function SafhHifzStudio({
                         type="button"
                         disabled={activeVerseIndex >= verses.length - 1}
                         onClick={() =>
-                          setActiveVerseIndex((prev) => Math.min(verses.length - 1, prev + 1))
+                          selectVerseWithEngagement((prev) => Math.min(verses.length - 1, prev + 1))
                         }
                         className={s.stepperBtn}
                         aria-label="Next ayah"
@@ -1910,7 +1938,7 @@ export default function SafhHifzStudio({
                 return (
                   <article
                     key={verse.verseKey}
-                    onClick={() => setActiveVerseIndex(actualIndex)}
+                    onClick={() => selectVerseWithEngagement(actualIndex)}
                     className={`${s.ayahEditorial} ${
                       viewMode === "list" ? s.ayahEditorialListItem : ""
                     }`}
@@ -2237,8 +2265,10 @@ export default function SafhHifzStudio({
         isQuietCanvas={isQuietCanvas}
         onTogglePlay={togglePlayActive}
         onRetryAudio={() => playVerseAtIndex(activeVerseIndex, false)}
-        onPrevAyah={() => setActiveVerseIndex((prev) => Math.max(0, prev - 1))}
-        onNextAyah={() => setActiveVerseIndex((prev) => Math.min(verses.length - 1, prev + 1))}
+        onPrevAyah={() => selectVerseWithEngagement((prev) => Math.max(0, prev - 1))}
+        onNextAyah={() =>
+          selectVerseWithEngagement((prev) => Math.min(verses.length - 1, prev + 1))
+        }
         onSeek={(sec) => {
           if (audioRef.current) {
             audioRef.current.currentTime = sec;

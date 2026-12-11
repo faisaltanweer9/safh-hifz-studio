@@ -69,6 +69,8 @@ interface SettingsWorkspaceProps {
   budgetMinutes: number;
   onChangeProfile: (next: LearnerProfileId) => void;
   onChangeBudget: (minutes: number) => void;
+  dailyPlanOptIn?: boolean;
+  onToggleDailyPlanOptIn?: (enabled: boolean) => void;
   localStats: {
     ayahsStudied: number;
     ayahsRetained: number;
@@ -91,6 +93,8 @@ export default function SettingsWorkspace({
   budgetMinutes,
   onChangeProfile,
   onChangeBudget,
+  dailyPlanOptIn = false,
+  onToggleDailyPlanOptIn,
   localStats,
   onRefreshSession,
   onSyncProgress,
@@ -376,21 +380,41 @@ export default function SettingsWorkspace({
         </div>
       </section>
 
-      {/* 4. Learning preferences */}
+      {/* 4. Optional Daily Routine & Focus */}
       <section className={s.section} aria-labelledby="settings-learning">
         <div className={s.sectionHeader}>
           <h2 id="settings-learning" className={s.sectionTitle}>
-            Learning Preferences
+            Optional Daily Routine
           </h2>
           <p className={s.sectionCopy}>
-            Tailors your Today recommendations and daily time target.
+            Safh works freely without a schedule. Enable this only if you want a structured daily
+            task checklist on Today.
           </p>
         </div>
 
+        {onToggleDailyPlanOptIn ? (
+          <div className={s.row}>
+            <div className={s.rowText}>
+              <span className={s.rowLabel}>Show Optional Daily Plan on Today</span>
+              <span className={s.rowHint}>
+                Displays a structured multi-step checklist on Today without locking free study.
+              </span>
+            </div>
+            <button
+              type="button"
+              aria-pressed={dailyPlanOptIn}
+              onClick={() => onToggleDailyPlanOptIn(!dailyPlanOptIn)}
+              className={`${s.segBtn} ${dailyPlanOptIn ? s.segBtnActive : ""}`}
+            >
+              {dailyPlanOptIn ? "On" : "Off"}
+            </button>
+          </div>
+        ) : null}
+
         <div className={s.row}>
           <div className={s.rowText}>
-            <span className={s.rowLabel}>Primary Learning Focus</span>
-            <span className={s.rowHint}>Controls how due revision, listening, and new memorisation are balanced.</span>
+            <span className={s.rowLabel}>Optional Routine Focus</span>
+            <span className={s.rowHint}>Used only if you enable the optional daily checklist.</span>
           </div>
           <select
             aria-label="Primary learning focus"

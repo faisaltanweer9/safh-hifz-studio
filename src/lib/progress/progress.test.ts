@@ -247,4 +247,55 @@ describe("Volume 05 Today & Personal Progress", () => {
     expect(manzilTask?.title).toContain("An-Naba");
     expect(classifyQuranCoverageTiers({}, DAY_1.getTime()).retained).toBe(0);
   });
+
+  it("aligns beginner default Surah, includes Sabaq in 5-minute budget, and scopes completion to matching Surah", () => {
+    const fiveMinPlan = buildAdaptiveDailyPlan({
+      date: "2026-12-10",
+      profile: "beginner",
+      budgetMinutes: 5,
+      activeChapterId: 1,
+      reviews: {},
+      nowMs: DAY_1.getTime(),
+    });
+    expect(fiveMinPlan.items.some((i) => i.category === "sabaq")).toBe(true);
+    expect(fiveMinPlan.items[0]?.targetChapterId).toBe(1);
+
+    const mulkDueReviews: Record<string, VerseReviewRecord> = {
+      "67:1": {
+        verseKey: "67:1",
+        intervalDays: 1,
+        easeFactor: 2.5,
+        repetitions: 1,
+        masteryPercent: 45,
+        lastRatedAt: "2026-12-08T09:00:00Z",
+        dueAt: "2026-12-09T09:00:00Z",
+      },
+    };
+    const mulkPlan = buildAdaptiveDailyPlan({
+      date: "2026-12-10",
+      profile: "active-hifz",
+      budgetMinutes: 15,
+      activeChapterId: 67,
+      reviews: mulkDueReviews,
+      nowMs: DAY_1.getTime(),
+    });
+
+    // Rating an unrelated Surah (1: Al-Fatihah) must NOT auto-complete Surah 67 (Al-Mulk) revision
+    const afterUnrelated = applyActivityToDailyPlan(mulkPlan, {
+      date: "2026-12-10",
+      todayCategories: new Set(["revision"]),
+      ratedDueOrRecentToday: true,
+      revisedChapters: new Set([1]),
+      studiedChapters: new Set([1]),
+    });
+    expect(afterUnrelated.items.find((i) => i.category === "sabqi")?.status).toBe("pending");
+
+    const afterMatching = applyActivityToDailyPlan(mulkPlan, {
+      date: "2026-12-10",
+      todayCategories: new Set(["revision"]),
+      ratedDueOrRecentToday: true,
+      revisedChapters: new Set([67]),
+    });
+    expect(afterMatching.items.find((i) => i.category === "sabqi")?.status).toBe("completed");
+  });
 });

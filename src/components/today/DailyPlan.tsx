@@ -28,7 +28,7 @@ interface DailyPlanProps {
   onToggleItemStatus: (itemId: string, status: "completed" | "skipped" | "pending") => void;
   onMoveItem: (itemId: string, direction: "up" | "down") => void;
   onOpenPlanItem: (item: {
-    targetRoute: "/" | "/exam";
+    targetRoute: "/" | "/hifz" | "/revision" | "/exam";
     targetChapterId: number;
     targetVerseNumber?: number;
     examSkill?: PracticeSkillSelection;

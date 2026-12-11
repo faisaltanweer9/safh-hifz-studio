@@ -5,6 +5,7 @@ export type NavSectionGroupKey = "learning" | "growth" | "personal";
 export type NavItemKey =
   | "today"
   | "hifz"
+  | "revision"
   | "exam"
   | "oasis"
   | "circles"
@@ -46,6 +47,7 @@ export const DESKTOP_NAV_SECTIONS: DesktopNavSection[] = [
     label: "Learning",
     items: [
       { key: "hifz", href: "/hifz", label: "Hifz Studio", routeKey: "hifz" },
+      { key: "revision", href: "/revision", label: "Revision Studio", routeKey: "revision" },
       { key: "exam", href: "/exam", label: "Memory Lab", routeKey: "exam" },
     ],
   },
@@ -100,11 +102,11 @@ export const MOBILE_PRIMARY_TABS: Array<{
     matchRoutes: ["hifz", "reader"],
   },
   {
-    key: "exam",
-    href: "/exam",
-    label: "Memory Lab",
-    mobileLabel: "Practice",
-    matchRoutes: ["exam"],
+    key: "revision",
+    href: "/revision",
+    label: "Revision Studio",
+    mobileLabel: "Revise",
+    matchRoutes: ["revision"],
   },
   {
     key: "oasis",
@@ -119,6 +121,7 @@ export const MOBILE_PRIMARY_TABS: Array<{
     label: "More tools & account",
     mobileLabel: "More",
     matchRoutes: [
+      "exam",
       "circles",
       "progress",
       "library",

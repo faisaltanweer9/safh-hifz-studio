@@ -17,6 +17,7 @@ export type StarterRoute =
   | "progress"
   | "reader"
   | "reflect"
+  | "revision"
   | "search"
   | "settings"
   | "today";

@@ -14,7 +14,7 @@ export interface DailyPlanItem {
   subtitle: string;
   estimatedMinutes: number;
   status: DailyPlanItemStatus;
-  targetRoute: "/" | "/exam";
+  targetRoute: "/" | "/hifz" | "/revision" | "/exam";
   targetChapterId: number;
   targetVerseNumber?: number;
   examSkill?: PracticeSkillSelection;
@@ -118,7 +118,7 @@ export function buildAdaptiveDailyPlan(input: {
       subtitle: "Sabqi · Prioritized due spaced-repetition recall",
       estimatedMinutes: Math.max(3, mins),
       status: "pending",
-      targetRoute: "/",
+      targetRoute: "/revision",
       targetChapterId: dueCh,
       targetVerseNumber: dueVerse,
     });
@@ -141,7 +141,7 @@ export function buildAdaptiveDailyPlan(input: {
       subtitle: `${manzilRecords.length} retained ayahs ready for strengthening`,
       estimatedMinutes: Math.max(3, mins),
       status: "pending",
-      targetRoute: "/",
+      targetRoute: "/revision",
       targetChapterId: ch,
       targetVerseNumber: oldest?.verseNumber ?? 1,
     });

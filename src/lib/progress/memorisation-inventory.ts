@@ -1,0 +1,613 @@
+import {
+  getLocalDateKey,
+  JUZ_BOUNDARIES,
+  parseVerseKey,
+  QURAN_SURAH_META,
+} from "@/lib/hifz-analytics";
+import { isVerseDueForReview, type VerseReviewRecord } from "@/lib/hifz-engine";
+import type { TargetedPracticeTask } from "@/lib/hifz-exam";
+
+export const MEMORISATION_INVENTORY_KEY = "safh_memorisation_inventory_v1";
+export const REVISION_PREFS_STORAGE_KEY = "safh_revision_prefs_v1";
+
+export type RevisionMode =
+  | "due"
+  | "sabqi"
+  | "manzil"
+  | "weak"
+  | "mistake-recovery"
+  | "custom";
+
+export interface DeclaredPortion {
+  id: string;
+  kind: "juz" | "surah" | "range";
+  juzNumber?: number;
+  chapterId?: number;
+  startVerse?: number;
+  endVerse?: number;
+  label: string;
+  addedAt: string;
+}
+
+export interface MemorisationInventoryState {
+  version: 1;
+  portions: DeclaredPortion[];
+  updatedAt: string;
+}
+
+export interface RevisionPreferences {
+  sabqiWindowDays: 3 | 7 | 14;
+  manzilMinIntervalDays: 14 | 30 | 60;
+  dailyRevisionCapacity: number;
+}
+
+export interface VerseRangeSegment {
+  chapterId: number;
+  startVerse: number;
+  endVerse: number;
+}
+
+export interface RevisionQueueTarget {
+  verseKey: string;
+  chapterId: number;
+  verseNumber: number;
+  origin: "assessed-due" | "sabqi" | "manzil-review" | "declared-inventory" | "weak" | "mistake-recovery" | "custom";
+  dueLabel: string;
+}
+
+export interface RevisionOverviewCounts {
+  dueCount: number;
+  sabqiCount: number;
+  manzilAssessedCount: number;
+  weakCount: number;
+  mistakeCount: number;
+  declaredSelfReportedAyahs: number;
+  declaredPortionCount: number;
+}
+
+export const DEFAULT_REVISION_PREFERENCES: RevisionPreferences = {
+  sabqiWindowDays: 7,
+  manzilMinIntervalDays: 14,
+  dailyRevisionCapacity: 10,
+};
+
+export function createEmptyInventoryState(now = new Date()): MemorisationInventoryState {
+  return {
+    version: 1,
+    portions: [],
+    updatedAt: now.toISOString(),
+  };
+}
+
+export function loadMemorisationInventory(): MemorisationInventoryState {
+  if (typeof window === "undefined") return createEmptyInventoryState();
+  try {
+    const raw = localStorage.getItem(MEMORISATION_INVENTORY_KEY);
+    if (!raw) return createEmptyInventoryState();
+    const parsed = JSON.parse(raw) as Partial<MemorisationInventoryState>;
+    if (!Array.isArray(parsed.portions)) return createEmptyInventoryState();
+    return {
+      version: 1,
+      portions: parsed.portions.filter(
+        (item): item is DeclaredPortion =>
+          Boolean(item && typeof item.id === "string" && typeof item.label === "string"),
+      ),
+      updatedAt:
+        typeof parsed.updatedAt === "string" ? parsed.updatedAt : new Date().toISOString(),
+    };
+  } catch {
+    return createEmptyInventoryState();
+  }
+}
+
+export function saveMemorisationInventory(state: MemorisationInventoryState): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(MEMORISATION_INVENTORY_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadRevisionPreferences(): RevisionPreferences {
+  if (typeof window === "undefined") return DEFAULT_REVISION_PREFERENCES;
+  try {
+    const raw = localStorage.getItem(REVISION_PREFS_STORAGE_KEY);
+    if (!raw) return DEFAULT_REVISION_PREFERENCES;
+    const parsed = JSON.parse(raw) as Partial<RevisionPreferences>;
+    return {
+      sabqiWindowDays:
+        parsed.sabqiWindowDays === 3 ||
+        parsed.sabqiWindowDays === 7 ||
+        parsed.sabqiWindowDays === 14
+          ? parsed.sabqiWindowDays
+          : 7,
+      manzilMinIntervalDays:
+        parsed.manzilMinIntervalDays === 14 ||
+        parsed.manzilMinIntervalDays === 30 ||
+        parsed.manzilMinIntervalDays === 60
+          ? parsed.manzilMinIntervalDays
+          : 14,
+      dailyRevisionCapacity:
+        typeof parsed.dailyRevisionCapacity === "number" &&
+        parsed.dailyRevisionCapacity >= 3 &&
+        parsed.dailyRevisionCapacity <= 30
+          ? Math.round(parsed.dailyRevisionCapacity)
+          : 10,
+    };
+  } catch {
+    return DEFAULT_REVISION_PREFERENCES;
+  }
+}
+
+export function saveRevisionPreferences(prefs: RevisionPreferences): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(REVISION_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getJuzVerseSegments(juzNumber: number): VerseRangeSegment[] {
+  const safeJuz = Math.max(1, Math.min(30, Math.floor(juzNumber)));
+  const startBoundary = JUZ_BOUNDARIES[safeJuz - 1]!;
+  const nextBoundary = JUZ_BOUNDARIES[safeJuz];
+
+  const startCh = startBoundary.startChapter;
+  const startV = startBoundary.startVerse;
+
+  let endCh = 114;
+  let endV = QURAN_SURAH_META[113]!.versesCount;
+  if (nextBoundary) {
+    if (nextBoundary.startVerse > 1) {
+      endCh = nextBoundary.startChapter;
+      endV = nextBoundary.startVerse - 1;
+    } else {
+      endCh = nextBoundary.startChapter - 1;
+      endV = QURAN_SURAH_META[endCh - 1]?.versesCount ?? 1;
+    }
+  }
+
+  const segments: VerseRangeSegment[] = [];
+  for (let ch = startCh; ch <= endCh; ch += 1) {
+    const maxV = QURAN_SURAH_META[ch - 1]?.versesCount ?? 1;
+    const segStart = ch === startCh ? startV : 1;
+    const segEnd = ch === endCh ? Math.min(maxV, endV) : maxV;
+    if (segStart <= segEnd) {
+      segments.push({ chapterId: ch, startVerse: segStart, endVerse: segEnd });
+    }
+  }
+  return segments;
+}
+
+export function expandPortionToVerseRanges(portion: DeclaredPortion): VerseRangeSegment[] {
+  if (portion.kind === "juz" && portion.juzNumber) {
+    return getJuzVerseSegments(portion.juzNumber);
+  }
+  if (portion.kind === "surah" && portion.chapterId) {
+    const meta = QURAN_SURAH_META[portion.chapterId - 1];
+    if (!meta) return [];
+    return [{ chapterId: meta.id, startVerse: 1, endVerse: meta.versesCount }];
+  }
+  if (portion.kind === "range" && portion.chapterId) {
+    const meta = QURAN_SURAH_META[portion.chapterId - 1];
+    if (!meta) return [];
+    const s = Math.max(1, Math.min(meta.versesCount, Math.floor(portion.startVerse ?? 1)));
+    const e = Math.max(s, Math.min(meta.versesCount, Math.floor(portion.endVerse ?? meta.versesCount)));
+    return [{ chapterId: meta.id, startVerse: s, endVerse: e }];
+  }
+  return [];
+}
+
+function mergeChapterIntervals(segments: VerseRangeSegment[]): Map<number, Array<[number, number]>> {
+  const byChapter = new Map<number, Array<[number, number]>>();
+  for (const seg of segments) {
+    const list = byChapter.get(seg.chapterId) ?? [];
+    list.push([seg.startVerse, seg.endVerse]);
+    byChapter.set(seg.chapterId, list);
+  }
+  for (const [ch, list] of byChapter.entries()) {
+    list.sort((a, b) => a[0] - b[0]);
+    const merged: Array<[number, number]> = [];
+    for (const [start, end] of list) {
+      const last = merged[merged.length - 1];
+      if (!last || start > last[1] + 1) {
+        merged.push([start, end]);
+      } else {
+        last[1] = Math.max(last[1], end);
+      }
+    }
+    byChapter.set(ch, merged);
+  }
+  return byChapter;
+}
+
+/**
+ * Counts unique ayahs covered by self-reported memorisation inventory without
+ * fabricating review history or double-counting overlapping Juz/Surah selections.
+ */
+export function countSelfReportedAyahs(inventory: MemorisationInventoryState): number {
+  const allSegments = inventory.portions.flatMap(expandPortionToVerseRanges);
+  const merged = mergeChapterIntervals(allSegments);
+  let total = 0;
+  for (const ranges of merged.values()) {
+    for (const [s, e] of ranges) {
+      total += e - s + 1;
+    }
+  }
+  return total;
+}
+
+export function addDeclaredPortion(
+  inventory: MemorisationInventoryState,
+  input:
+    | { kind: "juz"; juzNumber: number }
+    | { kind: "surah"; chapterId: number }
+    | { kind: "range"; chapterId: number; startVerse: number; endVerse: number },
+  now = new Date(),
+): MemorisationInventoryState {
+  let id = "";
+  let label = "";
+  let newPortion: DeclaredPortion;
+
+  if (input.kind === "juz") {
+    const juzNum = Math.max(1, Math.min(30, Math.floor(input.juzNumber)));
+    const boundary = JUZ_BOUNDARIES[juzNum - 1];
+    id = `juz:${juzNum}`;
+    label = boundary ? `Juz ${juzNum} · ${boundary.name}` : `Juz ${juzNum}`;
+    newPortion = {
+      id,
+      kind: "juz",
+      juzNumber: juzNum,
+      label,
+      addedAt: now.toISOString(),
+    };
+  } else if (input.kind === "surah") {
+    const meta = QURAN_SURAH_META[input.chapterId - 1];
+    if (!meta) return inventory;
+    id = `surah:${meta.id}`;
+    label = `Surah ${meta.id} · ${meta.nameSimple} (${meta.versesCount} ayahs)`;
+    newPortion = {
+      id,
+      kind: "surah",
+      chapterId: meta.id,
+      label,
+      addedAt: now.toISOString(),
+    };
+  } else {
+    const meta = QURAN_SURAH_META[input.chapterId - 1];
+    if (!meta) return inventory;
+    const s = Math.max(1, Math.min(meta.versesCount, Math.floor(input.startVerse)));
+    const e = Math.max(s, Math.min(meta.versesCount, Math.floor(input.endVerse)));
+    id = `range:${meta.id}:${s}-${e}`;
+    label = `${meta.nameSimple} ${s}–${e}`;
+    newPortion = {
+      id,
+      kind: "range",
+      chapterId: meta.id,
+      startVerse: s,
+      endVerse: e,
+      label,
+      addedAt: now.toISOString(),
+    };
+  }
+
+  if (inventory.portions.some((p) => p.id === id)) {
+    return inventory;
+  }
+
+  return {
+    version: 1,
+    portions: [...inventory.portions, newPortion],
+    updatedAt: now.toISOString(),
+  };
+}
+
+export function removeDeclaredPortion(
+  inventory: MemorisationInventoryState,
+  portionId: string,
+  now = new Date(),
+): MemorisationInventoryState {
+  return {
+    version: 1,
+    portions: inventory.portions.filter((p) => p.id !== portionId),
+    updatedAt: now.toISOString(),
+  };
+}
+
+export function isSabqiRecord(
+  record: VerseReviewRecord,
+  prefs: RevisionPreferences,
+  nowMs = Date.now(),
+): boolean {
+  const ratedMs = Date.parse(record.lastRatedAt);
+  if (Number.isNaN(ratedMs)) return false;
+  const ageDays = Math.max(0, (nowMs - ratedMs) / (24 * 60 * 60 * 1000));
+  return ageDays <= prefs.sabqiWindowDays && record.intervalDays < prefs.manzilMinIntervalDays;
+}
+
+export function isManzilRecord(
+  record: VerseReviewRecord,
+  prefs: RevisionPreferences,
+): boolean {
+  return (
+    record.intervalDays >= prefs.manzilMinIntervalDays ||
+    (record.repetitions >= 3 && record.masteryPercent >= 80)
+  );
+}
+
+/**
+ * Unassessed verses NEVER qualify as weak verses — only explicitly rated verses
+ * with low recall strength (< 60%) or rated "again" appear in Weak Verses.
+ */
+export function isWeakAssessedRecord(record: VerseReviewRecord): boolean {
+  return record.masteryPercent < 60 || record.lastPracticeType === "revision-needed";
+}
+
+export function computeRevisionOverviewCounts(input: {
+  reviews: Record<string, VerseReviewRecord>;
+  inventory: MemorisationInventoryState;
+  targetedTasks: TargetedPracticeTask[];
+  prefs: RevisionPreferences;
+  now?: Date;
+}): RevisionOverviewCounts {
+  const now = input.now ?? new Date();
+  const nowMs = now.getTime();
+  const records = Object.values(input.reviews);
+
+  return {
+    dueCount: records.filter((r) => isVerseDueForReview(r, now)).length,
+    sabqiCount: records.filter((r) => isSabqiRecord(r, input.prefs, nowMs)).length,
+    manzilAssessedCount: records.filter((r) => isManzilRecord(r, input.prefs)).length,
+    weakCount: records.filter((r) => isWeakAssessedRecord(r)).length,
+    mistakeCount: input.targetedTasks.filter((t) => !t.resolved).length,
+    declaredSelfReportedAyahs: countSelfReportedAyahs(input.inventory),
+    declaredPortionCount: input.inventory.portions.length,
+  };
+}
+
+/**
+ * Builds a bounded, chapter-grouped Revision Studio session queue without ever
+ * dumping thousands of immediately overdue rows from declared Juz inventory.
+ */
+export function buildRevisionSessionTargets(input: {
+  mode: RevisionMode;
+  reviews: Record<string, VerseReviewRecord>;
+  inventory: MemorisationInventoryState;
+  targetedTasks: TargetedPracticeTask[];
+  prefs: RevisionPreferences;
+  preferredChapterId?: number | null;
+  customSelection?:
+    | { kind: "surah"; chapterId: number; startVerse: number; endVerse: number }
+    | { kind: "juz"; juzNumber: number };
+  now?: Date;
+}): {
+  primaryChapterId: number;
+  targets: RevisionQueueTarget[];
+  totalAvailableInMode: number;
+} {
+  const now = input.now ?? new Date();
+  const nowMs = now.getTime();
+  const capacity = Math.max(3, Math.min(30, input.prefs.dailyRevisionCapacity || 10));
+  const records = Object.values(input.reviews);
+
+  const pickChapterBounded = (
+    candidates: RevisionQueueTarget[],
+  ): { primaryChapterId: number; targets: RevisionQueueTarget[]; totalAvailableInMode: number } => {
+    if (candidates.length === 0) {
+      return {
+        primaryChapterId: input.preferredChapterId ?? 67,
+        targets: [],
+        totalAvailableInMode: 0,
+      };
+    }
+
+    const chosenChapter =
+      input.preferredChapterId &&
+      candidates.some((item) => item.chapterId === input.preferredChapterId)
+        ? input.preferredChapterId
+        : candidates[0]!.chapterId;
+
+    const sameChapter = candidates
+      .filter((item) => item.chapterId === chosenChapter)
+      .slice(0, capacity);
+
+    return {
+      primaryChapterId: chosenChapter,
+      targets: sameChapter,
+      totalAvailableInMode: candidates.length,
+    };
+  };
+
+  if (input.mode === "due") {
+    const dueCandidates = records
+      .filter((r) => isVerseDueForReview(r, now))
+      .sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.masteryPercent - b.masteryPercent)
+      .map((r): RevisionQueueTarget | null => {
+        const parsed = parseVerseKey(r.verseKey);
+        if (!parsed) return null;
+        return {
+          verseKey: r.verseKey,
+          chapterId: parsed.chapterId,
+          verseNumber: parsed.verseNumber,
+          origin: "assessed-due",
+          dueLabel: r.repetitions === 0 ? "Needs first full recall" : "Scheduled review due",
+        };
+      })
+      .filter((item): item is RevisionQueueTarget => item !== null);
+    return pickChapterBounded(dueCandidates);
+  }
+
+  if (input.mode === "sabqi") {
+    const sabqiCandidates = records
+      .filter((r) => isSabqiRecord(r, input.prefs, nowMs))
+      .sort((a, b) => {
+        const aDue = isVerseDueForReview(a, now) ? 0 : 1;
+        const bDue = isVerseDueForReview(b, now) ? 0 : 1;
+        return aDue - bDue || b.lastRatedAt.localeCompare(a.lastRatedAt);
+      })
+      .map((r): RevisionQueueTarget | null => {
+        const parsed = parseVerseKey(r.verseKey);
+        if (!parsed) return null;
+        return {
+          verseKey: r.verseKey,
+          chapterId: parsed.chapterId,
+          verseNumber: parsed.verseNumber,
+          origin: "sabqi",
+          dueLabel: `Recent (within ${input.prefs.sabqiWindowDays}d)`,
+        };
+      })
+      .filter((item): item is RevisionQueueTarget => item !== null);
+    return pickChapterBounded(sabqiCandidates);
+  }
+
+  if (input.mode === "weak") {
+    const weakCandidates = records
+      .filter((r) => isWeakAssessedRecord(r))
+      .sort((a, b) => a.masteryPercent - b.masteryPercent)
+      .map((r): RevisionQueueTarget | null => {
+        const parsed = parseVerseKey(r.verseKey);
+        if (!parsed) return null;
+        return {
+          verseKey: r.verseKey,
+          chapterId: parsed.chapterId,
+          verseNumber: parsed.verseNumber,
+          origin: "weak",
+          dueLabel: "Strengthen weak recall",
+        };
+      })
+      .filter((item): item is RevisionQueueTarget => item !== null);
+    return pickChapterBounded(weakCandidates);
+  }
+
+  if (input.mode === "mistake-recovery") {
+    const unresolved = input.targetedTasks.filter((t) => !t.resolved);
+    const mistakeCandidates = unresolved
+      .map((t): RevisionQueueTarget | null => {
+        const parsed = parseVerseKey(t.verseKey);
+        if (!parsed) return null;
+        return {
+          verseKey: t.verseKey,
+          chapterId: parsed.chapterId,
+          verseNumber: parsed.verseNumber,
+          origin: "mistake-recovery",
+          dueLabel: t.reason || "Memory Lab follow-up",
+        };
+      })
+      .filter((item): item is RevisionQueueTarget => item !== null);
+    return pickChapterBounded(mistakeCandidates);
+  }
+
+  if (input.mode === "custom" && input.customSelection) {
+    if (input.customSelection.kind === "surah") {
+      const meta = QURAN_SURAH_META[input.customSelection.chapterId - 1];
+      if (!meta) {
+        return { primaryChapterId: 67, targets: [], totalAvailableInMode: 0 };
+      }
+      const s = Math.max(1, Math.min(meta.versesCount, input.customSelection.startVerse));
+      const e = Math.max(s, Math.min(meta.versesCount, input.customSelection.endVerse));
+      const customList: RevisionQueueTarget[] = [];
+      for (let v = s; v <= e && customList.length < capacity; v += 1) {
+        customList.push({
+          verseKey: `${meta.id}:${v}`,
+          chapterId: meta.id,
+          verseNumber: v,
+          origin: "custom",
+          dueLabel: `Custom · ${meta.nameSimple} ${s}–${e}`,
+        });
+      }
+      return {
+        primaryChapterId: meta.id,
+        targets: customList,
+        totalAvailableInMode: e - s + 1,
+      };
+    }
+
+    const segments = getJuzVerseSegments(input.customSelection.juzNumber);
+    const preferredSeg =
+      segments.find((seg) => seg.chapterId === input.preferredChapterId) ?? segments[0];
+    if (!preferredSeg) {
+      return { primaryChapterId: 1, targets: [], totalAvailableInMode: 0 };
+    }
+    const juzList: RevisionQueueTarget[] = [];
+    for (
+      let v = preferredSeg.startVerse;
+      v <= preferredSeg.endVerse && juzList.length < capacity;
+      v += 1
+    ) {
+      juzList.push({
+        verseKey: `${preferredSeg.chapterId}:${v}`,
+        chapterId: preferredSeg.chapterId,
+        verseNumber: v,
+        origin: "custom",
+        dueLabel: `Juz ${input.customSelection.juzNumber} selection`,
+      });
+    }
+    const totalJuzAyahs = segments.reduce((sum, seg) => sum + (seg.endVerse - seg.startVerse + 1), 0);
+    return {
+      primaryChapterId: preferredSeg.chapterId,
+      targets: juzList,
+      totalAvailableInMode: totalJuzAyahs,
+    };
+  }
+
+  // Manzil mode: combine assessed long-term reviews + bounded daily slice from self-reported inventory
+  const assessedManzil = records
+    .filter((r) => isManzilRecord(r, input.prefs))
+    .sort((a, b) => a.dueAt.localeCompare(b.dueAt))
+    .map((r): RevisionQueueTarget | null => {
+      const parsed = parseVerseKey(r.verseKey);
+      if (!parsed) return null;
+      return {
+        verseKey: r.verseKey,
+        chapterId: parsed.chapterId,
+        verseNumber: parsed.verseNumber,
+        origin: "manzil-review",
+        dueLabel: `Manzil cycle (${r.intervalDays}d interval)`,
+      };
+    })
+    .filter((item): item is RevisionQueueTarget => item !== null);
+
+  if (assessedManzil.length > 0 && !input.preferredChapterId) {
+    return pickChapterBounded(assessedManzil);
+  }
+
+  const allInventorySegments = input.inventory.portions.flatMap(expandPortionToVerseRanges);
+  if (allInventorySegments.length === 0) {
+    return pickChapterBounded(assessedManzil);
+  }
+
+  // Pick a deterministic daily Surah rotation from the Hafiz's declared inventory, bounded to daily capacity
+  const dayKey = getLocalDateKey(now);
+  const dayNum = Number(dayKey.replace(/-/g, "")) || 1;
+  const mergedMap = mergeChapterIntervals(allInventorySegments);
+  const availableChapters = Array.from(mergedMap.keys()).sort((a, b) => a - b);
+
+  const selectedChapter =
+    input.preferredChapterId && mergedMap.has(input.preferredChapterId)
+      ? input.preferredChapterId
+      : availableChapters[dayNum % availableChapters.length]!;
+
+  const chapterIntervals = mergedMap.get(selectedChapter) ?? [];
+  const inventoryTargets: RevisionQueueTarget[] = [];
+  for (const [s, e] of chapterIntervals) {
+    for (let v = s; v <= e && inventoryTargets.length < capacity; v += 1) {
+      inventoryTargets.push({
+        verseKey: `${selectedChapter}:${v}`,
+        chapterId: selectedChapter,
+        verseNumber: v,
+        origin: "declared-inventory",
+        dueLabel: "From your memorised inventory",
+      });
+    }
+    if (inventoryTargets.length >= capacity) break;
+  }
+
+  const totalDeclared = countSelfReportedAyahs(input.inventory);
+  return {
+    primaryChapterId: selectedChapter,
+    targets: inventoryTargets.length > 0 ? inventoryTargets : assessedManzil.slice(0, capacity),
+    totalAvailableInMode: assessedManzil.length + totalDeclared,
+  };
+}

@@ -14,6 +14,7 @@ import {
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
+  RotateCcw,
   Settings,
   Sparkles,
   Sun,
@@ -52,6 +53,8 @@ export function renderNavIcon(key: NavItemKey, size = 18) {
       return <Sun size={size} strokeWidth={1.65} />;
     case "hifz":
       return <Sparkles size={size} strokeWidth={1.65} />;
+    case "revision":
+      return <RotateCcw size={size} strokeWidth={1.65} />;
     case "exam":
       return <Award size={size} strokeWidth={1.65} />;
     case "oasis":

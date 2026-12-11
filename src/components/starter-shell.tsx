@@ -15,6 +15,7 @@ import FeedbackThanksView from "@/components/feedback/FeedbackThanksView";
 import FeedbackView from "@/components/feedback/FeedbackView";
 import ResearchSurveyView from "@/components/feedback/ResearchSurveyView";
 import PersonalProgressView from "@/components/progress/PersonalProgressView";
+import RevisionWorkspace from "@/components/revision/RevisionWorkspace";
 import SettingsWorkspace from "@/components/settings/SettingsWorkspace";
 import SafhExamView from "@/components/SafhExamView";
 import SafhHifzStudio from "@/components/SafhHifzStudio";
@@ -30,13 +31,20 @@ import {
   toCircleTodayCommitment,
 } from "@/lib/circles/types";
 import { getLocalDateKey, QURAN_SURAH_META } from "@/lib/hifz-analytics";
-import type { ExerciseAttemptRecord } from "@/lib/hifz-exam";
+import type { ExerciseAttemptRecord, TargetedPracticeTask } from "@/lib/hifz-exam";
 import {
   buildAdaptiveDailyPlan,
   DAILY_PLAN_STORAGE_KEY,
   type DailyPlanState,
   type LearnerProfileId,
 } from "@/lib/progress/daily-plan";
+import {
+  createEmptyInventoryState,
+  loadMemorisationInventory,
+  MEMORISATION_INVENTORY_KEY,
+  saveMemorisationInventory,
+  type MemorisationInventoryState,
+} from "@/lib/progress/memorisation-inventory";
 import { classifyQuranCoverageTiers } from "@/lib/progress/progress-selectors";
 import {
   applyRewardEvent,
@@ -151,6 +159,7 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
 const getRouteFromPathname = (pathname: string): StarterRoute => {
   if (pathname === "/" || pathname.startsWith("/today")) return "today";
   if (pathname.startsWith("/hifz")) return "hifz";
+  if (pathname.startsWith("/revision")) return "revision";
   if (pathname.startsWith("/progress")) return "progress";
   if (pathname.startsWith("/exam")) return "exam";
   if (pathname.startsWith("/oasis")) return "oasis";
@@ -217,6 +226,10 @@ export default function StarterShell() {
     verseNumber: number;
   } | null>(null);
   const [exerciseAttempts, setExerciseAttempts] = useState<ExerciseAttemptRecord[]>([]);
+  const [targetedTasks, setTargetedTasks] = useState<TargetedPracticeTask[]>([]);
+  const [memorisationInventory, setMemorisationInventory] = useState<MemorisationInventoryState>(() =>
+    createEmptyInventoryState(),
+  );
   const [dailyPlan, setDailyPlan] = useState<DailyPlanState>(() =>
     buildAdaptiveDailyPlan({
       date: getLocalDateKey(),
@@ -322,6 +335,15 @@ export default function StarterShell() {
         }
       }
 
+      setMemorisationInventory(loadMemorisationInventory());
+      const savedTargetedRaw = localStorage.getItem("safh_targeted_practice_v1");
+      if (savedTargetedRaw) {
+        const parsedTargeted = JSON.parse(savedTargetedRaw) as TargetedPracticeTask[];
+        if (Array.isArray(parsedTargeted)) {
+          setTargetedTasks(parsedTargeted);
+        }
+      }
+
       const todayKeyForPlan = getLocalDateKey();
       const savedPlanRaw = localStorage.getItem(DAILY_PLAN_STORAGE_KEY);
       if (savedPlanRaw) {
@@ -422,8 +444,14 @@ export default function StarterShell() {
   // Keep Today & Personal Progress fresh with Hifz Studio / Memory Lab writes across route transitions
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (route === "today" || route === "progress") {
+    if (route === "today" || route === "progress" || route === "revision") {
       try {
+        setMemorisationInventory(loadMemorisationInventory());
+        const rawTargeted = localStorage.getItem("safh_targeted_practice_v1");
+        if (rawTargeted) {
+          const parsedTargets = JSON.parse(rawTargeted) as TargetedPracticeTask[];
+          if (Array.isArray(parsedTargets)) setTargetedTasks(parsedTargets);
+        }
         const rawLast = localStorage.getItem(STORAGE_KEYS.lastStudied);
         if (rawLast) {
           const p = JSON.parse(rawLast) as {
@@ -468,6 +496,8 @@ export default function StarterShell() {
         localStorage.removeItem(STORAGE_KEYS.streak);
         localStorage.removeItem(STORAGE_KEYS.streakDate);
         localStorage.removeItem(DAILY_PLAN_STORAGE_KEY);
+        localStorage.removeItem(MEMORISATION_INVENTORY_KEY);
+        localStorage.removeItem("safh_targeted_practice_v1");
         localStorage.removeItem("safh_oasis_state_v3");
         localStorage.removeItem("safh_oasis_state_v2");
         setReviews({});
@@ -475,6 +505,8 @@ export default function StarterShell() {
         setStreakDays(0);
         setLastStudied(null);
         setExerciseAttempts([]);
+        setTargetedTasks([]);
+        setMemorisationInventory(createEmptyInventoryState(new Date()));
         setOasisState(createFreshDailyState(new Date()));
       }
       localStorage.setItem(STORAGE_KEYS.accountOwner, nextOwner);
@@ -607,6 +639,8 @@ export default function StarterShell() {
       localStorage.removeItem(STORAGE_KEYS.streak);
       localStorage.removeItem(STORAGE_KEYS.streakDate);
       localStorage.removeItem(DAILY_PLAN_STORAGE_KEY);
+      localStorage.removeItem(MEMORISATION_INVENTORY_KEY);
+      localStorage.removeItem("safh_targeted_practice_v1");
       localStorage.removeItem("safh_oasis_state_v3");
       localStorage.removeItem("safh_oasis_state_v2");
       setReviews({});
@@ -614,6 +648,8 @@ export default function StarterShell() {
       setStreakDays(0);
       setLastStudied(null);
       setExerciseAttempts([]);
+      setTargetedTasks([]);
+      setMemorisationInventory(createEmptyInventoryState(new Date()));
       setOasisState(createFreshDailyState(new Date()));
       pushNotice("Local learning history and Oasis progress cleared on this device.", "success");
     } catch {
@@ -1663,11 +1699,44 @@ export default function StarterShell() {
             if (item.targetRoute === "/exam") {
               setActiveHifzChapterId(item.targetChapterId);
               router.push("/exam");
+            } else if (item.targetRoute === "/revision") {
+              setActiveHifzChapterId(item.targetChapterId);
+              router.push("/revision");
             } else {
               handleResumeStudioAt(item.targetChapterId, item.targetVerseNumber ?? 1);
             }
           }}
           onResumeStudio={handleResumeStudioAt}
+        />
+      );
+    }
+
+    if (route === "revision") {
+      return (
+        <RevisionWorkspace
+          reviews={reviews}
+          inventory={memorisationInventory}
+          targetedTasks={targetedTasks}
+          activeChapterId={activeHifzChapterId}
+          onUpdateInventory={(next) => {
+            setMemorisationInventory(next);
+            saveMemorisationInventory(next);
+          }}
+          onRateVerse={handleRateVerse}
+          onCompleteRevisionBatch={(eventId, reviewedCount, summaryLabel) => {
+            awardOasisEvent(
+              {
+                eventId,
+                category: "revision",
+                meaningfulUnits: reviewedCount,
+                summaryLabel,
+              },
+              `${summaryLabel} logged (+2 daily Oasis drops)`,
+              true,
+            );
+          }}
+          onOpenHifzStudio={handleResumeStudioAt}
+          onNotice={pushNotice}
         />
       );
     }
@@ -1887,7 +1956,9 @@ export default function StarterShell() {
         ? "Personal Progress"
         : route === "hifz"
           ? "Hifz Studio"
-          : route === "exam"
+          : route === "revision"
+            ? "Revision Studio"
+            : route === "exam"
             ? "Memory Lab"
             : route === "oasis"
               ? "Jannah Oasis"

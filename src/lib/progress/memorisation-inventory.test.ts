@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { isEligibleRewardEvent } from "@/lib/oasis/reward-policy";
 import {
   addDeclaredPortion,
+  buildContinuousPortionSelection,
   buildRevisionSessionTargets,
   computeRevisionOverviewCounts,
   countSelfReportedAyahs,
@@ -11,6 +13,7 @@ import {
   isManzilRecord,
   isSabqiRecord,
   isWeakAssessedRecord,
+  recordPortionRevisionAssessment,
   removeDeclaredPortion,
 } from "./memorisation-inventory";
 import type { VerseReviewRecord } from "@/lib/hifz-engine";
@@ -111,5 +114,71 @@ describe("memorisation-inventory & revision queue integrity", () => {
     expect(isManzilRecord(oldManzilRec, { sabqiWindowDays: 7, manzilMinIntervalDays: 30, dailyRevisionCapacity: 10 })).toBe(true); // 4 reps >= 3 && >= 80%
     expect(isWeakAssessedRecord(weakRec)).toBe(true);
     expect(isWeakAssessedRecord(oldManzilRec)).toBe(false);
+  });
+
+  it("supports continuous Surah/Juz portion revision honestly without fabricating per-ayah SM-2 mastery", () => {
+    const juzSel = buildContinuousPortionSelection({ kind: "juz", juzNumber: 30, chapterId: 112 });
+    expect(juzSel.chapterId).toBe(112);
+    expect(juzSel.startVerse).toBe(1);
+    expect(juzSel.endVerse).toBe(4);
+    expect(juzSel.verseCount).toBe(4);
+
+    const surahSel = buildContinuousPortionSelection({
+      kind: "surah",
+      chapterId: 67,
+      startVerse: 1,
+      endVerse: 15,
+    });
+    expect(surahSel.portionKey).toBe("surah:67:1-15");
+    expect(surahSel.verseCount).toBe(15);
+
+    const now = new Date("2026-12-11T10:00:00Z");
+    const logs1 = recordPortionRevisionAssessment(
+      [],
+      {
+        id: "cont-1",
+        selection: surahSel,
+        recallMode: "blindfold",
+        assisted: false,
+        selfAssessment: "mastered",
+        mistakeVerseKeys: ["67:9"],
+      },
+      now,
+    );
+    expect(logs1).toHaveLength(1);
+    expect(logs1[0]?.recommendedDays).toBe(14);
+    expect(logs1[0]?.mistakeVerseKeys).toEqual(["67:9"]);
+
+    // Duplicate ID writes are safely deduplicated
+    const logsDup = recordPortionRevisionAssessment(
+      logs1,
+      {
+        id: "cont-1",
+        selection: surahSel,
+        recallMode: "blindfold",
+        assisted: false,
+        selfAssessment: "good",
+      },
+      now,
+    );
+    expect(logsDup).toHaveLength(1);
+
+    // Existing Oasis revision eligibility threshold (>= 2 ayahs) applies cleanly without fake verse events
+    expect(
+      isEligibleRewardEvent({
+        eventId: "revision:2026-12-11:single",
+        category: "revision",
+        summaryLabel: "1 ayah",
+        meaningfulUnits: 1,
+      }),
+    ).toBe(false);
+    expect(
+      isEligibleRewardEvent({
+        eventId: "revision:2026-12-11:cont-1",
+        category: "revision",
+        summaryLabel: surahSel.portionLabel,
+        meaningfulUnits: surahSel.verseCount,
+      }),
+    ).toBe(true);
   });
 });

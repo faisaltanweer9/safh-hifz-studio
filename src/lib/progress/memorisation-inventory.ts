@@ -4,11 +4,47 @@ import {
   parseVerseKey,
   QURAN_SURAH_META,
 } from "@/lib/hifz-analytics";
-import { isVerseDueForReview, type VerseReviewRecord } from "@/lib/hifz-engine";
+import {
+  isVerseDueForReview,
+  type RecallLevel,
+  type ReviewRating,
+  type VerseReviewRecord,
+} from "@/lib/hifz-engine";
 import type { TargetedPracticeTask } from "@/lib/hifz-exam";
 
 export const MEMORISATION_INVENTORY_KEY = "safh_memorisation_inventory_v1";
 export const REVISION_PREFS_STORAGE_KEY = "safh_revision_prefs_v1";
+export const PORTION_REVISION_LOGS_KEY = "safh_portion_revision_logs_v1";
+
+export type RevisionSessionStyle = "ayah" | "continuous";
+
+export interface ContinuousPortionSelection {
+  portionKey: string;
+  portionLabel: string;
+  chapterId: number;
+  startVerse: number;
+  endVerse: number;
+  verseCount: number;
+  juzNumber?: number;
+}
+
+export interface PortionRevisionAssessmentRecord {
+  id: string;
+  portionKey: string;
+  portionLabel: string;
+  chapterId: number;
+  startVerse: number;
+  endVerse: number;
+  verseCount: number;
+  juzNumber?: number;
+  recallMode: RecallLevel;
+  assisted: boolean;
+  selfAssessment: ReviewRating;
+  mistakeVerseKeys: string[];
+  reviewedAt: string;
+  recommendedNextReviewAt: string;
+  recommendedDays: number;
+}
 
 export type RevisionMode =
   | "due"
@@ -610,4 +646,128 @@ export function buildRevisionSessionTargets(input: {
     targets: inventoryTargets.length > 0 ? inventoryTargets : assessedManzil.slice(0, capacity),
     totalAvailableInMode: assessedManzil.length + totalDeclared,
   };
+}
+
+/**
+ * Computes conservative portion-level interval suggestions for consecutive reading/recitation.
+ * Portion-level assessments never fabricate individual VerseReviewRecord mastery rows.
+ */
+export function getRecommendedPortionIntervalDays(
+  rating: ReviewRating,
+  assisted: boolean,
+): number {
+  if (rating === "again") return 1;
+  if (rating === "hard") return 3;
+  if (rating === "good") return assisted ? 4 : 7;
+  // "mastered" (displayed as Easy in UI)
+  return assisted ? 7 : 14;
+}
+
+export function buildContinuousPortionSelection(input: {
+  kind: "surah" | "juz";
+  chapterId?: number;
+  startVerse?: number;
+  endVerse?: number;
+  juzNumber?: number;
+}): ContinuousPortionSelection {
+  if (input.kind === "juz") {
+    const safeJuz = Math.max(1, Math.min(30, Math.floor(input.juzNumber ?? 30)));
+    const segments = getJuzVerseSegments(safeJuz);
+    const chosen =
+      (input.chapterId ? segments.find((s) => s.chapterId === input.chapterId) : undefined) ??
+      segments[0]!;
+    const meta = QURAN_SURAH_META[chosen.chapterId - 1];
+    const start = chosen.startVerse;
+    const end = chosen.endVerse;
+    return {
+      portionKey: `juz:${safeJuz}:ch${chosen.chapterId}:${start}-${end}`,
+      portionLabel: `Juz ${safeJuz} · ${chosen.chapterId}. ${meta?.nameSimple ?? `Surah ${chosen.chapterId}`} (${start}–${end})`,
+      chapterId: chosen.chapterId,
+      startVerse: start,
+      endVerse: end,
+      verseCount: Math.max(1, end - start + 1),
+      juzNumber: safeJuz,
+    };
+  }
+
+  const safeChapter = Math.max(1, Math.min(114, Math.floor(input.chapterId ?? 67)));
+  const meta = QURAN_SURAH_META[safeChapter - 1] ?? QURAN_SURAH_META[66]!;
+  const start = Math.max(1, Math.min(meta.versesCount, Math.floor(input.startVerse ?? 1)));
+  const end = Math.max(start, Math.min(meta.versesCount, Math.floor(input.endVerse ?? meta.versesCount)));
+  return {
+    portionKey: `surah:${meta.id}:${start}-${end}`,
+    portionLabel:
+      start === 1 && end === meta.versesCount
+        ? `${meta.id}. ${meta.nameSimple} (All ${meta.versesCount} ayahs)`
+        : `${meta.id}. ${meta.nameSimple} (Ayahs ${start}–${end})`,
+    chapterId: meta.id,
+    startVerse: start,
+    endVerse: end,
+    verseCount: end - start + 1,
+  };
+}
+
+export function loadPortionRevisionLogs(): PortionRevisionAssessmentRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(PORTION_REVISION_LOGS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (entry): entry is PortionRevisionAssessmentRecord =>
+        Boolean(entry && typeof entry.id === "string" && typeof entry.portionKey === "string"),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function savePortionRevisionLogs(logs: PortionRevisionAssessmentRecord[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(PORTION_REVISION_LOGS_KEY, JSON.stringify(logs.slice(0, 100)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function recordPortionRevisionAssessment(
+  existing: PortionRevisionAssessmentRecord[],
+  input: {
+    id: string;
+    selection: ContinuousPortionSelection;
+    recallMode: RecallLevel;
+    assisted: boolean;
+    selfAssessment: ReviewRating;
+    mistakeVerseKeys?: string[];
+  },
+  now = new Date(),
+): PortionRevisionAssessmentRecord[] {
+  if (existing.some((item) => item.id === input.id)) {
+    return existing;
+  }
+  const recommendedDays = getRecommendedPortionIntervalDays(
+    input.selfAssessment,
+    input.assisted,
+  );
+  const nextDate = new Date(now.getTime() + recommendedDays * 24 * 60 * 60 * 1000);
+  const entry: PortionRevisionAssessmentRecord = {
+    id: input.id,
+    portionKey: input.selection.portionKey,
+    portionLabel: input.selection.portionLabel,
+    chapterId: input.selection.chapterId,
+    startVerse: input.selection.startVerse,
+    endVerse: input.selection.endVerse,
+    verseCount: input.selection.verseCount,
+    juzNumber: input.selection.juzNumber,
+    recallMode: input.recallMode,
+    assisted: input.assisted,
+    selfAssessment: input.selfAssessment,
+    mistakeVerseKeys: Array.from(new Set(input.mistakeVerseKeys ?? [])),
+    reviewedAt: now.toISOString(),
+    recommendedNextReviewAt: nextDate.toISOString(),
+    recommendedDays,
+  };
+  return [entry, ...existing].slice(0, 100);
 }

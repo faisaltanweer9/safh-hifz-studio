@@ -819,3 +819,64 @@ export function computeGuidedSessionOutcome(
     nextScheduledDays: minInterval,
   };
 }
+
+export interface ReviewChoiceMeta {
+  rating: ReviewRating;
+  label: "Again" | "Hard" | "Good" | "Easy";
+  description: string;
+  tone: "again" | "hard" | "good" | "easy";
+}
+
+export const REVIEW_CHOICE_META: readonly ReviewChoiceMeta[] = [
+  {
+    rating: "again",
+    label: "Again",
+    description: "I couldn't recall the ayah.",
+    tone: "again",
+  },
+  {
+    rating: "hard",
+    label: "Hard",
+    description: "I recalled it with difficulty.",
+    tone: "hard",
+  },
+  {
+    rating: "good",
+    label: "Good",
+    description: "I recalled it correctly.",
+    tone: "good",
+  },
+  {
+    rating: "mastered",
+    label: "Easy",
+    description: "I recalled it confidently.",
+    tone: "easy",
+  },
+] as const;
+
+export function getReviewChoiceLabel(rating: ReviewRating): string {
+  return REVIEW_CHOICE_META.find((item) => item.rating === rating)?.label ?? rating;
+}
+
+export function didModeProvideAssistance(level: RecallLevel): boolean {
+  return level !== "blindfold";
+}
+
+export function formatReviewDueDate(
+  dueAtIso: string | undefined,
+  intervalDays?: number,
+): string {
+  if (!dueAtIso) {
+    return intervalDays ? `in ${intervalDays}d` : "scheduled";
+  }
+  const parsed = new Date(dueAtIso);
+  if (Number.isNaN(parsed.getTime())) {
+    return intervalDays ? `in ${intervalDays}d` : "scheduled";
+  }
+  const dateLabel = parsed.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+  return intervalDays && intervalDays > 0 ? `${dateLabel} (${intervalDays}d)` : dateLabel;
+}

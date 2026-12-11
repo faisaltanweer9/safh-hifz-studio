@@ -25,6 +25,7 @@ import useSWR from "swr";
 
 import {
   computeGuidedSessionOutcome,
+  didModeProvideAssistance,
   GUIDED_STAGES,
   HIFZ_SESSION_TRACKS,
   isVerseDueForReview,
@@ -58,8 +59,9 @@ import type {
 } from "@/lib/hifz-data";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 
+import ContextualRecallGrading from "./hifz/ContextualRecallGrading";
 import GuidedJourneyBar from "./hifz/GuidedJourneyBar";
-import HifzAudioDock from "./hifz/HifzAudioDock";
+import HifzAudioDock, { type AudioPlaybackStatus } from "./hifz/HifzAudioDock";
 import KnowledgeInspector, {
   type InspectorTab,
   type LocalVerseNote,
@@ -204,8 +206,7 @@ export default function SafhHifzStudio({
   const [lastRated, setLastRated] = useState<Record<string, ReviewRating>>({});
 
   // Single audio controller state
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isLoadingAudio, setIsLoadingAudio] = useState(false);
+  const [audioStatus, setAudioStatus] = useState<AudioPlaybackStatus>("idle");
   const [audioError, setAudioError] = useState<string | null>(null);
   const [portionFilter, setPortionFilter] = useState("");
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
@@ -580,7 +581,7 @@ export default function SafhHifzStudio({
         verses.length || 7,
       ),
     );
-    setIsPlaying(false);
+    setAudioStatus("idle");
     setAudioError(null);
     setCurrentTimeSec(0);
     setDurationSec(0);
@@ -596,6 +597,26 @@ export default function SafhHifzStudio({
   }, [activeChapterId, verses.length, sessionTrack, studioMode]);
 
   const activeVerse: HifzVerseItem | undefined = verses[activeVerseIndex] ?? verses[0];
+  const isPlaying = audioStatus === "playing";
+  const effectiveAudioStatus: AudioPlaybackStatus = !activeVerse?.audioUrl
+    ? "unavailable"
+    : audioStatus;
+
+  useEffect(() => {
+    setCurrentTimeSec(0);
+    setDurationSec(0);
+    setAudioError(null);
+    setAudioStatus((prev) => (prev === "playing" ? "playing" : "idle"));
+  }, [activeVerse?.verseKey]);
+
+  // Preserve assistance exposure throughout an incomplete recall attempt across mode switches
+  useEffect(() => {
+    const verseKey = activeVerse?.verseKey;
+    if (!verseKey || lastRated[verseKey] || revealedKeys[verseKey]) return;
+    if (didModeProvideAssistance(recallLevel)) {
+      setAssistedKeys((prev) => (prev[verseKey] ? prev : { ...prev, [verseKey]: true }));
+    }
+  }, [activeVerse?.verseKey, recallLevel, lastRated, revealedKeys]);
 
   // Track last studied surah/ayah safely (passive study cursor only — never alters SM-2 grades)
   const activeVerseNumber = activeVerse?.verseNumber;
@@ -646,7 +667,7 @@ export default function SafhHifzStudio({
         if (wbwAudioRef.current) {
           wbwAudioRef.current.pause();
         }
-        setIsPlaying(false);
+        setAudioStatus("idle");
         setRecallLevel(recallOverride ?? guidedRecallMethod);
         setRevealedKeys({});
       } else if (stageId === "verify") {
@@ -658,7 +679,7 @@ export default function SafhHifzStudio({
         if (wbwAudioRef.current) {
           wbwAudioRef.current.pause();
         }
-        setIsPlaying(false);
+        setAudioStatus("idle");
         setRecallLevel(recallOverride ?? guidedRecallMethod);
       }
     },
@@ -741,14 +762,14 @@ export default function SafhHifzStudio({
       const verse = verses[clamped];
       if (!verse?.audioUrl || !audioRef.current) {
         setAudioError("Audio track unavailable for this ayah.");
-        setIsPlaying(false);
+        setAudioStatus("unavailable");
         return;
       }
 
       setActiveVerseIndex(clamped);
       setActiveWordPosition(null);
       setAudioError(null);
-      setIsLoadingAudio(true);
+      setAudioStatus("loading");
       if (resetLoop) {
         setCurrentLoopCount(1);
       }
@@ -771,8 +792,7 @@ export default function SafhHifzStudio({
       audio
         .play()
         .then(() => {
-          setIsPlaying(true);
-          setIsLoadingAudio(false);
+          setAudioStatus("playing");
           setPracticeLog((prev) => ({
             ...prev,
             studiedKeys: prev.studiedKeys.includes(verse.verseKey)
@@ -781,9 +801,8 @@ export default function SafhHifzStudio({
           }));
         })
         .catch(() => {
-          setIsPlaying(false);
-          setIsLoadingAudio(false);
-          setAudioError("Tap Play to resume audio.");
+          setAudioStatus("error");
+          setAudioError("Tap Retry to play audio.");
         });
     },
     [verses, playbackSpeed],
@@ -799,16 +818,16 @@ export default function SafhHifzStudio({
     if (!audioRef.current) return;
     if (isPlaying) {
       audioRef.current.pause();
-      setIsPlaying(false);
+      setAudioStatus("ready");
       return;
     }
     playVerseAtIndex(activeVerseIndex, false);
   }, [isPlaying, playVerseAtIndex, activeVerseIndex]);
 
-  const toggleRevealVerse = useCallback((verseKey: string) => {
+  const toggleRevealVerse = useCallback((verseKey: string, markAsHint = true) => {
     setRevealedKeys((prev) => {
       const nextValue = !prev[verseKey];
-      if (nextValue) {
+      if (nextValue && markAsHint) {
         setAssistedKeys((a) => ({ ...a, [verseKey]: true }));
       }
       return {
@@ -817,6 +836,32 @@ export default function SafhHifzStudio({
       };
     });
   }, []);
+
+  const revealForCompare = useCallback((verseKey: string) => {
+    setRevealedKeys((prev) => ({ ...prev, [verseKey]: true }));
+  }, []);
+
+  const startFreshAttemptForVerse = useCallback((verseKey: string) => {
+    setLastRated((prev) => {
+      const next = { ...prev };
+      delete next[verseKey];
+      return next;
+    });
+    setRevealedKeys((prev) => {
+      const next = { ...prev };
+      delete next[verseKey];
+      return next;
+    });
+    setAssistedKeys((prev) => {
+      const next = { ...prev };
+      if (didModeProvideAssistance(recallLevel)) {
+        next[verseKey] = true;
+      } else {
+        delete next[verseKey];
+      }
+      return next;
+    });
+  }, [recallLevel]);
 
   const revealAll = useCallback(() => {
     const next: Record<string, boolean> = {};
@@ -943,7 +988,7 @@ export default function SafhHifzStudio({
       setCurrentLoopCount((prev) => prev + 1);
       if (audioRef.current) {
         audioRef.current.currentTime = 0;
-        audioRef.current.play().catch(() => setIsPlaying(false));
+        audioRef.current.play().catch(() => setAudioStatus("ready"));
       }
       return;
     }
@@ -961,7 +1006,7 @@ export default function SafhHifzStudio({
       );
       playVerseAtIndex(startIndex, true);
     } else {
-      setIsPlaying(false);
+      setAudioStatus("ready");
     }
   };
 
@@ -983,7 +1028,12 @@ export default function SafhHifzStudio({
   };
 
   const handleRateAyah = (verseKey: string, rating: ReviewRating) => {
-    const usedAssist = Boolean(assistedKeys[verseKey] || revealedKeys[verseKey]);
+    // Prevent duplicate scheduling/reward writes within the same recall attempt
+    if (lastRated[verseKey]) return;
+
+    const usedAssist = Boolean(
+      assistedKeys[verseKey] || didModeProvideAssistance(recallLevel),
+    );
     onRateVerse(verseKey, rating, {
       assisted: usedAssist,
       recallLevel,
@@ -1078,7 +1128,7 @@ export default function SafhHifzStudio({
       if (audioRef.current) {
         audioRef.current.pause();
       }
-      setIsPlaying(false);
+      setAudioStatus((prev) => (prev === "playing" ? "ready" : prev));
       if (!audioUrl) {
         onNotice("Audio clip unavailable for this exercise item.", "error");
         return;
@@ -1230,20 +1280,28 @@ export default function SafhHifzStudio({
       {/* Single persistent HTMLAudioElement audio controller */}
       <audio
         ref={audioRef}
+        onLoadStart={() => setAudioStatus("loading")}
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={handleTimeUpdate}
         onDurationChange={handleTimeUpdate}
-        onWaiting={() => setIsLoadingAudio(true)}
-        onCanPlay={() => setIsLoadingAudio(false)}
+        onWaiting={() => setAudioStatus("loading")}
+        onCanPlay={() => {
+          setAudioStatus((prev) => (prev === "playing" ? "playing" : "ready"));
+        }}
         onError={() => {
-          setIsPlaying(false);
-          setIsLoadingAudio(false);
-          setAudioError("Audio failed to load. Tap Play to retry.");
+          setAudioStatus("error");
+          setAudioError("Audio failed to load.");
         }}
         onEnded={handleAudioEnded}
-        onPause={() => setIsPlaying(false)}
+        onPause={() => {
+          setAudioStatus((prev) => (prev === "loading" ? "loading" : "ready"));
+        }}
+        onPlaying={() => {
+          setAudioStatus("playing");
+          setAudioError(null);
+        }}
         onPlay={() => {
-          setIsPlaying(true);
+          setAudioStatus("playing");
           setAudioError(null);
         }}
       />
@@ -1457,10 +1515,10 @@ export default function SafhHifzStudio({
                   <div className={s.modeTabs} role="tablist" aria-label="Recall level">
                     {(
                       [
-                        ["visible", "Study", "Free study with full Arabic and cues"],
-                        ["first-words", "First Words", "2-word opener cue to prompt memory"],
-                        ["blur", "Masked", "Hidden softly until revealed"],
-                        ["blindfold", "Blindfold", "Recite from pure memory"],
+                        ["visible", "Study", "Complete verse visible for reading"],
+                        ["first-words", "First Words", "Opening-word assistance to prompt memory"],
+                        ["blur", "Masked", "Selected words hidden softly until compared"],
+                        ["blindfold", "Full Recall", "No visible answer — recite from memory"],
                       ] as Array<[RecallLevel, string, string]>
                     ).map(([key, label, hint]) => (
                       <button
@@ -1523,12 +1581,12 @@ export default function SafhHifzStudio({
 
             <p style={{ margin: "6px 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
               {recallLevel === "visible"
-                ? "Free study · Full Mushaf text with word meanings & audio"
+                ? "Study · Complete verse visible with word meanings & audio"
                 : recallLevel === "first-words"
-                  ? "First Words · 2-word opener cue to prompt memory"
+                  ? "First Words · Opening-word assistance before you reveal & compare"
                   : recallLevel === "blur"
-                    ? "Masked · Soft blur until revealed (revealing counts as assisted)"
-                    : "Blindfold · Recite completely from memory"}
+                    ? "Masked · Words hidden softly until you reveal & compare"
+                    : "Full Recall · No visible answer — recite from memory, then reveal to compare"}
             </p>
 
             <AnimatePresence initial={false}>
@@ -2074,70 +2132,27 @@ export default function SafhHifzStudio({
                       </>
                     )}
 
-                    {/* Restrained SM-2 Recall Rating Bar */}
-                    <div className={s.gradeBar}>
-                      <span className={s.gradeInfo}>
-                        {lastRated[verse.verseKey] && review
-                          ? `Rated ${lastRated[verse.verseKey]} · next review in ${review.intervalDays}d`
-                          : review
-                            ? `Next review · ${review.intervalDays}d`
-                            : "Recall grade"}
-                      </span>
-
-                      <div className={s.gradeBtns}>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRateAyah(verse.verseKey, "again");
-                          }}
-                          className={`${s.gradeBtn} ${
-                            lastRated[verse.verseKey] === "again" ? s.gradeBtnAgainActive : ""
-                          }`}
-                        >
-                          Again
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRateAyah(verse.verseKey, "hard");
-                          }}
-                          title="Mark Hard · counts toward 5-ayah daily study"
-                          className={`${s.gradeBtn} ${
-                            lastRated[verse.verseKey] === "hard" ? s.gradeBtnHardActive : ""
-                          }`}
-                        >
-                          Hard
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRateAyah(verse.verseKey, "good");
-                          }}
-                          title="Mark Good · counts toward 5-ayah daily study"
-                          className={`${s.gradeBtn} ${
-                            lastRated[verse.verseKey] === "good" ? s.gradeBtnGoodActive : ""
-                          }`}
-                        >
-                          Good
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRateAyah(verse.verseKey, "mastered");
-                          }}
-                          title="Mark Mastered · counts toward 5-ayah daily study"
-                          className={`${s.gradeBtn} ${
-                            lastRated[verse.verseKey] === "mastered" ? s.gradeBtnMasteredActive : ""
-                          }`}
-                        >
-                          Mastered
-                        </button>
-                      </div>
-                    </div>
+                    {/* Contextual 5-Step Self-Assessment */}
+                    <ContextualRecallGrading
+                      verseKey={verse.verseKey}
+                      recallLevel={recallLevel}
+                      isRevealedForCompare={revealed}
+                      isAssistedAttempt={Boolean(assistedKeys[verse.verseKey])}
+                      savedRating={lastRated[verse.verseKey] ?? null}
+                      reviewRecord={review}
+                      hasNextAyah={actualIndex < verses.length - 1}
+                      onSwitchToRecall={() => {
+                        setRecallLevel("blindfold");
+                        setRevealedKeys({});
+                        setActiveVerseIndex(actualIndex);
+                      }}
+                      onRevealToCompare={() => revealForCompare(verse.verseKey)}
+                      onSelectGrade={(rating) => handleRateAyah(verse.verseKey, rating)}
+                      onStartFreshAttempt={() => startFreshAttemptForVerse(verse.verseKey)}
+                      onContinueNext={() =>
+                        setActiveVerseIndex((prev) => Math.min(verses.length - 1, prev + 1))
+                      }
+                    />
                   </article>
                 );
               })
@@ -2189,8 +2204,7 @@ export default function SafhHifzStudio({
         verseKey={activeVerse?.verseKey ?? `${activeChapterId}:1`}
         reciterId={reciterId}
         reciterShortName={activeReciterShort}
-        isPlaying={isPlaying}
-        isLoadingAudio={isLoadingAudio}
+        audioStatus={effectiveAudioStatus}
         audioError={audioError}
         currentTimeSec={currentTimeSec}
         durationSec={durationSec}
@@ -2205,6 +2219,7 @@ export default function SafhHifzStudio({
         canNext={activeVerseIndex < verses.length - 1}
         isQuietCanvas={isQuietCanvas}
         onTogglePlay={togglePlayActive}
+        onRetryAudio={() => playVerseAtIndex(activeVerseIndex, false)}
         onPrevAyah={() => setActiveVerseIndex((prev) => Math.max(0, prev - 1))}
         onNextAyah={() => setActiveVerseIndex((prev) => Math.min(verses.length - 1, prev + 1))}
         onSeek={(sec) => {

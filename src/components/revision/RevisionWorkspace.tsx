@@ -8,7 +8,6 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
-  Eye,
   Headphones,
   Layers,
   Plus,
@@ -19,9 +18,11 @@ import {
   Volume2,
 } from "lucide-react";
 
+import ContextualRecallGrading from "@/components/hifz/ContextualRecallGrading";
 import { getLocalDateKey, QURAN_SURAH_META } from "@/lib/hifz-analytics";
 import type { HifzChapterPayload, HifzVerseItem } from "@/lib/hifz-data";
 import {
+  didModeProvideAssistance,
   JUZ_SUMMARY_RANGES,
   maskArabicForRecall,
   type RecallLevel,
@@ -72,6 +73,7 @@ interface ActiveRevisionSession {
   targets: RevisionQueueTarget[];
   cursor: number;
   ratedKeys: string[];
+  stepSavedRating: ReviewRating | null;
   independentCount: number;
   assistedCount: number;
   againCount: number;
@@ -87,10 +89,10 @@ const fetchHifzChapter = async (url: string): Promise<HifzChapterPayload> => {
 };
 
 const RECALL_DESCRIPTIONS: Array<{ id: RecallLevel; label: string; hint: string }> = [
-  { id: "blindfold", label: "Blindfold", hint: "Recite completely from memory" },
-  { id: "blur", label: "Blur", hint: "Text hidden softly until revealed" },
-  { id: "first-words", label: "First Words", hint: "Shows 2 opening words as cue" },
-  { id: "visible", label: "Visible", hint: "Read directly (counts as assisted)" },
+  { id: "blindfold", label: "Full Recall", hint: "No visible answer — recite completely from memory" },
+  { id: "blur", label: "Masked", hint: "Selected words hidden softly until compared" },
+  { id: "first-words", label: "First Words", hint: "Opening-word assistance to prompt memory" },
+  { id: "visible", label: "Study", hint: "Complete verse visible (does not count as unaided recall)" },
 ];
 
 export default function RevisionWorkspace({
@@ -288,10 +290,11 @@ export default function RevisionWorkspace({
     }
 
     stopAudio();
-    setRecallLevel(mode === "manzil" ? "blindfold" : "first-words");
+    const initialRecall: RecallLevel = mode === "manzil" ? "blindfold" : "first-words";
+    setRecallLevel(initialRecall);
     setRevealed(false);
     setShowTranslation(false);
-    setAssistedInVerse(false);
+    setAssistedInVerse(didModeProvideAssistance(initialRecall));
     sessionSeqRef.current += 1;
     const suffix =
       typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -304,6 +307,7 @@ export default function RevisionWorkspace({
       targets: built.targets,
       cursor: 0,
       ratedKeys: [],
+      stepSavedRating: null,
       independentCount: 0,
       assistedCount: 0,
       againCount: 0,
@@ -314,10 +318,8 @@ export default function RevisionWorkspace({
   };
 
   const handleRevealCheck = () => {
+    // Post-attempt compare reveal does not invalidate legitimate unaided recall
     setRevealed(true);
-    if (recallLevel !== "visible") {
-      setAssistedInVerse(true);
-    }
   };
 
   const handleTogglePlayAudio = () => {
@@ -353,19 +355,20 @@ export default function RevisionWorkspace({
 
   const handleGradeVerse = (rating: ReviewRating) => {
     if (!session || !currentTarget) return;
-    const isAssisted = recallLevel === "visible" || assistedInVerse;
+    // Prevent duplicate scheduling updates on accidental double click in the same attempt
+    if (session.stepSavedRating) return;
+
+    const isAssisted = assistedInVerse || didModeProvideAssistance(recallLevel);
     onRateVerse(currentTarget.verseKey, rating, {
       assisted: isAssisted,
       recallLevel,
     });
 
-    // Calculate approximate interval preview matching computeNextSm2Review
     const estDays = rating === "again" ? 1 : rating === "hard" ? 1 : rating === "good" ? 3 : 4;
     const nextRatedKeys = session.ratedKeys.includes(currentTarget.verseKey)
       ? session.ratedKeys
       : [...session.ratedKeys, currentTarget.verseKey];
 
-    const isLast = session.cursor + 1 >= session.targets.length;
     const nextIndependent =
       rating !== "again" && !isAssisted
         ? session.independentCount + 1
@@ -378,40 +381,45 @@ export default function RevisionWorkspace({
 
     stopAudio();
 
-    if (isLast) {
-      const qualifiesForOasis = nextRatedKeys.length >= 2 && !session.rewardDispatched;
-      if (qualifiesForOasis) {
-        const eventId = buildRevisionBatchEventId(getLocalDateKey(), session.id);
-        onCompleteRevisionBatch(
-          eventId,
-          nextRatedKeys.length,
-          `Revision session (${nextRatedKeys.length} ayahs)`,
-        );
-      }
-      setSession({
-        ...session,
-        ratedKeys: nextRatedKeys,
-        independentCount: nextIndependent,
-        assistedCount: nextAssisted,
-        againCount: nextAgain,
-        minScheduledDays: nextMinDays,
-        completed: true,
-        rewardDispatched: session.rewardDispatched || qualifiesForOasis,
-      });
-    } else {
-      setRevealed(false);
-      setAssistedInVerse(false);
-      setShowTranslation(false);
-      setSession({
-        ...session,
-        cursor: session.cursor + 1,
-        ratedKeys: nextRatedKeys,
-        independentCount: nextIndependent,
-        assistedCount: nextAssisted,
-        againCount: nextAgain,
-        minScheduledDays: nextMinDays,
-      });
+    const isLast = session.cursor + 1 >= session.targets.length;
+    const qualifiesForOasis = isLast && nextRatedKeys.length >= 2 && !session.rewardDispatched;
+    if (qualifiesForOasis) {
+      const eventId = buildRevisionBatchEventId(getLocalDateKey(), session.id);
+      onCompleteRevisionBatch(
+        eventId,
+        nextRatedKeys.length,
+        `Revision session (${nextRatedKeys.length} ayahs)`,
+      );
     }
+
+    setSession({
+      ...session,
+      ratedKeys: nextRatedKeys,
+      stepSavedRating: rating,
+      independentCount: nextIndependent,
+      assistedCount: nextAssisted,
+      againCount: nextAgain,
+      minScheduledDays: nextMinDays,
+      rewardDispatched: session.rewardDispatched || qualifiesForOasis,
+    });
+  };
+
+  const handleAdvanceNextInSession = () => {
+    if (!session) return;
+    stopAudio();
+    const isLast = session.cursor + 1 >= session.targets.length;
+    if (isLast) {
+      setSession({ ...session, completed: true });
+      return;
+    }
+    setRevealed(recallLevel === "visible");
+    setAssistedInVerse(didModeProvideAssistance(recallLevel));
+    setShowTranslation(false);
+    setSession({
+      ...session,
+      cursor: session.cursor + 1,
+      stepSavedRating: null,
+    });
   };
 
   const handleFinishEarly = () => {
@@ -631,7 +639,9 @@ export default function RevisionWorkspace({
                   onClick={() => {
                     setRecallLevel(item.id);
                     setRevealed(item.id === "visible");
-                    if (item.id === "visible") setAssistedInVerse(true);
+                    if (didModeProvideAssistance(item.id)) {
+                      setAssistedInVerse(true);
+                    }
                   }}
                   className={`${r.secondaryBtn} ${
                     recallLevel === item.id ? r.secondaryBtnActive : ""
@@ -710,18 +720,7 @@ export default function RevisionWorkspace({
                     )}
                   </div>
 
-                  {!revealed && recallLevel !== "visible" ? (
-                    <div>
-                      <button
-                        type="button"
-                        onClick={handleRevealCheck}
-                        className={r.secondaryBtn}
-                      >
-                        <Eye size={15} />
-                        <span>Reveal Text to Compare (marks assisted)</span>
-                      </button>
-                    </div>
-                  ) : null}
+                  {!revealed && recallLevel !== "visible" ? null : null}
 
                   {showTranslation && currentVerseItem.translationText ? (
                     <p
@@ -751,45 +750,30 @@ export default function RevisionWorkspace({
               )}
             </div>
 
-            {/* Honest Self-Assessment Grading */}
-            <div className={r.ratingRow}>
-              <span className={r.mutedCopy}>
-                {recallLevel === "visible" || assistedInVerse
-                  ? "Grading with assistance visible"
-                  : "Grading unassisted recall from memory"}
-              </span>
-
-              <div className={r.ratingBtns}>
-                <button
-                  type="button"
-                  onClick={() => handleGradeVerse("again")}
-                  className={`${r.rateBtn} ${r.rateBtnAgain}`}
-                >
-                  Again
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleGradeVerse("hard")}
-                  className={r.rateBtn}
-                >
-                  Hard
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleGradeVerse("good")}
-                  className={`${r.rateBtn} ${r.rateBtnGood}`}
-                >
-                  Good
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleGradeVerse("mastered")}
-                  className={`${r.rateBtn} ${r.rateBtnGood}`}
-                >
-                  Mastered
-                </button>
-              </div>
-            </div>
+            {/* Contextual 5-Step Self-Assessment */}
+            {currentTarget ? (
+              <ContextualRecallGrading
+                verseKey={currentTarget.verseKey}
+                recallLevel={recallLevel}
+                isRevealedForCompare={revealed}
+                isAssistedAttempt={assistedInVerse}
+                savedRating={session.stepSavedRating}
+                reviewRecord={reviews[currentTarget.verseKey]}
+                hasNextAyah={true}
+                onSwitchToRecall={() => {
+                  setRecallLevel("blindfold");
+                  setRevealed(false);
+                }}
+                onRevealToCompare={handleRevealCheck}
+                onSelectGrade={handleGradeVerse}
+                onStartFreshAttempt={() => {
+                  setRevealed(false);
+                  setAssistedInVerse(didModeProvideAssistance(recallLevel));
+                  setSession({ ...session, stepSavedRating: null });
+                }}
+                onContinueNext={handleAdvanceNextInSession}
+              />
+            ) : null}
           </section>
         )
       ) : (

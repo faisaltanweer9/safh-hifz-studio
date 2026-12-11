@@ -1,0 +1,206 @@
+"use client";
+
+import React from "react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  Eye,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
+
+import {
+  didModeProvideAssistance,
+  formatReviewDueDate,
+  getReviewChoiceLabel,
+  REVIEW_CHOICE_META,
+  type RecallLevel,
+  type ReviewChoiceMeta,
+  type ReviewRating,
+  type VerseReviewRecord,
+} from "@/lib/hifz-engine";
+import s from "./HifzStudio.module.css";
+
+interface ContextualRecallGradingProps {
+  verseKey: string;
+  recallLevel: RecallLevel;
+  isRevealedForCompare: boolean;
+  isAssistedAttempt: boolean;
+  savedRating: ReviewRating | null;
+  reviewRecord?: VerseReviewRecord;
+  hasNextAyah?: boolean;
+  onSwitchToRecall?: () => void;
+  onRevealToCompare: () => void;
+  onSelectGrade: (rating: ReviewRating) => void;
+  onStartFreshAttempt: () => void;
+  onContinueNext?: () => void;
+}
+
+function renderChoiceIcon(tone: ReviewChoiceMeta["tone"]) {
+  switch (tone) {
+    case "again":
+      return <RotateCcw size={14} strokeWidth={1.85} />;
+    case "hard":
+      return <AlertCircle size={14} strokeWidth={1.85} />;
+    case "good":
+      return <Check size={14} strokeWidth={1.85} />;
+    case "easy":
+      return <Sparkles size={14} strokeWidth={1.85} />;
+  }
+}
+
+export default function ContextualRecallGrading({
+  verseKey,
+  recallLevel,
+  isRevealedForCompare,
+  isAssistedAttempt,
+  savedRating,
+  reviewRecord,
+  hasNextAyah = false,
+  onSwitchToRecall,
+  onRevealToCompare,
+  onSelectGrade,
+  onStartFreshAttempt,
+  onContinueNext,
+}: ContextualRecallGradingProps) {
+  const assistanceUsed = isAssistedAttempt || didModeProvideAssistance(recallLevel);
+
+  // Step 5: Completed & saved confirmation (prevents duplicate grade clicks on same attempt)
+  if (savedRating) {
+    const label = getReviewChoiceLabel(savedRating);
+    const nextDateLabel = formatReviewDueDate(reviewRecord?.dueAt, reviewRecord?.intervalDays);
+
+    return (
+      <div className={s.gradeSection} onClick={(e) => e.stopPropagation()}>
+        <div className={s.gradeConfirmedRow} role="status" aria-live="polite">
+          <div className={s.gradeConfirmedMeta}>
+            <span className={s.gradeConfirmedTitle}>
+              <Check size={14} strokeWidth={2} style={{ color: "var(--status-success)" }} />
+              <span>
+                Saved as <strong>{label}</strong> ({assistanceUsed ? "Assisted" : "Unaided"} self-assessment)
+              </span>
+            </span>
+            <span className={s.gradeInfo}>
+              Next review: <strong>{nextDateLabel}</strong> · Stored via self-assessment
+            </span>
+          </div>
+
+          <div className={s.gradeConfirmActions}>
+            <button
+              type="button"
+              onClick={onStartFreshAttempt}
+              className={s.ghostBtn}
+            >
+              Try again
+            </button>
+            {hasNextAyah && onContinueNext ? (
+              <button
+                type="button"
+                onClick={onContinueNext}
+                className={s.primaryBtn}
+              >
+                <span>Next ayah</span>
+                <ArrowRight size={14} />
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Study mode (complete verse visible) never exposes unaided recall grading without switching into recall
+  if (recallLevel === "visible") {
+    return (
+      <div className={s.gradeSection} onClick={(e) => e.stopPropagation()}>
+        <div className={s.gradePromptRow}>
+          <span className={s.gradeInfo}>
+            {reviewRecord
+              ? `Next review: ${formatReviewDueDate(reviewRecord.dueAt, reviewRecord.intervalDays)} · Reading mode does not prove unaided recall.`
+              : "Free study · Test recall from memory before grading."}
+          </span>
+          {onSwitchToRecall ? (
+            <button
+              type="button"
+              onClick={onSwitchToRecall}
+              className={s.secondaryBtn}
+              aria-label={`Test recall for ayah ${verseKey}`}
+            >
+              <span>Test Recall</span>
+              <ArrowRight size={13} />
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  // Steps 1–3: Prompt learner to attempt recall first, then reveal original ayah to compare
+  if (!isRevealedForCompare) {
+    return (
+      <div className={s.gradeSection} onClick={(e) => e.stopPropagation()}>
+        <div className={s.gradePromptRow}>
+          <div className={s.gradePromptText}>
+            <strong>Recite {verseKey} from memory</strong>
+            <span className={s.gradeInfo}>
+              {assistanceUsed
+                ? "Hints or opening cues shown during this attempt (will save as assisted recall)."
+                : "No hints used yet — reveal when ready to compare."}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onRevealToCompare}
+            className={s.primaryBtn}
+            aria-label={`Reveal ayah ${verseKey} to compare`}
+          >
+            <Eye size={14} />
+            <span>Reveal &amp; Compare</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Step 4: Revealed for side-by-side comparison — show 4 descriptive self-assessment choices
+  return (
+    <div className={s.gradeSection} onClick={(e) => e.stopPropagation()}>
+      <div className={s.gradeHeaderLine}>
+        <span className={s.gradeInfo}>
+          Compare carefully, then choose an honest self-assessment (
+          {assistanceUsed ? "Assisted recall" : "Unaided recall"}):
+        </span>
+      </div>
+
+      <div className={s.gradeChoicesGrid} role="group" aria-label={`Assess recall for ${verseKey}`}>
+        {REVIEW_CHOICE_META.map((choice) => {
+          const toneClass =
+            choice.tone === "again"
+              ? s.gradeCardAgain
+              : choice.tone === "hard"
+                ? s.gradeCardHard
+                : choice.tone === "good"
+                  ? s.gradeCardGood
+                  : s.gradeCardEasy;
+
+          return (
+            <button
+              key={choice.rating}
+              type="button"
+              onClick={() => onSelectGrade(choice.rating)}
+              className={`${s.gradeChoiceCard} ${toneClass}`}
+            >
+              <span className={s.gradeChoiceHead}>
+                {renderChoiceIcon(choice.tone)}
+                <strong>{choice.label}</strong>
+              </span>
+              <span className={s.gradeChoiceDesc}>{choice.description}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

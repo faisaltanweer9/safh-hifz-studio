@@ -118,7 +118,7 @@ export default function MyForestPanel({
         <div className={styles.disclosureBody}>
           <p className={styles.honestyNote}>
             Symbolic botanical artwork for personal reflection — not a literal depiction of
-            Paradise. A completed daily tree retains its assigned species permanently.
+            Paradise. A completed daily tree retains its assigned species in local device storage.
           </p>
           <div className={styles.speciesGrid}>
             {OASIS_SPECIES_CATALOG.map((species) => {
@@ -157,8 +157,8 @@ export default function MyForestPanel({
           </h2>
           <p className={styles.detailNote} style={{ maxWidth: "48ch" }}>
             {state.today.completed
-              ? "You reached 10/10 daily drops today. At midnight, today's completed tree enters My Forest permanently while a fresh daily seed begins."
-              : "My Forest preserves completed trees from previous calendar days. Reach 10/10 drops on Today's Tree through Quran study, revision, or remembrance to plant your first permanent tree."}
+              ? "You reached 10/10 daily drops today. At midnight, today's completed tree joins My Forest on this device while a fresh daily seed begins."
+              : "My Forest keeps completed trees from previous calendar days on this device. Reach 10/10 drops on Today's Tree through Quran study, revision, or remembrance to add your first tree."}
           </p>
           <button type="button" onClick={onBackToToday} className={styles.primaryActionLink}>
             <span>Go to Today&apos;s Tree</span>

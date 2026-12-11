@@ -8,14 +8,18 @@ import {
   computeNextSm2Review,
   createOpenKhatamCircle,
   createSeededKhatamCircle,
+  didModeProvideAssistance,
+  formatReviewDueDate,
   GUIDED_STAGES,
   HIFZ_SESSION_TRACKS,
   getCircleStats,
   getJuzStartChapterId,
   getOasisForestSummary,
+  getReviewChoiceLabel,
   isVerseDueForReview,
   maskArabicForRecall,
   normalizeCircleId,
+  REVIEW_CHOICE_META,
 } from "@/lib/hifz-engine";
 
 describe("maskArabicForRecall", () => {
@@ -234,5 +238,23 @@ describe("calculateOasisProgress & circles", () => {
     });
     expect(openCircle.slices[8].status).toBe("open");
     expect(openCircle.slices[8].claimedBy).toBeNull();
+  });
+
+  it("maps Easy UI choice to mastered enum without altering SM-2 logic and preserves assistance across modes", () => {
+    expect(REVIEW_CHOICE_META.map((c) => c.label)).toEqual(["Again", "Hard", "Good", "Easy"]);
+    expect(getReviewChoiceLabel("mastered")).toBe("Easy");
+    const now = new Date("2026-12-11T10:00:00Z");
+    const easy = computeNextSm2Review(undefined, "mastered", now, {
+      assisted: false,
+      recallLevel: "blindfold",
+    });
+    expect(easy.record.intervalDays).toBe(4);
+    expect(easy.record.lastPracticeType).toBe("independent-recall");
+    expect(formatReviewDueDate(easy.record.dueAt, easy.record.intervalDays)).toContain("(4d)");
+
+    expect(didModeProvideAssistance("blindfold")).toBe(false);
+    expect(didModeProvideAssistance("first-words")).toBe(true);
+    expect(didModeProvideAssistance("blur")).toBe(true);
+    expect(didModeProvideAssistance("visible")).toBe(true);
   });
 });

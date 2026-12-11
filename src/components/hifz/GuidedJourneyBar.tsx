@@ -256,7 +256,7 @@ export default function GuidedJourneyBar({
                 [
                   ["first-words", "First Words"],
                   ["blur", "Masked"],
-                  ["blindfold", "Blindfold"],
+                  ["blindfold", "Full Recall"],
                 ] as Array<[RecallLevel, string]>
               ).map(([method, label]) => (
                 <button

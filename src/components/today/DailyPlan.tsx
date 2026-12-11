@@ -225,20 +225,20 @@ export default function DailyPlan({
                     >
                       <SkipForward size={14} />
                     </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onToggleItemStatus(item.id, isDone ? "pending" : "completed")
+                      }
+                      className={`${s.iconBtn} ${isDone ? s.secondaryBtnActive : ""}`}
+                      aria-label={isDone ? `Mark ${item.title} pending` : `Mark ${item.title} complete`}
+                      title={isDone ? "Completed" : "Mark complete"}
+                    >
+                      <Check size={14} />
+                    </button>
                   </>
                 ) : null}
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    onToggleItemStatus(item.id, isDone ? "pending" : "completed")
-                  }
-                  className={`${s.iconBtn} ${isDone ? s.secondaryBtnActive : ""}`}
-                  aria-label={isDone ? `Mark ${item.title} pending` : `Mark ${item.title} complete`}
-                  title={isDone ? "Completed" : "Mark complete"}
-                >
-                  <Check size={14} />
-                </button>
                 <button
                   type="button"
                   onClick={() => onOpenPlanItem(item)}

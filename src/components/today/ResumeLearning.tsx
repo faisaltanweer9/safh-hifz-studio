@@ -59,7 +59,7 @@ export default function ResumeLearning({
             onClick={() => onResumeStudio(selectedStartSurah, 1)}
             className={s.primaryBtn}
           >
-            <span>Open Hifz Studio</span>
+            <span>Start Learning</span>
             <ArrowRight size={16} strokeWidth={1.75} />
           </button>
         </div>
@@ -102,7 +102,7 @@ export default function ResumeLearning({
           onClick={() => onResumeStudio(targetChapterId, targetVerse)}
           className={s.primaryBtn}
         >
-          <span>Resume learning</span>
+          <span>Continue Learning</span>
           <ArrowRight size={16} strokeWidth={1.75} />
         </button>
       </div>

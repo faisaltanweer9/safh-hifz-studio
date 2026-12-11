@@ -8,6 +8,7 @@ import {
   Pause,
   Play,
   Repeat,
+  RotateCcw,
   SlidersHorizontal,
 } from "lucide-react";
 
@@ -16,13 +17,20 @@ import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 
 import s from "./HifzStudio.module.css";
 
+export type AudioPlaybackStatus =
+  | "idle"
+  | "loading"
+  | "ready"
+  | "playing"
+  | "error"
+  | "unavailable";
+
 export interface HifzAudioDockProps {
   chapterName: string;
   verseKey: string;
   reciterId: string;
   reciterShortName: string;
-  isPlaying: boolean;
-  isLoadingAudio: boolean;
+  audioStatus: AudioPlaybackStatus;
   audioError: string | null;
   currentTimeSec: number;
   durationSec: number;
@@ -37,6 +45,7 @@ export interface HifzAudioDockProps {
   canNext: boolean;
   isQuietCanvas: boolean;
   onTogglePlay: () => void;
+  onRetryAudio?: () => void;
   onPrevAyah: () => void;
   onNextAyah: () => void;
   onSeek: (nextSeconds: number) => void;
@@ -49,7 +58,7 @@ export interface HifzAudioDockProps {
 }
 
 const formatAudioTime = (seconds: number): string => {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  if (!Number.isFinite(seconds) || seconds < 0) return "--:--";
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
   return `${mins}:${String(secs).padStart(2, "0")}`;
@@ -60,8 +69,7 @@ export default function HifzAudioDock({
   verseKey,
   reciterId,
   reciterShortName,
-  isPlaying,
-  isLoadingAudio,
+  audioStatus,
   audioError,
   currentTimeSec,
   durationSec,
@@ -76,6 +84,7 @@ export default function HifzAudioDock({
   canNext,
   isQuietCanvas,
   onTogglePlay,
+  onRetryAudio,
   onPrevAyah,
   onNextAyah,
   onSeek,
@@ -88,8 +97,15 @@ export default function HifzAudioDock({
 }: HifzAudioDockProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const safeDuration = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0;
-  const safeCurrent = Math.min(safeDuration || currentTimeSec, Math.max(0, currentTimeSec));
+  const isPlaying = audioStatus === "playing";
+  const isLoadingAudio = audioStatus === "loading";
+  const isUnavailable = audioStatus === "unavailable";
+  const hasKnownDuration =
+    Number.isFinite(durationSec) && durationSec > 0 && audioStatus !== "loading";
+  const safeDuration = hasKnownDuration ? durationSec : 0;
+  const safeCurrent = hasKnownDuration
+    ? Math.min(safeDuration, Math.max(0, currentTimeSec))
+    : 0;
 
   return (
     <div
@@ -99,21 +115,45 @@ export default function HifzAudioDock({
     >
       <div className={s.audioDock}>
         <div className={s.audioProgressRow}>
-          <span className={s.audioTime}>{formatAudioTime(safeCurrent)}</span>
+          <span className={s.audioTime}>
+            {hasKnownDuration ? formatAudioTime(safeCurrent) : "--:--"}
+          </span>
           <input
             aria-label="Seek recitation playback position"
             className={s.audioScrub}
             type="range"
             min={0}
-            max={Math.max(1, Math.round(safeDuration))}
+            max={hasKnownDuration ? Math.max(1, Math.round(safeDuration)) : 1}
             value={Math.round(safeCurrent)}
+            disabled={!hasKnownDuration || isUnavailable}
             onChange={(e) => onSeek(Number(e.target.value))}
           />
-          <span className={s.audioTime}>{formatAudioTime(safeDuration)}</span>
-          {audioError ? (
-            <span className={`${s.audioStatusChip} ${s.audioStatusError}`}>{audioError}</span>
+          <span className={s.audioTime}>
+            {hasKnownDuration ? formatAudioTime(safeDuration) : "--:--"}
+          </span>
+          {audioStatus === "error" || audioError ? (
+            <span className={`${s.audioStatusChip} ${s.audioStatusError}`}>
+              {audioError ?? "Playback failed"}
+              {onRetryAudio ? (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    onClick={onRetryAudio}
+                    className={s.ghostBtn}
+                    style={{ padding: "0 6px", minHeight: 24, fontSize: "0.72rem" }}
+                  >
+                    <RotateCcw size={11} /> Retry
+                  </button>
+                </>
+              ) : null}
+            </span>
           ) : isLoadingAudio ? (
-            <span className={`${s.audioStatusChip} ${s.audioDesktopExtra}`}>Loading…</span>
+            <span className={s.audioStatusChip}>Loading audio…</span>
+          ) : isUnavailable ? (
+            <span className={s.audioStatusChip}>Audio unavailable</span>
+          ) : audioStatus === "ready" ? (
+            <span className={`${s.audioStatusChip} ${s.audioDesktopExtra}`}>Ready</span>
           ) : null}
         </div>
 
@@ -143,8 +183,23 @@ export default function HifzAudioDock({
               type="button"
               className={s.audioPlayBtn}
               onClick={onTogglePlay}
-              aria-label={isPlaying ? "Pause recitation" : "Play recitation"}
-              title={isPlaying ? "Pause (Space)" : "Play (Space)"}
+              disabled={isUnavailable}
+              aria-label={
+                isUnavailable
+                  ? "Audio unavailable for this ayah"
+                  : isLoadingAudio
+                    ? "Loading recitation audio"
+                    : isPlaying
+                      ? "Pause recitation"
+                      : "Play recitation"
+              }
+              title={
+                isUnavailable
+                  ? "Audio unavailable"
+                  : isPlaying
+                    ? "Pause (Space)"
+                    : "Play (Space)"
+              }
             >
               {isPlaying ? <Pause size={17} /> : <Play size={17} />}
             </button>
@@ -228,38 +283,30 @@ export default function HifzAudioDock({
                 <div className={s.toolbarGroup}>
                   <input
                     aria-label="Audio range start ayah"
-                    className={s.numberInput}
-                    style={{ width: 58, height: 32 }}
+                    className={s.rangeInput}
                     type="number"
                     min={1}
                     max={Math.max(1, totalVerses)}
                     value={rangeStart}
-                    onChange={(e) => onChangeRangeStart(Math.max(1, Number(e.target.value) || 1))}
+                    onChange={(e) => onChangeRangeStart(Number(e.target.value) || 1)}
                   />
-                  <span className={s.audioTime}>–</span>
+                  <span style={{ color: "var(--text-muted)", fontSize: "0.78rem" }}>to</span>
                   <input
                     aria-label="Audio range end ayah"
-                    className={s.numberInput}
-                    style={{ width: 58, height: 32 }}
+                    className={s.rangeInput}
                     type="number"
                     min={1}
                     max={Math.max(1, totalVerses)}
                     value={rangeEnd}
-                    onChange={(e) =>
-                      onChangeRangeEnd(Math.max(1, Number(e.target.value) || totalVerses || 1))
-                    }
+                    onChange={(e) => onChangeRangeEnd(Number(e.target.value) || 1)}
                   />
                   <button
                     type="button"
                     onClick={onToggleRangeLoop}
-                    className={`${s.secondaryBtn} ${
-                      rangeLoopEnabled ? s.secondaryBtnActive : ""
-                    }`}
-                    style={{ height: 32 }}
+                    className={`${s.pillBtn} ${rangeLoopEnabled ? s.pillBtnActive : ""}`}
                     aria-pressed={rangeLoopEnabled}
                   >
-                    <Repeat size={13} />
-                    Loop range
+                    <Repeat size={12} /> Loop
                   </button>
                 </div>
               </div>

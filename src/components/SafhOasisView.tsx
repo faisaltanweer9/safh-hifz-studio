@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Compass, HeartHandshake, Sprout, Trees } from "lucide-react";
+import { Compass, Sprout, Trees } from "lucide-react";
 
-import DhikrPanel from "@/components/oasis/DhikrPanel";
 import GrowthJourneyPanel from "@/components/oasis/GrowthJourneyPanel";
 import MyForestPanel from "@/components/oasis/MyForestPanel";
 import styles from "@/components/oasis/OasisView.module.css";
@@ -11,7 +10,7 @@ import TodayTreePanel from "@/components/oasis/TodayTreePanel";
 import { selectHistoricalForest } from "@/lib/oasis/selectors";
 import type { OasisEnvironmentMode, OasisStateV3 } from "@/lib/oasis/types";
 
-export type OasisSectionTab = "today" | "forest" | "dhikr" | "journey";
+export type OasisSectionTab = "today" | "forest" | "journey";
 
 interface SafhOasisViewProps {
   oasisState: OasisStateV3;
@@ -21,6 +20,7 @@ interface SafhOasisViewProps {
   activeSurahTitle: string;
   circleJuzCompleted: number;
   fullscreen?: boolean;
+  initialTab?: string | null;
   onFullscreenChange?: (next: boolean) => void;
   onSelectDhikrPhrase: (phraseId: string) => void;
   onTapDhikr: () => void;
@@ -33,7 +33,6 @@ interface SafhOasisViewProps {
     treeId: string,
     patch: { customName?: string | null; privateIntention?: string | null },
   ) => void;
-  onOpenQuranAnalytics?: () => void;
   onNotice?: (message: string) => void;
 }
 
@@ -45,19 +44,47 @@ export default function SafhOasisView({
   activeSurahTitle,
   circleJuzCompleted,
   fullscreen = false,
+  initialTab = null,
   onFullscreenChange,
   onSelectDhikrPhrase,
   onTapDhikr,
   onUndoDhikr,
   onUpdateTodayPersonalization,
   onUpdateHistoricalPersonalization,
-  onOpenQuranAnalytics,
   onNotice,
 }: SafhOasisViewProps) {
-  const [section, setSection] = useState<OasisSectionTab>("today");
+  const [section, setSection] = useState<OasisSectionTab>(() => {
+    if (initialTab === "forest") return "forest";
+    if (initialTab === "journey") return "journey";
+    return "today";
+  });
   const [userEnvironment, setUserEnvironment] = useState<OasisEnvironmentMode | null>(null);
   const environment: OasisEnvironmentMode =
     userEnvironment ?? (theme === "light" ? "daylight" : "moonlight");
+
+  // Support legacy deep links (?tab=dhikr, ?tab=forest, ?tab=journey) cleanly
+  useEffect(() => {
+    if (initialTab === "forest") {
+      setSection("forest");
+      return;
+    }
+    if (initialTab === "journey") {
+      setSection("journey");
+      return;
+    }
+    if (initialTab === "dhikr") {
+      setSection("today");
+      onFullscreenChange?.(false);
+      const timer = window.setTimeout(() => {
+        const el = document.getElementById("oasis-dhikr-section");
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.focus({ preventScroll: true });
+        }
+      }, 80);
+      return () => window.clearTimeout(timer);
+    }
+  }, [initialTab, onFullscreenChange]);
 
   const waterSignal = useMemo(
     () =>
@@ -113,43 +140,13 @@ export default function SafhOasisView({
             <button
               type="button"
               role="tab"
-              aria-selected={section === "dhikr"}
-              onClick={() => setSection("dhikr")}
-              className={`${styles.tabBtn} ${section === "dhikr" ? styles.tabBtnActive : ""}`}
-            >
-              <HeartHandshake size={15} strokeWidth={1.75} />
-              <span>Dhikr</span>
-              <span className={styles.tabBadge}>{oasisState.dhikr.currentCycleTaps}/33</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
               aria-selected={section === "journey"}
               onClick={() => setSection("journey")}
               className={`${styles.tabBtn} ${section === "journey" ? styles.tabBtnActive : ""}`}
             >
               <Compass size={15} strokeWidth={1.75} />
-              <span>Growth Journey</span>
+              <span>Journey</span>
             </button>
-          </div>
-
-          <div className={styles.streakMeta}>
-            <span>
-              Streak{" "}
-              <strong className={styles.streakStrong}>
-                {oasisState.activityStreak.current}d
-              </strong>
-            </span>
-            <span>
-              Freezes{" "}
-              <strong className={styles.streakStrong}>
-                {oasisState.activityStreak.freezesRemaining}
-              </strong>
-            </span>
-            <span>
-              Forest <strong className={styles.streakStrong}>{historicalCount}</strong>
-            </span>
           </div>
         </div>
       ) : null}
@@ -163,10 +160,9 @@ export default function SafhOasisView({
           onChangeEnvironment={setUserEnvironment}
           onToggleFullscreen={toggleFullscreen}
           onUpdatePersonalization={onUpdateTodayPersonalization}
-          onOpenDhikr={() => {
-            onFullscreenChange?.(false);
-            setSection("dhikr");
-          }}
+          onSelectDhikrPhrase={onSelectDhikrPhrase}
+          onTapDhikr={onTapDhikr}
+          onUndoDhikr={onUndoDhikr}
         />
       ) : null}
 
@@ -185,24 +181,12 @@ export default function SafhOasisView({
         />
       ) : null}
 
-      {section === "dhikr" && !fullscreen ? (
-        <DhikrPanel
-          dhikr={oasisState.dhikr}
-          todayCompletedDrops={oasisState.today.drops}
-          todayCompleted={oasisState.today.completed}
-          onSelectPhrase={onSelectDhikrPhrase}
-          onTapDhikr={onTapDhikr}
-          onUndoDhikr={onUndoDhikr}
-        />
-      ) : null}
-
       {section === "journey" && !fullscreen ? (
         <GrowthJourneyPanel
           state={oasisState}
           masteredAyahs={masteredAyahs}
           activeSurahTitle={activeSurahTitle}
           circleJuzCompleted={circleJuzCompleted}
-          onOpenQuranAnalytics={onOpenQuranAnalytics}
           onNotice={onNotice}
         />
       ) : null}

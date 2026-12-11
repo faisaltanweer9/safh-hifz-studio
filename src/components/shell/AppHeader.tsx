@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import React, { forwardRef, useState } from "react";
-import { Maximize2, Menu, Moon, Search, Sun } from "lucide-react";
+import { Maximize2, Moon, Search, Sun } from "lucide-react";
 
 import shellStyles from "./shell.module.css";
 
@@ -13,9 +13,7 @@ interface AppHeaderProps {
   showFocusAction?: boolean;
   onToggleTheme: () => void;
   onEnterFocusMode: () => void;
-  onOpenDrawer: () => void;
   onOpenSearch: (query: string) => void;
-  menuTriggerRef: React.RefObject<HTMLButtonElement | null>;
 }
 
 const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHeader(
@@ -25,9 +23,7 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
     showFocusAction = false,
     onToggleTheme,
     onEnterFocusMode,
-    onOpenDrawer,
     onOpenSearch,
-    menuTriggerRef,
   },
   focusTriggerRef,
 ) {
@@ -41,16 +37,6 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
   return (
     <header className={shellStyles.appHeader}>
       <div className={shellStyles.headerLeft}>
-        <button
-          ref={menuTriggerRef}
-          type="button"
-          onClick={onOpenDrawer}
-          aria-label="Open navigation and account menu"
-          className={`${shellStyles.headerIconBtn} ${shellStyles.mobileMenuTrigger}`}
-        >
-          <Menu size={19} strokeWidth={1.75} />
-        </button>
-
         <Link href="/" className={shellStyles.mobileBrandWrap} aria-label="Safh home">
           <span className={shellStyles.brandMark}>
             <Image

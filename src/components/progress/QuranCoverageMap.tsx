@@ -39,7 +39,12 @@ export default function QuranCoverageMap({
   const selectedJuz = analytics.juzs[selectedJuzNum - 1] ?? analytics.juzs[28]!;
 
   return (
-    <section className={p.panel} aria-label="Quran coverage map">
+    <section
+      id="quran-coverage"
+      className={p.panel}
+      aria-label="Quran coverage map"
+      style={{ scrollMarginTop: 72 }}
+    >
       <div className={p.panelHeader}>
         <div>
           <h2 className={p.panelTitle}>Quran Coverage ({coverage.totalAyahs} Ayahs)</h2>

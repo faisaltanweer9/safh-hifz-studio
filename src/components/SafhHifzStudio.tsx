@@ -1383,10 +1383,10 @@ export default function SafhHifzStudio({
               </div>
             </div>
 
-            {lastStudied &&
-            (lastStudied.chapterId !== activeChapterId ||
-              lastStudied.verseNumber !== (activeVerse?.verseNumber ?? 1)) ? (
-              <div className={s.continueStrip}>
+            <div className={s.continueStrip}>
+              {lastStudied &&
+              (lastStudied.chapterId !== activeChapterId ||
+                lastStudied.verseNumber !== (activeVerse?.verseNumber ?? 1)) ? (
                 <button
                   type="button"
                   className={s.continueLink}
@@ -1402,8 +1402,15 @@ export default function SafhHifzStudio({
                   <Clock size={12} />
                   Resume {lastStudied.nameSimple} {lastStudied.chapterId}:{lastStudied.verseNumber}
                 </button>
-              </div>
-            ) : null}
+              ) : null}
+              <Link href="/progress#quran-coverage" className={s.subtleContextLink}>
+                <BarChart3 size={12} />
+                <span>Quran Coverage</span>
+              </Link>
+              <Link href="/exam" className={s.subtleContextLink}>
+                <span>Memory Lab</span>
+              </Link>
+            </div>
 
             <div className={s.chapterHairlineTrack}>
               {chapterMasteryPercent > 0 ? (
@@ -1697,7 +1704,7 @@ export default function SafhHifzStudio({
                             {filterDueOnly ? "Show All" : `${dueVerseCount} Due for Review`}
                           </button>
                         ) : null}
-                        <Link href="/progress" className={s.secondaryBtn}>
+                        <Link href="/progress#quran-coverage" className={s.secondaryBtn}>
                           <BarChart3 size={13} />
                           Progress &amp; Coverage
                         </Link>

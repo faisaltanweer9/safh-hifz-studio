@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildHistoricalForestSlots, OASIS_SPECIES_CATALOG } from "./catalog";
+import { buildHistoricalForestSlots, GROWTH_STAGES, OASIS_SPECIES_CATALOG } from "./catalog";
 import {
   applyRewardEvent,
   createFreshDailyState,
@@ -19,6 +19,7 @@ import {
   buildExamSessionEventId,
   buildKhatamJuzEventId,
   buildRevisionBatchEventId,
+  DHIKR_PHRASES,
   OASIS_POLICY_VERSION,
 } from "./reward-policy";
 import {
@@ -381,5 +382,26 @@ describe("Jannah Oasis: Volume 04 Unified Activity Engine & Freezes", () => {
 
     // Suppress unused DAY_7 check cleanly
     expect(DAY_7 > DAY_5).toBe(true);
+  });
+
+  it("16. Volume 08 religious & stage integrity: species-independent stages & no unverified 33-count claims", () => {
+    expect(GROWTH_STAGES).toHaveLength(11);
+    expect(GROWTH_STAGES[0]?.nameEn).toBe("Seed");
+    expect(GROWTH_STAGES[10]?.nameEn).toBe("Fully Grown");
+    for (const s of GROWTH_STAGES) {
+      expect(s.nameEn.toLowerCase()).not.toContain("pine");
+      expect(s.nameEn.toLowerCase()).not.toContain("palm");
+      expect(s.nameEn.toLowerCase()).not.toContain("jannah");
+    }
+    for (const phrase of DHIKR_PHRASES) {
+      if (
+        phrase.sourceNote.includes("6405") ||
+        phrase.sourceNote.includes("3464") ||
+        phrase.sourceNote.includes("3462") ||
+        phrase.id === "astaghfirullah"
+      ) {
+        expect(phrase.recommendedReps).toBeNull();
+      }
+    }
   });
 });

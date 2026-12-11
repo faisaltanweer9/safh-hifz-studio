@@ -5,17 +5,18 @@ import React, { useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
-  Headphones,
   Lock,
   Maximize2,
   Minimize2,
   Moon,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Sun,
   Sunset,
 } from "lucide-react";
 
+import DhikrPanel from "@/components/oasis/DhikrPanel";
 import JannahForestCanvas from "@/components/oasis/JannahForestCanvas";
 import {
   buildSingleTodayTreeSlot,
@@ -38,7 +39,9 @@ interface TodayTreePanelProps {
     customName?: string | null;
     privateIntention?: string | null;
   }) => void;
-  onOpenDhikr: () => void;
+  onSelectDhikrPhrase: (phraseId: string) => void;
+  onTapDhikr: () => void;
+  onUndoDhikr: () => void;
 }
 
 const CONTRIBUTION_LABELS: Array<{
@@ -49,7 +52,7 @@ const CONTRIBUTION_LABELS: Array<{
   { key: "revision", label: "Revision" },
   { key: "exam", label: "Memory Lab" },
   { key: "listen_ayah", label: "Ayah Listen" },
-  { key: "listen_duration", label: "2m Audio" },
+  { key: "listen_duration", label: "Audio Duration" },
   { key: "hadith", label: "Hadith" },
   { key: "dhikr", label: "Dhikr" },
   { key: "khatam", label: "Khatam" },
@@ -63,7 +66,9 @@ export default function TodayTreePanel({
   onChangeEnvironment,
   onToggleFullscreen,
   onUpdatePersonalization,
-  onOpenDhikr,
+  onSelectDhikrPhrase,
+  onTapDhikr,
+  onUndoDhikr,
 }: TodayTreePanelProps) {
   const { today, activityStreak } = state;
   const species = getSpeciesById(today.speciesId);
@@ -72,7 +77,6 @@ export default function TodayTreePanel({
   const slots = React.useMemo(() => [todaySlot], [todaySlot]);
   const pct = Math.min(100, Math.round(metrics.progressRatio * 100));
 
-  const [showPersonalize, setShowPersonalize] = useState(false);
   const [draftName, setDraftName] = useState(today.customName ?? "");
   const [draftIntention, setDraftIntention] = useState(today.privateIntention ?? "");
 
@@ -82,12 +86,42 @@ export default function TodayTreePanel({
       customName: draftName,
       privateIntention: draftIntention,
     });
-    setShowPersonalize(false);
   };
+
+  const activeContributions = CONTRIBUTION_LABELS.filter(
+    ({ key }) => today.contributions[key] > 0,
+  );
 
   return (
     <div className={fullscreen ? styles.rootFullscreen : styles.todayBody}>
-      <div className={`${styles.stageFrame} ${fullscreen ? styles.stageFrameFullscreen : ""}`}>
+      {!fullscreen ? (
+        <header className={styles.todayIntroRow}>
+          <div>
+            <p className={styles.dateLabel}>{formatOasisCalendarDate(today.date)}</p>
+            <h2 className={styles.editorialHeading}>
+              <span>{today.customName ? `${today.customName} · ${species.nameEn}` : species.nameEn}</span>
+              <span className={styles.speciesArabic} lang="ar" dir="rtl">
+                {species.nameAr}
+              </span>
+            </h2>
+          </div>
+
+          <div className={styles.stageSummaryBlock}>
+            <span className={styles.dropCounter}>
+              {today.drops} / {OASIS_DAILY_TARGET_DROPS} drops
+            </span>
+            <span className={styles.stageLabel}>
+              Stage {metrics.currentStage} of 10 · {metrics.currentStageInfo.nameEn}
+            </span>
+          </div>
+        </header>
+      ) : null}
+
+      <div
+        className={`${styles.stageFrame} ${styles.stageFrameToday} ${
+          fullscreen ? styles.stageFrameFullscreen : ""
+        }`}
+      >
         <div className={styles.hudTop}>
           <div className={styles.envGroup} role="group" aria-label="Sanctuary lighting">
             {(
@@ -118,9 +152,13 @@ export default function TodayTreePanel({
               type="button"
               onClick={onToggleFullscreen}
               className={styles.hudActionBtn}
-              aria-label={fullscreen ? "Exit fullscreen sanctuary (Escape)" : "Enter fullscreen sanctuary"}
+              aria-label={fullscreen ? "Exit fullscreen view (Escape)" : "Enter fullscreen view"}
             >
-              {fullscreen ? <Minimize2 size={15} strokeWidth={1.75} /> : <Maximize2 size={15} strokeWidth={1.75} />}
+              {fullscreen ? (
+                <Minimize2 size={15} strokeWidth={1.75} />
+              ) : (
+                <Maximize2 size={15} strokeWidth={1.75} />
+              )}
               <span className={!fullscreen ? styles.hudBtnTextCompact : undefined}>
                 {fullscreen ? "Exit Fullscreen" : "Fullscreen"}
               </span>
@@ -156,186 +194,173 @@ export default function TodayTreePanel({
 
       {!fullscreen ? (
         <>
-          <div className={styles.todayHeaderRow}>
-            <div>
-              <p className={styles.dateLabel}>{formatOasisCalendarDate(today.date)}</p>
-              <h2 className={styles.editorialHeading}>
-                <span>
-                  {today.customName ? `${today.customName} · ${species.nameEn}` : species.nameEn}
-                </span>
-                <span className={styles.speciesArabic} lang="ar" dir="rtl">
-                  {species.nameAr}
-                </span>
-              </h2>
-            </div>
-
-            <div className={styles.stageSummaryBlock}>
-              <span className={styles.dropCounter}>
-                {today.drops} / {OASIS_DAILY_TARGET_DROPS} drops
-              </span>
-              <span className={styles.stageLabel}>
-                Stage {metrics.currentStage} of 10 · {metrics.currentStageInfo.nameEn}
-              </span>
-            </div>
-          </div>
-
-          <div
-            className={styles.progressTrack}
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={OASIS_DAILY_TARGET_DROPS}
-            aria-valuenow={today.drops}
-            aria-label="Daily tree growth progress"
-          >
+          <div className={styles.compactProgressRow}>
             <div
-              className={`${styles.progressFill} ${today.completed ? styles.progressFillComplete : ""}`}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-
-          {today.completed ? (
-            <div className={styles.completionBanner}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <CheckCircle2 size={18} strokeWidth={1.75} style={{ color: "var(--status-success)" }} />
-                <span>
-                  Today&apos;s tree is complete and will enter <strong>My Forest</strong> tomorrow. Keep
-                  studying, listening, or practicing Dhikr anytime.
-                </span>
-              </span>
-            </div>
-          ) : null}
-
-          <div className={styles.editorialRule} />
-
-          <div className={styles.detailStrip}>
-            <div className={styles.detailItem}>
-              <span className={styles.detailEyebrow}>Remaining Daily Goal</span>
-              <span className={styles.detailValue}>
-                {today.completed
-                  ? "Daily tree complete (10/10)"
-                  : `${metrics.dropsRemainingForTree} ${
-                      metrics.dropsRemainingForTree === 1 ? "drop" : "drops"
-                    } remaining`}
-              </span>
-              <span className={styles.detailNote}>
-                Next stage: {metrics.nextStageInfo.nameEn} · Listening:{" "}
-                {Math.floor(today.listeningSecondsToday / 60)}m{" "}
-                {Math.round(today.listeningSecondsToday % 60)}s
-              </span>
+              className={styles.progressTrack}
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={OASIS_DAILY_TARGET_DROPS}
+              aria-valuetext={`${today.drops} of ${OASIS_DAILY_TARGET_DROPS} drops`}
+              aria-valuenow={today.drops}
+              aria-label="Daily tree growth progress"
+            >
+              <div
+                className={`${styles.progressFill} ${
+                  today.completed ? styles.progressFillComplete : ""
+                }`}
+                style={{ width: `${pct}%` }}
+              />
             </div>
 
-            <div className={styles.detailItem}>
-              <span className={styles.detailEyebrow}>Activity Streak &amp; Freezes</span>
-              <span className={styles.detailValue} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <span>
-                  {activityStreak.current} {activityStreak.current === 1 ? "day" : "days"}
+            {today.completed ? (
+              <div className={styles.completionBanner}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                  <CheckCircle2
+                    size={17}
+                    strokeWidth={1.75}
+                    style={{ color: "var(--status-success)", flexShrink: 0 }}
+                  />
+                  <span>
+                    Today&apos;s tree is complete (10/10) and enters <strong>My Forest</strong>{" "}
+                    tomorrow. Keep studying or practicing Dhikr anytime.
+                  </span>
                 </span>
-                <span className={styles.contribChip} style={{ fontWeight: 500 }}>
-                  <ShieldCheck size={12} style={{ display: "inline", verticalAlign: "-2px", marginRight: 4 }} />
-                  {activityStreak.freezesRemaining} freeze
-                  {activityStreak.freezesRemaining === 1 ? "" : "s"} left
-                </span>
-              </span>
-              <span className={styles.detailNote}>
-                Protected automatically on missed days · Best: {activityStreak.longest}d
-              </span>
-            </div>
-
-            <div className={styles.detailItem}>
-              <span className={styles.detailEyebrow}>Today&apos;s Contributions</span>
-              <div className={styles.contribList}>
-                {CONTRIBUTION_LABELS.map(({ key, label }) => {
-                  const val = today.contributions[key];
-                  return (
-                    <span key={key} className={styles.contribChip}>
-                      {label}: +{val}
-                    </span>
-                  );
-                })}
               </div>
-            </div>
+            ) : (
+              <p className={styles.detailNote}>
+                {metrics.dropsRemainingForTree} more{" "}
+                {metrics.dropsRemainingForTree === 1 ? "drop" : "drops"} today to reach{" "}
+                {metrics.nextStageInfo.nameEn} and complete today&apos;s tree.
+              </p>
+            )}
           </div>
 
-          <p className={styles.detailNote}>
-            {species.reflectionEn} —{" "}
-            <span style={{ color: "var(--text-muted)" }}>{species.reference}</span>
-          </p>
+          {/* Primary Balanced Layout: Integrated Dhikr right below tree (mobile) / side-by-side (desktop) */}
+          <div className={styles.todayMainGrid}>
+            <DhikrPanel
+              dhikr={state.dhikr}
+              todayCompletedDrops={today.drops}
+              todayCompleted={today.completed}
+              embedded
+              onSelectPhrase={onSelectDhikrPhrase}
+              onTapDhikr={onTapDhikr}
+              onUndoDhikr={onUndoDhikr}
+            />
 
-          <form onSubmit={handleSavePersonalization} className={styles.personalForm}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <span className={styles.detailEyebrow} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <Lock size={12} />
-                Personal Tree Name &amp; Private Intention (Private by default)
-              </span>
-              <button
-                type="button"
-                className={styles.phraseBtn}
-                onClick={() => {
-                  setDraftName(today.customName ?? "");
-                  setDraftIntention(today.privateIntention ?? "");
-                  setShowPersonalize((v) => !v);
-                }}
-              >
-                {showPersonalize
-                  ? "Close"
-                  : today.customName || today.privateIntention
-                    ? "Edit Name / Intention"
-                    : "Name & Set Intention"}
-              </button>
-            </div>
-
-            {showPersonalize ? (
-              <>
-                <div className={styles.personalGrid}>
-                  <input
-                    type="text"
-                    maxLength={60}
-                    value={draftName}
-                    onChange={(e) => setDraftName(e.target.value)}
-                    placeholder="Optional tree name (e.g. Al-Mulk Steadfastness)"
-                    aria-label="Optional tree name"
-                    className={styles.personalInput}
-                  />
-                  <input
-                    type="text"
-                    maxLength={240}
-                    value={draftIntention}
-                    onChange={(e) => setDraftIntention(e.target.value)}
-                    placeholder="Private niyyah — never shared in Circles or Posters"
-                    aria-label="Private intention"
-                    className={styles.personalInput}
-                  />
+            <aside className={styles.todaySideColumn} aria-label="Learning actions and tree details">
+              <div className={styles.sideActionBlock}>
+                <span className={styles.detailEyebrow}>Nurture Through Quran Study</span>
+                <p className={styles.detailNote}>
+                  Every qualifying Hifz, revision, listening, or Memory Lab session waters this
+                  tree automatically.
+                </p>
+                <div className={styles.actionStack}>
+                  <Link href="/hifz" className={styles.primaryActionLink}>
+                    <BookOpen size={15} strokeWidth={1.75} />
+                    <span>Open Hifz Studio</span>
+                  </Link>
+                  <div className={styles.actionRow}>
+                    <Link href="/revision" className={styles.secondaryActionBtn}>
+                      <RotateCcw size={14} strokeWidth={1.75} />
+                      <span>Revision Studio</span>
+                    </Link>
+                    <Link href="/exam" className={styles.secondaryActionBtn}>
+                      <Sparkles size={14} strokeWidth={1.75} />
+                      <span>Memory Lab</span>
+                    </Link>
+                  </div>
                 </div>
-                <div className={styles.actionRow}>
-                  <button type="submit" className={styles.primaryActionLink}>
-                    Save Privately
-                  </button>
-                </div>
-              </>
-            ) : today.customName ? (
-              <span className={styles.detailNote}>
-                Named <strong>{today.customName}</strong>
-                {today.privateIntention ? " · Private intention saved on this device." : "."}
-              </span>
-            ) : null}
-          </form>
+              </div>
 
-          <div className={styles.actionRow}>
-            <Link href="/hifz" className={styles.primaryActionLink}>
-              <BookOpen size={16} strokeWidth={1.75} />
-              <span>Hifz &amp; Hadith (+2 / +1)</span>
-            </Link>
-            <Link href="/hifz" className={styles.secondaryActionBtn}>
-              <Headphones size={16} strokeWidth={1.75} />
-              <span>Listen Ayah / 2m (+1 / +2)</span>
-            </Link>
-            <Link href="/exam" className={styles.secondaryActionBtn}>
-              <Sparkles size={16} strokeWidth={1.75} />
-              <span>Memory Lab (+2)</span>
-            </Link>
-            <button type="button" onClick={onOpenDhikr} className={styles.secondaryActionBtn}>
-              <span>Dhikr (+1 / 33)</span>
-            </button>
+              <div className={styles.disclosureStack}>
+                <details className={styles.disclosureBox}>
+                  <summary className={styles.disclosureSummary}>
+                    <span>Activity &amp; Streak Details</span>
+                    <span className={styles.detailNote}>
+                      {activityStreak.current}d streak · {activityStreak.freezesRemaining} freezes
+                    </span>
+                  </summary>
+                  <div className={styles.disclosureBody}>
+                    <p className={styles.detailNote}>
+                      <ShieldCheck
+                        size={13}
+                        style={{ display: "inline", verticalAlign: "-2px", marginRight: 5 }}
+                      />
+                      Best streak: {activityStreak.longest}d ·{" "}
+                      {activityStreak.freezesRemaining} freeze protection
+                      {activityStreak.freezesRemaining === 1 ? "" : "s"} remaining.
+                    </p>
+                    <p className={styles.detailNote}>
+                      Verified audio today: {Math.floor(today.listeningSecondsToday / 60)}m{" "}
+                      {Math.round(today.listeningSecondsToday % 60)}s
+                    </p>
+                    {activeContributions.length > 0 ? (
+                      <div className={styles.contribList}>
+                        {activeContributions.map(({ key, label }) => (
+                          <span key={key} className={styles.contribChip}>
+                            {label}: +{today.contributions[key]}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className={styles.detailNote}>No drops logged yet today.</p>
+                    )}
+                  </div>
+                </details>
+
+                <details className={styles.disclosureBox}>
+                  <summary
+                    className={styles.disclosureSummary}
+                    onClick={() => {
+                      setDraftName(today.customName ?? "");
+                      setDraftIntention(today.privateIntention ?? "");
+                    }}
+                  >
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <Lock size={12} />
+                      <span>Tree Reflection &amp; Intention</span>
+                    </span>
+                    <span className={styles.detailNote}>
+                      {today.customName ? "Personalised" : "Optional"}
+                    </span>
+                  </summary>
+                  <div className={styles.disclosureBody}>
+                    <p className={styles.detailNote}>
+                      {species.reflectionEn} ·{" "}
+                      <span style={{ color: "var(--text-muted)" }}>{species.reference}</span>
+                    </p>
+                    <p className={styles.honestyNote}>
+                      Symbolic botanical artwork for personal reflection — not a literal depiction
+                      of Paradise.
+                    </p>
+
+                    <form onSubmit={handleSavePersonalization} className={styles.personalFormCompact}>
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={draftName}
+                        onChange={(e) => setDraftName(e.target.value)}
+                        placeholder="Optional tree name (stored locally)"
+                        aria-label="Optional tree name"
+                        className={styles.personalInput}
+                      />
+                      <input
+                        type="text"
+                        maxLength={240}
+                        value={draftIntention}
+                        onChange={(e) => setDraftIntention(e.target.value)}
+                        placeholder="Private niyyah — never shared in Circles"
+                        aria-label="Private intention"
+                        className={styles.personalInput}
+                      />
+                      <button type="submit" className={styles.secondaryActionBtn}>
+                        Save Privately
+                      </button>
+                    </form>
+                  </div>
+                </details>
+              </div>
+            </aside>
           </div>
         </>
       ) : null}

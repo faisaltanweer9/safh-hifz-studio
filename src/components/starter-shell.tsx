@@ -245,6 +245,7 @@ export default function StarterShell() {
     }),
   );
   const [shellFocusMode, setShellFocusMode] = useState(false);
+  const [oasisInitialTab, setOasisInitialTab] = useState<string | null>(null);
   const [oasisState, setOasisState] = useState<OasisStateV3>(() => createFreshDailyState());
   const [waterPulseKey, setWaterPulseKey] = useState(0);
   const [streakDays, setStreakDays] = useState(0);
@@ -389,7 +390,12 @@ export default function StarterShell() {
 
       const searchParams = new URLSearchParams(window.location.search);
       if (window.location.pathname === "/oasis" && searchParams.get("tab") === "analytics") {
-        router.replace("/progress");
+        router.replace("/progress#quran-coverage");
+      } else if (window.location.pathname === "/oasis") {
+        const oasisTab = searchParams.get("tab");
+        if (oasisTab === "dhikr" || oasisTab === "forest" || oasisTab === "journey") {
+          setOasisInitialTab(oasisTab);
+        }
       } else if (window.location.pathname === "/") {
         const deepChapter = Number(searchParams.get("chapter"));
         const deepVerse = Number(searchParams.get("verse"));
@@ -445,8 +451,11 @@ export default function StarterShell() {
     if (route === "oasis" && typeof window !== "undefined") {
       const tabParam = new URLSearchParams(window.location.search).get("tab");
       if (tabParam === "analytics") {
-        router.replace("/progress");
+        router.replace("/progress#quran-coverage");
         return;
+      }
+      if (tabParam === "dhikr" || tabParam === "forest" || tabParam === "journey") {
+        setOasisInitialTab(tabParam);
       }
     }
     if (route !== "oasis" && route !== "exam" && route !== "hifz" && route !== "reader") {
@@ -840,6 +849,8 @@ export default function StarterShell() {
           "33 repetitions completed (+1 daily tree drop in Jannah Oasis).",
           "success",
         );
+      } else if (meta.reachedCycle) {
+        setWaterPulseKey((k) => k + 1);
       }
     });
   };
@@ -1873,16 +1884,13 @@ export default function StarterShell() {
           activeSurahTitle={activeSurahTitle}
           circleJuzCompleted={myKhatamCompletedTotal}
           fullscreen={shellFocusMode}
+          initialTab={oasisInitialTab}
           onFullscreenChange={setShellFocusMode}
           onSelectDhikrPhrase={handleSelectDhikrPhrase}
           onTapDhikr={handleTapDhikr}
           onUndoDhikr={handleUndoDhikr}
           onUpdateTodayPersonalization={handleUpdateTodayPersonalization}
           onUpdateHistoricalPersonalization={handleUpdateHistoricalPersonalization}
-          onOpenQuranAnalytics={() => {
-            setShellFocusMode(false);
-            router.push("/progress");
-          }}
           onNotice={(msg) => pushNotice(msg, "success")}
         />
       );
@@ -2065,8 +2073,7 @@ export default function StarterShell() {
                           ? "Settings"
                           : "Surah Reader";
 
-  const showFocusAction =
-    route === "hifz" || route === "oasis" || route === "exam" || route === "reader";
+  const showFocusAction = route === "hifz" || route === "reader";
 
   const handleOpenSearch = (query: string) => {
     if (query) {

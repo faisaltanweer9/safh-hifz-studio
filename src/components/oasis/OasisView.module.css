@@ -15,11 +15,11 @@
   min-height: 100dvh;
 }
 
-/* Top Section Bar: 4 Dedicated Experiences */
+/* Top Section Bar: 3 Dedicated Experiences */
 .topBar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 12px;
   flex-wrap: wrap;
 }
@@ -196,7 +196,289 @@
   background: var(--bg-hover);
 }
 
-/* Fullscreen Caption Overlay */
+/* Editorial Info & Integrated Layout for Today's Tree */
+.todayIntroRow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.stageFrameToday {
+  height: 360px;
+}
+
+.compactProgressRow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.todayMainGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.todaySideColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.sideActionBlock {
+  padding: 18px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.actionStack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.integratedDhikrCard {
+  padding: 20px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.integratedDhikrCard:focus {
+  outline: none;
+}
+
+.integratedDhikrCard:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.dhikrTopHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.quietTextBtn {
+  padding: 4px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.quietTextBtn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.dhikrPhraseBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.dhikrCounterArea {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.dhikrRingWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes dhikrTapPulseRing {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.16);
+    opacity: 0;
+  }
+}
+
+.dhikrTapRipple {
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  border: 2px solid var(--accent-primary);
+  pointer-events: none;
+  animation: dhikrTapPulseRing 320ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.dhikrControlBar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dhikrCompactStat {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.disclosureStack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.disclosureBox {
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.disclosureSummary {
+  list-style: none;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.disclosureSummary:hover {
+  background: var(--bg-hover);
+}
+
+.disclosureBody {
+  padding: 0 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 12px;
+}
+
+.personalFormCompact {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.journeySummaryThreeCol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.calendarWeekRow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.calendarWeekdayHeader {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  padding-bottom: 2px;
+}
+
+.calendarCellEmpty {
+  min-height: 36px;
+}
+
+.calendarCell {
+  min-height: 38px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.calendarCellActive {
+  border-color: var(--border-interactive);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.calendarActiveDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--accent-primary);
+  flex-shrink: 0;
+}
+
+.calendarFrozenIcon {
+  flex-shrink: 0;
+}
+
+.calendarLegend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding-top: 4px;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendSwatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--border-subtle);
+  display: inline-block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dhikrTapRipple {
+    display: none;
+  }
+}
 .fullscreenCaption {
   position: absolute;
   left: 18px;
@@ -803,27 +1085,46 @@
 @media (max-width: 767px) {
   .tabGroup {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
     overflow-x: visible;
   }
 
   .tabBtn {
     min-height: 44px;
-    padding: 0 10px;
+    padding: 0 6px;
     justify-content: center;
-    font-size: 0.82rem;
+    font-size: 0.78rem;
+    gap: 5px;
   }
 
   .stageFrame {
-    height: 330px;
+    height: 310px;
     border-radius: 12px;
+  }
+
+  .stageFrameToday {
+    height: 270px;
   }
 
   .stageFrameFullscreen {
     height: 100vh;
     height: 100dvh;
     border-radius: 0;
+  }
+
+  .todayMainGrid,
+  .journeySummaryThreeCol {
+    grid-template-columns: 1fr;
+  }
+
+  .dhikrTapTarget {
+    width: 156px;
+    height: 156px;
+  }
+
+  .dhikrCountBig {
+    font-size: 2rem;
   }
 
   .hudTop {

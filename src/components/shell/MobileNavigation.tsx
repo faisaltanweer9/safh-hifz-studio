@@ -50,6 +50,7 @@ export default function MobileNavigation({
 }: MobileNavigationProps) {
   const drawerPanelRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
 
   // Focus trap, Escape dismissal, and focus restoration
@@ -93,7 +94,11 @@ export default function MobileNavigation({
 
     if (wasOpenRef.current) {
       wasOpenRef.current = false;
-      returnFocusRef.current?.focus();
+      const target =
+        moreButtonRef.current && moreButtonRef.current.offsetParent !== null
+          ? moreButtonRef.current
+          : returnFocusRef.current;
+      target?.focus();
     }
   }, [drawerOpen, onCloseDrawer, returnFocusRef]);
 
@@ -113,6 +118,7 @@ export default function MobileNavigation({
             if (!item.href) {
               return (
                 <button
+                  ref={moreButtonRef}
                   key={item.key}
                   type="button"
                   onClick={onOpenDrawer}

@@ -42,6 +42,7 @@ interface DesktopSidebarProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
   onOpenAccountMenu: () => void;
+  tabletTriggerRef?: React.RefObject<HTMLButtonElement | null>;
   account: AccountPanelState;
   onSyncProgress: () => void;
   onRefreshSession: () => void;
@@ -83,6 +84,7 @@ export default function DesktopSidebar({
   collapsed,
   onToggleCollapse,
   onOpenAccountMenu,
+  tabletTriggerRef,
   account,
   onSyncProgress,
   onRefreshSession,
@@ -200,6 +202,7 @@ export default function DesktopSidebar({
 
       {/* Tablet collapsed trigger for full navigation drawer */}
       <button
+        ref={tabletTriggerRef}
         type="button"
         onClick={onOpenAccountMenu}
         aria-label="Open full navigation menu"

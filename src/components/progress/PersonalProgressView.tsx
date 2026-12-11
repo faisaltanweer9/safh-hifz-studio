@@ -122,7 +122,7 @@ export default function PersonalProgressView({
         <section className={p.panel} aria-label="Oasis milestones summary">
           <div className={p.panelHeader}>
             <h2 className={p.panelTitle}>Jannah Oasis History</h2>
-            <Link href="/oasis" className={p.actionBtn}>
+            <Link href="/oasis?tab=forest" className={p.actionBtn}>
               <span>Open My Forest</span>
               <ArrowRight size={14} />
             </Link>

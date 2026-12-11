@@ -154,6 +154,7 @@ export default function AppShell({
             collapsed={sidebarCollapsed}
             onToggleCollapse={handleToggleCollapse}
             onOpenAccountMenu={() => setDrawerOpen(true)}
+            tabletTriggerRef={menuTriggerRef}
             account={account}
             onSyncProgress={onSyncProgress}
             onRefreshSession={onRefreshSession}
@@ -164,13 +165,11 @@ export default function AppShell({
           {!focusMode ? (
             <AppHeader
               ref={focusTriggerRef}
-              menuTriggerRef={menuTriggerRef}
               currentSectionLabel={currentSectionLabel}
               theme={theme}
               showFocusAction={showFocusAction}
               onToggleTheme={onToggleTheme}
               onEnterFocusMode={() => setFocusMode(true)}
-              onOpenDrawer={() => setDrawerOpen(true)}
               onOpenSearch={onOpenSearch}
             />
           ) : null}

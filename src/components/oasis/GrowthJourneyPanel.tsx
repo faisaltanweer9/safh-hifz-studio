@@ -1,14 +1,13 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Copy, Download, Eye, LineChart } from "lucide-react";
+import { Copy, Download, Eye, ShieldCheck } from "lucide-react";
 
 import { renderMilestonePosterPng } from "@/lib/milestone-poster";
 import {
   formatOasisCalendarDate,
   GROWTH_CHAPTERS,
   GROWTH_STAGES,
-  OASIS_SPECIES_CATALOG,
 } from "@/lib/oasis/catalog";
 import { selectDailyCompletionHistory } from "@/lib/oasis/selectors";
 import type { OasisStateV3 } from "@/lib/oasis/types";
@@ -19,23 +18,48 @@ interface GrowthJourneyPanelProps {
   masteredAyahs: number;
   activeSurahTitle: string;
   circleJuzCompleted: number;
-  onOpenQuranAnalytics?: () => void;
   onNotice?: (message: string) => void;
 }
 
-function buildLast35Days(todayKey: string): string[] {
+interface CalendarCellModel {
+  dateKey: string;
+  dayNum: string;
+  weekdayIndex: number; // 0 = Sun .. 6 = Sat
+}
+
+const WEEKDAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+function buildCalendarWindow(todayKey: string): {
+  monthRangeLabel: string;
+  leadingEmptyCount: number;
+  days: CalendarCellModel[];
+} {
   const [y, m, d] = todayKey.split("-").map(Number);
   const anchor = new Date(y, (m || 1) - 1, d || 1);
-  const result: string[] = [];
+  const days: CalendarCellModel[] = [];
+
   for (let offset = 34; offset >= 0; offset -= 1) {
     const dt = new Date(anchor);
     dt.setDate(anchor.getDate() - offset);
     const yr = dt.getFullYear();
     const mo = String(dt.getMonth() + 1).padStart(2, "0");
     const da = String(dt.getDate()).padStart(2, "0");
-    result.push(`${yr}-${mo}-${da}`);
+    days.push({
+      dateKey: `${yr}-${mo}-${da}`,
+      dayNum: String(dt.getDate()),
+      weekdayIndex: dt.getDay(),
+    });
   }
-  return result;
+
+  const firstDate = new Date(y, (m || 1) - 1, (d || 1) - 34);
+  const firstMonth = firstDate.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const endMonth = anchor.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+
+  return {
+    monthRangeLabel: firstMonth === endMonth ? endMonth : `${firstMonth} – ${endMonth}`,
+    leadingEmptyCount: days[0]?.weekdayIndex ?? 0,
+    days,
+  };
 }
 
 export default function GrowthJourneyPanel({
@@ -43,7 +67,6 @@ export default function GrowthJourneyPanel({
   masteredAyahs,
   activeSurahTitle,
   circleJuzCompleted,
-  onOpenQuranAnalytics,
   onNotice,
 }: GrowthJourneyPanelProps) {
   const [posterBusy, setPosterBusy] = useState(false);
@@ -53,28 +76,36 @@ export default function GrowthJourneyPanel({
   const totalTrees = history.totalCompletedTrees;
   const legacyCount = history.legacyTreesCount;
 
-  const discoveredSpeciesIds = useMemo(() => {
-    const set = new Set<string>();
-    set.add(state.today.speciesId);
-    for (const tree of state.completedTrees) {
-      set.add(tree.speciesId);
-    }
-    return set;
-  }, [state.today.speciesId, state.completedTrees]);
-
   const completedDates = useMemo(() => {
     const set = new Set<string>(history.completedDates);
     if (state.today.completed) set.add(state.today.date);
     return set;
   }, [history.completedDates, state.today]);
 
+  const activeLedgerDates = useMemo(() => {
+    const set = new Set<string>();
+    for (const entry of state.activityLedger) {
+      set.add(entry.localDate);
+    }
+    if (state.today.drops > 0 || state.today.listeningSecondsToday > 0) {
+      set.add(state.today.date);
+    }
+    if (state.dhikr.todayDate === state.today.date && state.dhikr.todayCount > 0) {
+      set.add(state.today.date);
+    }
+    for (const entry of state.dhikr.history) {
+      if (entry.count > 0) set.add(entry.date);
+    }
+    return set;
+  }, [state.activityLedger, state.today, state.dhikr]);
+
   const frozenDates = useMemo(() => new Set<string>(history.frozenDates), [history.frozenDates]);
-  const calendarDays = useMemo(() => buildLast35Days(state.today.date), [state.today.date]);
+  const calendar = useMemo(() => buildCalendarWindow(state.today.date), [state.today.date]);
 
   const generatePosterBlob = async () => {
     setPosterBusy(true);
     try {
-      // Notice: never includes private customName or privateIntention on exported posters
+      // Never exposes private customName or privateIntention
       return await renderMilestonePosterPng({
         totalTrees,
         todayDrops: state.today.drops,
@@ -94,7 +125,7 @@ export default function GrowthJourneyPanel({
   const handleDownloadPoster = async () => {
     const blob = await generatePosterBlob();
     if (!blob) {
-      onNotice?.("Unable to render poster in this browser.");
+      onNotice?.("Unable to create milestone card in this browser.");
       return;
     }
     const url = URL.createObjectURL(blob);
@@ -103,7 +134,7 @@ export default function GrowthJourneyPanel({
     a.download = `safh-oasis-${state.today.date}.png`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    onNotice?.("Botanical Milestone Poster saved.");
+    onNotice?.("Milestone card saved.");
   };
 
   const handlePreviewPoster = async () => {
@@ -118,7 +149,7 @@ export default function GrowthJourneyPanel({
   };
 
   const handleCopyCaption = async () => {
-    const caption = `Safh Hifz Studio · ${totalTrees} Trees Grown · ${state.today.drops}/10 today · ${state.activityStreak.current}-day activity streak · ${masteredAyahs} ayahs mastered in ${activeSurahTitle}.`;
+    const caption = `Safh Hifz Studio · ${totalTrees} Trees Grown · ${state.today.drops}/10 drops today · ${state.activityStreak.current}-day activity streak.`;
     try {
       await navigator.clipboard.writeText(caption);
       onNotice?.("Milestone summary copied.");
@@ -129,20 +160,18 @@ export default function GrowthJourneyPanel({
 
   return (
     <div className={styles.journeyWrap}>
-      <section className={styles.journeySummaryGrid} aria-label="Sanctuary consistency metrics">
+      <section className={styles.journeySummaryThreeCol} aria-label="Consistency milestones">
+        <div className={styles.journeyMetric}>
+          <span className={styles.detailEyebrow}>Activity Streak</span>
+          <span className={styles.journeyMetricValue}>{state.activityStreak.current}d</span>
+          <span className={styles.detailNote}>Best: {state.activityStreak.longest}d</span>
+        </div>
+
         <div className={styles.journeyMetric}>
           <span className={styles.detailEyebrow}>Completed Trees</span>
           <span className={styles.journeyMetricValue}>{totalTrees}</span>
           <span className={styles.detailNote}>
-            {legacyCount > 0 ? `Includes ${legacyCount} migrated legacy` : "One day, one tree"}
-          </span>
-        </div>
-
-        <div className={styles.journeyMetric}>
-          <span className={styles.detailEyebrow}>Activity Streak</span>
-          <span className={styles.journeyMetricValue}>{state.activityStreak.current}d</span>
-          <span className={styles.detailNote}>
-            Best: {state.activityStreak.longest}d · Independent of tree count
+            {legacyCount > 0 ? `Includes ${legacyCount} from earlier grove` : "One day, one tree"}
           </span>
         </div>
 
@@ -152,88 +181,129 @@ export default function GrowthJourneyPanel({
             {state.activityStreak.freezesRemaining} left
           </span>
           <span className={styles.detailNote}>
-            {frozenDates.size} protected day{frozenDates.size === 1 ? "" : "s"} used
+            {frozenDates.size} protected {frozenDates.size === 1 ? "day" : "days"} used
           </span>
-        </div>
-
-        <div className={styles.journeyMetric}>
-          <span className={styles.detailEyebrow}>Species Discovered</span>
-          <span className={styles.journeyMetricValue}>{discoveredSpeciesIds.size} / 15</span>
-          <span className={styles.detailNote}>Botanical sanctuary catalog</span>
         </div>
       </section>
 
-      <section className={styles.treeInspector} aria-label="35-day daily tree calendar">
+      <section className={styles.treeInspector} aria-label="35-day consistency calendar">
         <div className={styles.treeInspectorTop}>
           <div>
-            <h2 className={styles.detailValue}>Daily Tree &amp; Streak Calendar (Last 35 Days)</h2>
+            <h2 className={styles.detailValue}>Growth Calendar · {calendar.monthRangeLabel}</h2>
             <p className={styles.detailNote}>
-              Green dates mark completed daily trees (10/10 drops); lavender dates mark protected
-              streak-freeze days.
+              Tracks completed daily trees, active study/remembrance days, and protected streak
+              freeze days.
               {legacyCount > 0
-                ? " Migrated legacy trees are preserved without inventing past dates."
+                ? " Earlier grove trees are preserved without inventing past calendar dates."
                 : ""}
             </p>
           </div>
-          {onOpenQuranAnalytics ? (
-            <button type="button" onClick={onOpenQuranAnalytics} className={styles.secondaryActionBtn}>
-              <LineChart size={15} strokeWidth={1.75} />
-              <span>Quran &amp; 30-Juz Heatmap</span>
-            </button>
-          ) : null}
         </div>
 
-        <div className={styles.calendarGrid}>
-          {calendarDays.map((dateKey) => {
+        <div className={styles.calendarWeekRow} aria-hidden="true">
+          {WEEKDAY_HEADERS.map((wd) => (
+            <span key={wd} className={styles.calendarWeekdayHeader}>
+              {wd}
+            </span>
+          ))}
+        </div>
+
+        <div className={styles.calendarGrid} role="grid" aria-label="Last 35 days consistency grid">
+          {Array.from({ length: calendar.leadingEmptyCount }).map((_, idx) => (
+            <div key={`pad-${idx}`} className={styles.calendarCellEmpty} aria-hidden="true" />
+          ))}
+
+          {calendar.days.map(({ dateKey, dayNum }) => {
             const done = completedDates.has(dateKey);
             const frozen = !done && frozenDates.has(dateKey);
+            const active = !done && !frozen && activeLedgerDates.has(dateKey);
             const isToday = dateKey === state.today.date;
-            const dayNum = dateKey.slice(8);
+
+            const statusLabel = done
+              ? "Tree completed"
+              : frozen
+                ? "Protected by streak freeze"
+                : active
+                  ? "Activity logged"
+                  : "No logged activity";
+
             return (
               <div
                 key={dateKey}
-                title={`${formatOasisCalendarDate(dateKey)}${
-                  done ? " — Tree Completed" : frozen ? " — Protected by Streak Freeze" : ""
-                }`}
+                role="gridcell"
+                title={`${formatOasisCalendarDate(dateKey)} — ${statusLabel}${isToday ? " (Today)" : ""}`}
+                aria-label={`${formatOasisCalendarDate(dateKey)}: ${statusLabel}${isToday ? ", Today" : ""}`}
                 className={`${styles.calendarCell} ${
-                  done ? styles.calendarCellCompleted : frozen ? styles.calendarCellFrozen : ""
+                  done
+                    ? styles.calendarCellCompleted
+                    : frozen
+                      ? styles.calendarCellFrozen
+                      : active
+                        ? styles.calendarCellActive
+                        : ""
                 } ${isToday ? styles.calendarCellToday : ""}`}
               >
-                {dayNum}
+                <span>{dayNum}</span>
+                {frozen ? (
+                  <ShieldCheck size={10} className={styles.calendarFrozenIcon} aria-hidden="true" />
+                ) : active ? (
+                  <span className={styles.calendarActiveDot} aria-hidden="true" />
+                ) : null}
               </div>
             );
           })}
         </div>
-      </section>
 
-      <section className={styles.treeInspector} aria-label="Botanical chapters and 11 growth stages">
-        <h2 className={styles.detailValue}>Growth Chapters &amp; 11 Daily Stages</h2>
-        <p className={styles.detailNote}>
-          Each day&apos;s seed unfolds through ten botanical stages while remaining within its own
-          species family.
-        </p>
-        <div className={styles.chapterGrid}>
-          {GROWTH_CHAPTERS.map((chapter) => (
-            <div key={chapter.id} className={styles.speciesCard}>
-              <span className={styles.detailEyebrow}>{chapter.rangeLabel}</span>
-              <strong className={styles.detailValue}>{chapter.title}</strong>
-              <span className={styles.detailNote}>
-                {GROWTH_STAGES.filter((s) => s.chapterId === chapter.id)
-                  .map((s) => `${s.stage}. ${s.nameEn}`)
-                  .join(" · ")}
-              </span>
-            </div>
-          ))}
+        <div className={styles.calendarLegend} aria-label="Calendar key">
+          <span className={styles.legendItem}>
+            <span className={`${styles.legendSwatch} ${styles.calendarCellCompleted}`} />
+            Tree Completed (10/10)
+          </span>
+          <span className={styles.legendItem}>
+            <span className={`${styles.legendSwatch} ${styles.calendarCellActive}`} />
+            Active Day
+          </span>
+          <span className={styles.legendItem}>
+            <span className={`${styles.legendSwatch} ${styles.calendarCellFrozen}`} />
+            Streak Freeze Used
+          </span>
         </div>
       </section>
 
-      <section className={styles.treeInspector} aria-label="Botanical milestone poster">
+      <details className={styles.disclosureBox}>
+        <summary className={styles.disclosureSummary}>
+          <span>How Daily Growth Stages Work</span>
+          <span className={styles.detailNote}>Seed to Fully Grown (0–10)</span>
+        </summary>
+        <div className={styles.disclosureBody}>
+          <p className={styles.detailNote}>
+            Each calendar day begins with one seed assigned a single botanical species. As you reach
+            up to 10 drops through Quran study, revision, listening, or Dhikr, it unfolds cleanly
+            across ten growth stages without changing species.
+          </p>
+          <div className={styles.chapterGrid}>
+            {GROWTH_CHAPTERS.map((chapter) => (
+              <div key={chapter.id} className={styles.speciesCard}>
+                <span className={styles.detailEyebrow}>{chapter.rangeLabel}</span>
+                <strong className={styles.detailValue}>{chapter.title}</strong>
+                <span className={styles.detailNote}>
+                  {GROWTH_STAGES.filter((s) => s.chapterId === chapter.id)
+                    .map((s) => `${s.stage}. ${s.nameEn}`)
+                    .join(" · ")}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </details>
+
+      <section className={styles.treeInspector} aria-label="Shareable milestone card">
         <div className={styles.treeInspectorTop}>
           <div>
-            <h2 className={styles.detailValue}>Botanical Milestone Poster (1080×1350)</h2>
+            <h2 className={styles.detailValue}>Shareable Milestone Card</h2>
             <p className={styles.detailNote}>
-              Share your real sanctuary tree, growth stage, Hifz progress, and Khatam count (never
-              includes private intentions).
+              Save or preview an image of your consistency milestone. Private intentions stay on
+              this device and are never included.
             </p>
           </div>
         </div>
@@ -245,8 +315,8 @@ export default function GrowthJourneyPanel({
             onClick={() => void handleDownloadPoster()}
             className={styles.primaryActionLink}
           >
-            <Download size={16} strokeWidth={1.75} />
-            <span>{posterBusy ? "Rendering..." : "Download Poster (PNG)"}</span>
+            <Download size={15} strokeWidth={1.75} />
+            <span>{posterBusy ? "Preparing..." : "Save Milestone Card"}</span>
           </button>
           <button
             type="button"
@@ -254,11 +324,15 @@ export default function GrowthJourneyPanel({
             onClick={() => void handlePreviewPoster()}
             className={styles.secondaryActionBtn}
           >
-            <Eye size={16} strokeWidth={1.75} />
-            <span>{previewUrl ? "Hide Preview" : "Preview Poster"}</span>
+            <Eye size={15} strokeWidth={1.75} />
+            <span>{previewUrl ? "Hide Preview" : "Preview Card"}</span>
           </button>
-          <button type="button" onClick={() => void handleCopyCaption()} className={styles.secondaryActionBtn}>
-            <Copy size={16} strokeWidth={1.75} />
+          <button
+            type="button"
+            onClick={() => void handleCopyCaption()}
+            className={styles.secondaryActionBtn}
+          >
+            <Copy size={15} strokeWidth={1.75} />
             <span>Copy Summary</span>
           </button>
         </div>
@@ -267,34 +341,10 @@ export default function GrowthJourneyPanel({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={previewUrl}
-            alt="Generated Safh Oasis milestone poster"
+            alt="Generated Safh milestone summary card"
             className={styles.posterModalPreview}
           />
         ) : null}
-      </section>
-
-      <section className={styles.treeInspector} aria-label="15 Botanical Species Catalog">
-        <h2 className={styles.detailValue}>Botanical Species ({discoveredSpeciesIds.size} of 15)</h2>
-        <div className={styles.speciesGrid}>
-          {OASIS_SPECIES_CATALOG.map((species) => {
-            const discovered = discoveredSpeciesIds.has(species.id);
-            return (
-              <div
-                key={species.id}
-                className={`${styles.speciesCard} ${discovered ? "" : styles.speciesCardLocked}`}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                  <strong className={styles.detailValue}>{species.nameEn}</strong>
-                  <span lang="ar" dir="rtl" className={styles.detailNote}>
-                    {species.nameAr}
-                  </span>
-                </div>
-                <span className={styles.detailNote}>{species.reflectionEn}</span>
-                <span className={styles.detailEyebrow}>{species.reference}</span>
-              </div>
-            );
-          })}
-        </div>
       </section>
     </div>
   );

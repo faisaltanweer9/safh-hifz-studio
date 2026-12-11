@@ -15,7 +15,10 @@ import {
 } from "lucide-react";
 
 import JannahForestCanvas from "@/components/oasis/JannahForestCanvas";
-import { formatOasisCalendarDate } from "@/lib/oasis/catalog";
+import {
+  formatOasisCalendarDate,
+  OASIS_SPECIES_CATALOG,
+} from "@/lib/oasis/catalog";
 import { selectHistoricalForest } from "@/lib/oasis/selectors";
 import type {
   OasisContributions,
@@ -43,11 +46,11 @@ function formatContributionTags(c: OasisContributions): string[] {
   if (c.revision > 0) tags.push(`Revision +${c.revision}`);
   if (c.exam > 0) tags.push(`Memory Lab +${c.exam}`);
   if (c.listen_ayah > 0) tags.push(`Ayah Listen +${c.listen_ayah}`);
-  if (c.listen_duration > 0) tags.push(`2m Audio +${c.listen_duration}`);
+  if (c.listen_duration > 0) tags.push(`Audio Duration +${c.listen_duration}`);
   if (c.hadith > 0) tags.push(`Hadith +${c.hadith}`);
   if (c.dhikr > 0) tags.push(`Dhikr +${c.dhikr}`);
   if (c.khatam > 0) tags.push(`Khatam +${c.khatam}`);
-  if (c.legacy > 0) tags.push(`Legacy +${c.legacy}`);
+  if (c.legacy > 0) tags.push(`Earlier Grove +${c.legacy}`);
   return tags;
 }
 
@@ -73,8 +76,18 @@ export default function MyForestPanel({
   );
   const [revealIntentionTreeId, setRevealIntentionTreeId] = useState<string | null>(null);
   const [editingTreeId, setEditingTreeId] = useState<string | null>(null);
+  const [showCatalog, setShowCatalog] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [draftIntention, setDraftIntention] = useState("");
+
+  const discoveredSpeciesIds = useMemo(() => {
+    const set = new Set<string>();
+    set.add(state.today.speciesId);
+    for (const tree of state.completedTrees) {
+      set.add(tree.speciesId);
+    }
+    return set;
+  }, [state.today.speciesId, state.completedTrees]);
 
   const safeSelected =
     forestSlots.length === 0
@@ -91,24 +104,68 @@ export default function MyForestPanel({
     setFocusRequest((prev) => ({ key: (prev?.key ?? 0) + 1, slotIndex: bounded }));
   };
 
+  const catalogDisclosure = (
+    <div className={styles.disclosureStack}>
+      <details
+        className={styles.disclosureBox}
+        open={showCatalog}
+        onToggle={(e) => setShowCatalog((e.currentTarget as HTMLDetailsElement).open)}
+      >
+        <summary className={styles.disclosureSummary}>
+          <span>Botanical Collection ({discoveredSpeciesIds.size} of 15 species)</span>
+          <span className={styles.detailNote}>Optional guide</span>
+        </summary>
+        <div className={styles.disclosureBody}>
+          <p className={styles.honestyNote}>
+            Symbolic botanical artwork for personal reflection — not a literal depiction of
+            Paradise. A completed daily tree retains its assigned species permanently.
+          </p>
+          <div className={styles.speciesGrid}>
+            {OASIS_SPECIES_CATALOG.map((species) => {
+              const discovered = discoveredSpeciesIds.has(species.id);
+              return (
+                <div
+                  key={species.id}
+                  className={`${styles.speciesCard} ${discovered ? "" : styles.speciesCardLocked}`}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                    <strong className={styles.detailValue}>{species.nameEn}</strong>
+                    <span lang="ar" dir="rtl" className={styles.detailNote}>
+                      {species.nameAr}
+                    </span>
+                  </div>
+                  <span className={styles.detailNote}>{species.reflectionEn}</span>
+                  <span className={styles.detailEyebrow}>{species.reference}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </details>
+    </div>
+  );
+
   if (historicalTrees.length === 0) {
     return (
-      <div className={styles.emptyForestCard}>
-        <Trees size={28} strokeWidth={1.6} style={{ color: "var(--accent-primary)" }} />
-        <h2 className={styles.editorialHeading}>Your Forest Begins Tomorrow</h2>
-        <p className={styles.detailNote} style={{ maxWidth: "46ch" }}>
-          My Forest holds completed daily trees from previous calendar days. Reach{" "}
-          <strong>10/10 drops</strong> on Today&apos;s Tree today, and tomorrow it will stand
-          permanently beside the riverbank here.
-        </p>
-        {state.today.completed ? (
-          <span className={styles.treeMetaTag}>
-            Today&apos;s completed tree enters your Forest at midnight
-          </span>
-        ) : null}
-        <button type="button" onClick={onBackToToday} className={styles.primaryActionLink}>
-          <span>View Today&apos;s Tree</span>
-        </button>
+      <div className={styles.todayBody}>
+        <div className={styles.emptyForestCard}>
+          <Trees size={28} strokeWidth={1.6} style={{ color: "var(--accent-primary)" }} />
+          <h2 className={styles.editorialHeading}>
+            {state.today.completed
+              ? "Today's Tree Is Ready for Your Forest"
+              : "Your Forest Grows One Completed Day at a Time"}
+          </h2>
+          <p className={styles.detailNote} style={{ maxWidth: "48ch" }}>
+            {state.today.completed
+              ? "You reached 10/10 daily drops today. At midnight, today's completed tree enters My Forest permanently while a fresh daily seed begins."
+              : "My Forest preserves completed trees from previous calendar days. Reach 10/10 drops on Today's Tree through Quran study, revision, or remembrance to plant your first permanent tree."}
+          </p>
+          <button type="button" onClick={onBackToToday} className={styles.primaryActionLink}>
+            <span>Go to Today&apos;s Tree</span>
+          </button>
+        </div>
+
+        {catalogDisclosure}
       </div>
     );
   }
@@ -152,7 +209,11 @@ export default function MyForestPanel({
               className={styles.hudActionBtn}
               aria-label={fullscreen ? "Exit fullscreen forest (Escape)" : "Enter fullscreen forest"}
             >
-              {fullscreen ? <Minimize2 size={15} strokeWidth={1.75} /> : <Maximize2 size={15} strokeWidth={1.75} />}
+              {fullscreen ? (
+                <Minimize2 size={15} strokeWidth={1.75} />
+              ) : (
+                <Maximize2 size={15} strokeWidth={1.75} />
+              )}
               <span className={!fullscreen ? styles.hudBtnTextCompact : undefined}>
                 {fullscreen ? "Exit Fullscreen" : "Fullscreen"}
               </span>
@@ -180,8 +241,8 @@ export default function MyForestPanel({
               <span className={styles.fullscreenSub}>
                 {activeSlot.completionDate
                   ? formatOasisCalendarDate(activeSlot.completionDate)
-                  : "Legacy Grove"}{" "}
-                · {historicalTrees.length} historical trees
+                  : "Earlier Grove"}{" "}
+                · {historicalTrees.length} completed trees
               </span>
             </div>
           </div>
@@ -230,8 +291,7 @@ export default function MyForestPanel({
             <div className={styles.treeInspectorTop}>
               <div>
                 <p className={styles.dateLabel}>
-                  Tree #{safeSelected + 1} of {historicalTrees.length} historical trees ·{" "}
-                  <span style={{ opacity: 0.75 }}>{activeSlot.treeId}</span>
+                  Tree #{safeSelected + 1} of {historicalTrees.length} completed trees
                 </p>
                 <h2 className={styles.editorialHeading}>
                   <span>
@@ -247,13 +307,13 @@ export default function MyForestPanel({
 
               <span className={styles.treeMetaTag}>
                 {activeSlot.isLegacy || !activeSlot.completionDate
-                  ? "Legacy Grove · Completed"
-                  : `Completed ${formatOasisCalendarDate(activeSlot.completionDate)}`}
+                  ? "Earlier Grove"
+                  : formatOasisCalendarDate(activeSlot.completionDate)}
               </span>
             </div>
 
             <p className={styles.detailNote}>
-              {activeSlot.species.reflectionEn} —{" "}
+              {activeSlot.species.reflectionEn} ·{" "}
               <span style={{ color: "var(--text-muted)" }}>{activeSlot.species.reference}</span>
             </p>
 
@@ -269,14 +329,24 @@ export default function MyForestPanel({
 
             <div className={styles.editorialRule} />
 
-            {/* Private-by-default intention never exposed unrequested */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-              <span className={styles.detailEyebrow} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                flexWrap: "wrap",
+              }}
+            >
+              <span
+                className={styles.detailEyebrow}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+              >
                 <Lock size={12} />
                 {activeSlot.privateIntention
                   ? isRevealed
                     ? `Private intention: "${activeSlot.privateIntention}"`
-                    : "Private intention hidden by default"
+                    : "Private intention hidden"
                   : "No private intention saved"}
               </span>
               <div className={styles.actionRow}>
@@ -288,7 +358,7 @@ export default function MyForestPanel({
                       setRevealIntentionTreeId(isRevealed ? null : activeSlot.treeId)
                     }
                   >
-                    {isRevealed ? "Hide Intention" : "Reveal Intention"}
+                    {isRevealed ? "Hide" : "Reveal"}
                   </button>
                 ) : null}
                 <button
@@ -341,6 +411,8 @@ export default function MyForestPanel({
               </form>
             ) : null}
           </section>
+
+          {catalogDisclosure}
         </>
       ) : null}
     </div>

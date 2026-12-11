@@ -484,10 +484,18 @@ export default function RevisionWorkspace({
           </p>
         </div>
 
-        <Link href="/settings" className={r.secondaryBtn}>
-          <SlidersHorizontal size={15} />
-          <span>Sabqi {revPrefs.sabqiWindowDays}d · Manzil {revPrefs.manzilMinIntervalDays}d+</span>
-        </Link>
+        <div className={r.controlRow}>
+          <Link href="/progress#quran-coverage" className={r.secondaryBtn}>
+            <span>Quran Coverage</span>
+          </Link>
+          <Link href="/exam" className={r.secondaryBtn}>
+            <span>Memory Lab</span>
+          </Link>
+          <Link href="/settings" className={r.secondaryBtn}>
+            <SlidersHorizontal size={15} />
+            <span>Sabqi {revPrefs.sabqiWindowDays}d · Manzil {revPrefs.manzilMinIntervalDays}d+</span>
+          </Link>
+        </div>
       </header>
 
       {/* Queue Overview Strip */}
@@ -578,6 +586,12 @@ export default function RevisionWorkspace({
               >
                 <span>Open Surah in Hifz Studio</span>
               </button>
+              <Link href="/exam" className={r.secondaryBtn}>
+                <span>Test in Memory Lab</span>
+              </Link>
+              <Link href="/progress#quran-coverage" className={r.secondaryBtn}>
+                <span>View Coverage</span>
+              </Link>
             </div>
           </section>
         ) : (

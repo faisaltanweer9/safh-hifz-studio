@@ -59,9 +59,9 @@ export const DHIKR_PHRASES: DhikrPhraseOption[] = [
     meaningEn: "Glory and praise be to Allah.",
     purposeEn: "Daily glorification and quiet gratitude before or after memorisation.",
     virtueSummary:
-      "Reported in Sahih al-Bukhari (6405) among the most beloved words of daily remembrance.",
-    recommendedReps: 33,
-    sourceNote: "Sahih al-Bukhari 6405 • 33-cycle tasbih",
+      "Mentioned in Sahih al-Bukhari (6405) with 100 daily repetitions; Safh uses a 33-tap pacing cycle strictly for app watering.",
+    recommendedReps: null,
+    sourceNote: "Sahih al-Bukhari 6405 (no 33-count rule)",
   },
   {
     id: "subhanallah_alazim",
@@ -70,9 +70,9 @@ export const DHIKR_PHRASES: DhikrPhraseOption[] = [
     meaningEn: "Glory be to Allah the Supreme, and praise Him.",
     purposeEn: "Pausing to glorify Allah with humility during study intervals.",
     virtueSummary:
-      "Reported in Jami` at-Tirmidhi (3464) mentioning a date palm planted for those who recite it.",
-    recommendedReps: 33,
-    sourceNote: "Jami` at-Tirmidhi 3464 • Botanical Ajwa reflection",
+      "Reported in Jami` at-Tirmidhi (3464) without specifying a fixed 33-repetition count.",
+    recommendedReps: null,
+    sourceNote: "Jami` at-Tirmidhi 3464",
   },
   {
     id: "astaghfirullah",
@@ -81,9 +81,9 @@ export const DHIKR_PHRASES: DhikrPhraseOption[] = [
     meaningEn: "I seek forgiveness from Allah, the Supreme.",
     purposeEn: "Seeking renewal of heart and clarity after slips or lapses in routine.",
     virtueSummary:
-      "Established prophetic practice of regular istighfar throughout the day.",
-    recommendedReps: 33,
-    sourceNote: "Authentic istighfar • Personal 33-cycle count",
+      "Established Prophetic remembrance (istighfar) encouraged abundantly without a specific 33-count rule.",
+    recommendedReps: null,
+    sourceNote: "General Sunnah istighfar",
   },
   {
     id: "alhamdulillah_allahu_akbar",
@@ -92,9 +92,9 @@ export const DHIKR_PHRASES: DhikrPhraseOption[] = [
     meaningEn: "Glory, praise, oneness, and greatness belong to Allah.",
     purposeEn: "Comprehensive remembrance uniting tasbih, tahmid, tahlil, and takbir.",
     virtueSummary:
-      "Reported in Jami` at-Tirmidhi (3462) describing these phrases as plantings of Paradise.",
-    recommendedReps: 33,
-    sourceNote: "Jami` at-Tirmidhi 3462 • Seedlings of Tasbih",
+      "Reported in Jami` at-Tirmidhi (3462) without a 33-repetition specification.",
+    recommendedReps: null,
+    sourceNote: "Jami` at-Tirmidhi 3462",
   },
 ];
 

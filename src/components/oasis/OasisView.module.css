@@ -1183,13 +1183,25 @@
   }
 
   .envBtn {
-    padding: 0 6px;
-    font-size: 0.7rem;
+    padding: 0 5px;
+    font-size: 0.68rem;
     gap: 3px;
   }
 
   .hudActionBtn {
     min-width: 36px;
     padding: 0 7px;
+  }
+
+  .tabBtn {
+    font-size: 0.73rem;
+    padding: 0 4px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 345px) {
+  .tabBadge {
+    display: none;
   }
 }

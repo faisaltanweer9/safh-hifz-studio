@@ -2105,6 +2105,7 @@ export default function StarterShell() {
       onRefreshSession={() => void refreshUserSession()}
       onOpenSearch={handleOpenSearch}
       focusMode={shellFocusMode}
+      hasBottomDock={route === "hifz" || route === "reader"}
       showFocusAction={showFocusAction}
       wideFocusMode={route === "oasis"}
       suppressFocusTopBar={route === "exam" || route === "oasis"}

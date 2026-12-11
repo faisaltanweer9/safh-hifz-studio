@@ -1544,12 +1544,12 @@
 @media (max-width: 767px) {
   .studioRoot {
     min-height: auto;
-    padding-bottom: 148px;
+    padding-bottom: 12px;
     gap: 8px;
   }
 
   .studioRootQuiet {
-    padding-bottom: 84px;
+    padding-bottom: 92px;
   }
 
   .studioHeader {
@@ -1678,9 +1678,9 @@
   }
 
   .audioDock {
-    min-height: 58px;
-    padding: 6px 14px 8px;
-    gap: 4px;
+    min-height: 54px;
+    padding: 4px 12px 6px;
+    gap: 3px;
   }
 
   .audioDesktopExtra {
@@ -1704,6 +1704,21 @@
   .sheetContainer .inspectorBody {
     padding-left: 16px;
     padding-right: 16px;
+  }
+}
+
+@media (max-width: 380px) {
+  .selectCompact {
+    min-width: 104px;
+    flex: 1 1 110px;
+  }
+
+  .gradeChoicesGrid {
+    gap: 6px;
+  }
+
+  .gradeChoiceCard {
+    padding: 8px 10px;
   }
 }
 

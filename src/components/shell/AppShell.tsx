@@ -23,6 +23,7 @@ interface AppShellProps {
   onOpenSearch: (query: string) => void;
   focusMode?: boolean;
   wideFocusMode?: boolean;
+  hasBottomDock?: boolean;
   showFocusAction?: boolean;
   suppressFocusTopBar?: boolean;
   onFocusModeChange?: (next: boolean) => void;
@@ -43,6 +44,7 @@ export default function AppShell({
   onOpenSearch,
   focusMode: controlledFocusMode,
   wideFocusMode = false,
+  hasBottomDock = false,
   showFocusAction = false,
   suppressFocusTopBar = false,
   onFocusModeChange,
@@ -176,6 +178,8 @@ export default function AppShell({
 
           <main
             className={`${shellStyles.mainContainer} ${
+              !focusMode && hasBottomDock ? shellStyles.mainContainerWithDock : ""
+            } ${
               focusMode
                 ? wideFocusMode
                   ? shellStyles.mainContainerFocusWide

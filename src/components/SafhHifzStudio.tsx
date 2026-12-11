@@ -2048,25 +2048,17 @@ export default function SafhHifzStudio({
                               <div className={s.recallPromptText}>
                                 <strong>
                                   {recallLevel === "first-words"
-                                    ? "Recite continuation from memory"
+                                    ? "First Words · Recite continuation from memory"
                                     : recallLevel === "blur"
-                                      ? "Ayah masked for recall"
-                                      : "Blindfold recall"}
+                                      ? "Masked · Recite the hidden words from memory"
+                                      : "Full Recall · Recite from memory"}
                                 </strong>
-                                <span>Revealing records assisted recall.</span>
+                                <span>
+                                  {recallLevel === "blindfold"
+                                    ? "No answer shown — tap Reveal & Compare below when finished reciting."
+                                    : "Opening cues active — tap Reveal & Compare below when finished."}
+                                </span>
                               </div>
-                              <button
-                                type="button"
-                                className={s.secondaryBtn}
-                                aria-label={`Reveal hidden ayah ${verse.verseKey}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleRevealVerse(verse.verseKey);
-                                }}
-                              >
-                                <Eye size={14} />
-                                Reveal
-                              </button>
                             </div>
                           ) : null}
                         </div>

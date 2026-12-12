@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { RotateCcw, Sparkles } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { RotateCcw } from "lucide-react";
 
 import {
   DHIKR_PHRASES,
@@ -15,186 +15,144 @@ interface DhikrPanelProps {
   dhikr: OasisDhikrState;
   todayCompletedDrops: number;
   todayCompleted: boolean;
-  embedded?: boolean;
+  todayDate: string;
   onSelectPhrase: (phraseId: string) => void;
-  onTapDhikr: () => void;
-  onUndoDhikr: () => void;
+  onTap: () => void;
+  onUndo: () => void;
 }
 
 export default function DhikrPanel({
   dhikr,
   todayCompletedDrops,
   todayCompleted,
-  embedded = true,
+  todayDate,
   onSelectPhrase,
-  onTapDhikr,
-  onUndoDhikr,
+  onTap,
+  onUndo,
 }: DhikrPanelProps) {
-  const [showTranslation, setShowTranslation] = useState(true);
-  const [tapPulseTick, setTapPulseTick] = useState(0);
+  const [tapPulse, setTapPulse] = useState(0);
+  const [showInfo, setShowInfo] = useState(false);
 
   const activePhrase =
     DHIKR_PHRASES.find((p) => p.id === dhikr.selectedPhraseId) ?? DHIKR_PHRASES[0]!;
 
+  const historyForPhrase =
+    dhikr.todayDate === todayDate
+      ? dhikr.history.find((h) => h.date === todayDate && h.phraseId === activePhrase.id)?.count ?? 0
+      : 0;
+  const phraseTodayCount =
+    dhikr.todayDate === todayDate
+      ? (dhikr.countsByPhrase?.[activePhrase.id] ?? historyForPhrase)
+      : 0;
+
   const remainingToDrop = OASIS_DHIKR_REPS_PER_DROP - dhikr.currentCycleTaps;
-  const pct = Math.min(
+  const cyclePercent = Math.min(
     100,
     Math.round((dhikr.currentCycleTaps / OASIS_DHIKR_REPS_PER_DROP) * 100),
   );
-  const completedCyclesToday = Math.floor(dhikr.todayCount / OASIS_DHIKR_REPS_PER_DROP);
-  const recentHistory = [...dhikr.history]
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 7);
 
-  const handleTap = () => {
-    setTapPulseTick((prev) => prev + 1);
-    onTapDhikr();
+  useEffect(() => {
+    if (tapPulse === 0) return;
+    const t = window.setTimeout(() => setTapPulse(0), 280);
+    return () => window.clearTimeout(t);
+  }, [tapPulse]);
+
+  const handleTriggerTap = () => {
+    setTapPulse((prev) => prev + 1);
+    onTap();
   };
 
   return (
     <section
       id="oasis-dhikr-section"
-      tabIndex={-1}
-      className={embedded ? styles.integratedDhikrCard : styles.dhikrCard}
-      aria-label="Integrated Dhikr remembrance and watering counter"
+      className={styles.integratedDhikrCard}
+      aria-label="Compact daily Dhikr counter"
     >
       <div className={styles.dhikrTopHeader}>
-        <div>
-          <span className={styles.detailEyebrow}>Remembrance &amp; Watering</span>
-          <p className={styles.detailNote}>
-            App pacing cycle: {OASIS_DHIKR_REPS_PER_DROP} taps waters Today&apos;s Tree (+1 drop)
-          </p>
+        <div className={styles.dhikrHeaderTitleRow}>
+          <span className={styles.detailEyebrow}>Daily Dhikr</span>
+          <button
+            type="button"
+            onClick={() => setShowInfo((prev) => !prev)}
+            className={styles.quietTextBtn}
+            aria-expanded={showInfo}
+          >
+            {showInfo ? "Hide source" : "Source"}
+          </button>
         </div>
+
+        <label htmlFor="dhikr-phrase-select" className={styles.srOnly}>
+          Choose Dhikr phrase
+        </label>
+        <select
+          id="dhikr-phrase-select"
+          value={activePhrase.id}
+          onChange={(e) => onSelectPhrase(e.target.value)}
+          className={styles.dhikrSelect}
+          aria-label="Choose Dhikr phrase"
+        >
+          {DHIKR_PHRASES.map((phrase) => (
+            <option key={phrase.id} value={phrase.id}>
+              {phrase.transliteration}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {showInfo ? (
+        <div className={styles.honestyNote} style={{ marginTop: 0 }}>
+          {activePhrase.sourceNote} · App goal cadence: {OASIS_DHIKR_REPS_PER_DROP} taps = +1 daily
+          drop toward Today&apos;s Tree (up to {OASIS_DAILY_TARGET_DROPS}/day).
+        </div>
+      ) : null}
+
+      <div className={styles.dhikrCompactPhraseRow}>
+        <p className={styles.dhikrArabicCompact} lang="ar" dir="rtl">
+          {activePhrase.arabic}
+        </p>
+        <p className={styles.dhikrMeaningCompact}>
+          <strong>{activePhrase.transliteration}</strong> · {activePhrase.meaningEn}
+        </p>
+      </div>
+
+      <div className={styles.dhikrActionRow}>
+        <button
+          type="button"
+          onClick={handleTriggerTap}
+          className={styles.dhikrCompactTapBtn}
+          aria-label={`Count ${activePhrase.transliteration}. Phrase count today: ${phraseTodayCount}. Cycle progress ${dhikr.currentCycleTaps} of ${OASIS_DHIKR_REPS_PER_DROP}.`}
+        >
+          <span className={styles.dhikrTapBtnLeft}>
+            <span className={styles.dhikrTapBtnTitle}>Count Remembrance</span>
+            <span className={styles.dhikrTapBtnSub}>
+              {todayCompleted
+                ? `Tree complete (${OASIS_DAILY_TARGET_DROPS}/${OASIS_DAILY_TARGET_DROPS}) · stays open anytime`
+                : `${remainingToDrop} tap${remainingToDrop === 1 ? "" : "s"} to +1 drop (${todayCompletedDrops}/${OASIS_DAILY_TARGET_DROPS})`}
+            </span>
+          </span>
+          <span className={styles.dhikrTapCountBadge} data-pulsed={tapPulse > 0 ? "true" : "false"}>
+            <span className={styles.dhikrTapCountNum}>{phraseTodayCount}</span>
+            <span className={styles.dhikrTapCountCycle}>
+              {dhikr.currentCycleTaps}/{OASIS_DHIKR_REPS_PER_DROP}
+            </span>
+          </span>
+        </button>
 
         <button
           type="button"
-          onClick={() => setShowTranslation((v) => !v)}
-          className={styles.quietTextBtn}
-          aria-pressed={showTranslation}
+          onClick={onUndo}
+          disabled={!dhikr.undoAvailable || dhikr.totalRepetitions === 0}
+          className={styles.dhikrUndoCompactBtn}
+          aria-label="Undo last Dhikr tap"
+          title="Undo last tap"
         >
-          {showTranslation ? "Hide translation" : "Show translation"}
+          <RotateCcw size={15} strokeWidth={1.75} />
+          <span>Undo</span>
         </button>
       </div>
 
-      <div className={styles.phraseTabs} role="tablist" aria-label="Remembrance phrases">
-        {DHIKR_PHRASES.map((phrase) => {
-          const active = phrase.id === activePhrase.id;
-          return (
-            <button
-              key={phrase.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onSelectPhrase(phrase.id)}
-              className={`${styles.phraseBtn} ${active ? styles.phraseBtnActive : ""}`}
-            >
-              {phrase.transliteration}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className={styles.dhikrPhraseBlock}>
-        <p className={styles.dhikrArabic} lang="ar" dir="rtl">
-          {activePhrase.arabic}
-        </p>
-        <p className={styles.dhikrTranslit}>{activePhrase.transliteration}</p>
-        {showTranslation ? <p className={styles.dhikrMeaning}>{activePhrase.meaningEn}</p> : null}
-      </div>
-
-      <div className={styles.dhikrCounterArea}>
-        <div className={styles.dhikrRingWrap}>
-          {tapPulseTick > 0 ? (
-            <span
-              key={tapPulseTick}
-              aria-hidden="true"
-              className={styles.dhikrTapRipple}
-            />
-          ) : null}
-          <button
-            type="button"
-            onClick={handleTap}
-            className={styles.dhikrTapTarget}
-            aria-label={`Tap to record ${activePhrase.transliteration} (${dhikr.currentCycleTaps} of ${OASIS_DHIKR_REPS_PER_DROP} in current cycle)`}
-          >
-            <span className={styles.dhikrCountBig}>
-              {dhikr.currentCycleTaps} / {OASIS_DHIKR_REPS_PER_DROP}
-            </span>
-            <span className={styles.dhikrCountSub}>Tap to record</span>
-          </button>
-        </div>
-
-        <div className={styles.progressTrack} style={{ maxWidth: 280 }}>
-          <div className={styles.progressFill} style={{ width: `${pct}%` }} />
-        </div>
-
-        <p className={styles.detailNote} aria-live="polite">
-          {todayCompleted
-            ? `Daily tree is complete (${OASIS_DAILY_TARGET_DROPS}/${OASIS_DAILY_TARGET_DROPS} drops). Remembrance continues to be recorded.`
-            : `${remainingToDrop} more ${
-                remainingToDrop === 1 ? "tap" : "taps"
-              } in this app cycle to water +1 drop (${todayCompletedDrops}/${OASIS_DAILY_TARGET_DROPS} today).`}
-        </p>
-
-        <div className={styles.dhikrControlBar}>
-          <button
-            type="button"
-            onClick={onUndoDhikr}
-            disabled={!dhikr.undoAvailable || dhikr.totalRepetitions <= 0}
-            className={styles.secondaryActionBtn}
-          >
-            <RotateCcw size={14} strokeWidth={1.75} />
-            <span>Undo</span>
-          </button>
-          <span className={styles.dhikrCompactStat}>
-            {completedCyclesToday} {completedCyclesToday === 1 ? "cycle" : "cycles"} ·{" "}
-            {dhikr.todayCount} today · {dhikr.totalRepetitions} total
-          </span>
-        </div>
-      </div>
-
-      <div className={styles.disclosureStack}>
-        <details className={styles.disclosureBox}>
-          <summary className={styles.disclosureSummary}>
-            <span>Source &amp; Reference</span>
-            <span className={styles.detailNote}>{activePhrase.sourceNote}</span>
-          </summary>
-          <div className={styles.disclosureBody}>
-            <p className={styles.detailNote}>
-              <strong>Reflection:</strong> {activePhrase.purposeEn}
-            </p>
-            <p className={styles.detailNote}>{activePhrase.virtueSummary}</p>
-            <p className={styles.honestyNote}>
-              <Sparkles
-                size={12}
-                strokeWidth={1.75}
-                style={{ display: "inline", verticalAlign: "-2px", marginRight: 5 }}
-              />
-              Digital counts are app-defined consistency tools and do not verify worship. The
-              33-tap rhythm is Safh&apos;s watering cycle rather than a source-mandated repetition
-              rule for these phrases.
-            </p>
-          </div>
-        </details>
-
-        {recentHistory.length > 0 ? (
-          <details className={styles.disclosureBox}>
-            <summary className={styles.disclosureSummary}>
-              <span>Recent Dhikr History</span>
-              <span className={styles.detailNote}>Last {recentHistory.length} entries</span>
-            </summary>
-            <div className={styles.disclosureBody}>
-              {recentHistory.map((entry) => (
-                <div key={`${entry.date}-${entry.phraseId}`} className={styles.dhikrHistoryRow}>
-                  <span>{entry.date}</span>
-                  <span>
-                    {entry.count} taps ({entry.cyclesCompleted} cycles)
-                  </span>
-                </div>
-              ))}
-            </div>
-          </details>
-        ) : null}
+      <div className={styles.progressTrack} aria-hidden="true">
+        <div className={styles.progressFill} style={{ width: `${cyclePercent}%` }} />
       </div>
     </section>
   );

@@ -70,10 +70,10 @@ import {
   commitOasisMutation,
   createFreshDailyState,
   loadOrMigrateOasisState,
+  recordAyahEngagement,
   recordDhikrRepetition,
   recordHadithRead,
   recordListeningProgress,
-  recordStudiedAyahProgress,
   rolloverIfNewDay,
   subscribeOasisCrossTab,
   undoLastDhikrRepetition,
@@ -83,7 +83,6 @@ import {
 import {
   buildExamSessionEventId,
   buildHifzSessionEventId,
-  buildRevisionBatchEventId,
   type RewardEventInput,
 } from "@/lib/oasis/reward-policy";
 import { selectTodayActivity } from "@/lib/oasis/selectors";
@@ -1168,11 +1167,9 @@ export default function StarterShell() {
       if (meta.awardedDrops > 0) {
         setWaterPulseKey((k) => k + 1);
         pushNotice(
-          "33 repetitions completed (+1 daily tree drop in Jannah Oasis).",
+          "33 repetitions completed (+1 daily tree drop in Jannah Tree).",
           "success",
         );
-      } else if (meta.reachedCycle) {
-        setWaterPulseKey((k) => k + 1);
       }
     });
   };
@@ -1192,7 +1189,7 @@ export default function StarterShell() {
       setOasisState(state);
       if (meta.awardedDrops > 0) {
         setWaterPulseKey((k) => k + 1);
-        pushNotice(`Hadith reading for ${verseKey} logged (+1 Oasis drop).`, "success");
+        pushNotice(`Hadith reading for ${verseKey} logged (+1 Jannah Tree drop).`, "success");
       } else if (!meta.duplicate) {
         pushNotice(`Hadith reading for ${verseKey} recorded in your daily activity.`, "success");
       }
@@ -1212,7 +1209,7 @@ export default function StarterShell() {
       if (awarded > 0) {
         setWaterPulseKey((k) => k + 1);
         pushNotice(
-          `Quran listening logged (+${awarded} Oasis drop${awarded > 1 ? "s" : ""}).`,
+          `Quran listening logged (+${awarded} Jannah Tree drop${awarded > 1 ? "s" : ""}).`,
           "success",
         );
       }
@@ -1304,23 +1301,14 @@ export default function StarterShell() {
     recordDailyVerseKeys("studiedKeys", [verseKey]);
     recordDailyVerseKeys("revisedKeys", [verseKey]);
 
-    const todayKey = getLocalDateKey();
-    const ratedTodayCount = Object.values(nextReviews).filter(
-      (r) => r.lastRatedAt.slice(0, 10) === todayKey,
-    ).length;
-
-    // Count distinct studied/recalled ayahs in the unified Oasis ledger (5 distinct -> +2 drops)
+    // Credit canonical per-ayah engagement once per distinct ayah per day (+1 drop).
     void commitOasisMutation((latest) => {
-      const res = recordStudiedAyahProgress(latest, verseKey, new Date());
+      const res = recordAyahEngagement(latest, verseKey, "revision", new Date());
       return { state: res.state, meta: res };
     }).then(({ state, meta }) => {
       setOasisState(state);
       if (meta.awardedDrops > 0) {
         setWaterPulseKey((k) => k + 1);
-        pushNotice(
-          "5 distinct studied ayahs reached (+2 daily Oasis drops)!",
-          "success",
-        );
       }
     });
 
@@ -1331,22 +1319,7 @@ export default function StarterShell() {
       }
       markDailyStreakActive();
       recordDailyActivity(1);
-      if (ratedTodayCount >= 2) {
-        const batchIdx = Math.floor((ratedTodayCount - 2) / 4);
-        awardOasisEvent(
-          {
-            eventId: buildRevisionBatchEventId(todayKey, `batch-${batchIdx}`),
-            category: "revision",
-            meaningfulUnits: ratedTodayCount,
-            sourceRef: verseKey,
-            summaryLabel: `Revision session (${ratedTodayCount} ayahs)`,
-          },
-          `${verseKey} rated "${rating}" · Revision milestone (+2 daily Oasis drops)`,
-          false,
-        );
-      } else {
-        pushNotice(`${verseKey} rated "${rating}" (next review in ${updatedRecord.intervalDays}d).`, "success");
-      }
+      pushNotice(`${verseKey} rated "${rating}" (next review in ${updatedRecord.intervalDays}d).`, "success");
     } else {
       recordDailyActivity(1);
       pushNotice(`${verseKey} scheduled for quick re-test tomorrow.`, "success");
@@ -1524,7 +1497,7 @@ export default function StarterShell() {
           meaningfulUnits: 1,
           summaryLabel: `Juz ${juzNumber} completed`,
         },
-        `Juz ${juzNumber} completed (+3 daily Oasis drops).`,
+        `Juz ${juzNumber} completed (+3 daily Jannah Tree drops).`,
         true,
       );
     }
@@ -2258,7 +2231,32 @@ export default function StarterShell() {
             saveMemorisationInventory(next);
           }}
           onRateVerse={handleRateVerse}
-          onCompleteRevisionBatch={(eventId, reviewedCount, summaryLabel) => {
+          onCompleteRevisionBatch={(eventId, reviewedCount, summaryLabel, coveredVerseKeys) => {
+            if (coveredVerseKeys && coveredVerseKeys.length > 0) {
+              void commitOasisMutation((latest) => {
+                let curr = latest;
+                let totalAwarded = 0;
+                const now = new Date();
+                for (const vk of coveredVerseKeys) {
+                  const res = recordAyahEngagement(curr, vk, "revision", now);
+                  curr = res.state;
+                  totalAwarded += res.awardedDrops;
+                }
+                return { state: curr, meta: totalAwarded };
+              }).then(({ state, meta: awarded }) => {
+                setOasisState(state);
+                if (awarded > 0) {
+                  setWaterPulseKey((k) => k + 1);
+                  pushNotice(
+                    `${summaryLabel} logged (+${awarded} daily Jannah Tree drop${awarded === 1 ? "" : "s"})`,
+                    "success",
+                  );
+                } else {
+                  pushNotice(`${summaryLabel} saved cleanly.`, "success");
+                }
+              });
+              return;
+            }
             awardOasisEvent(
               {
                 eventId,
@@ -2266,7 +2264,7 @@ export default function StarterShell() {
                 meaningfulUnits: reviewedCount,
                 summaryLabel,
               },
-              `${summaryLabel} logged (+2 daily Oasis drops)`,
+              `${summaryLabel} logged (+2 daily Jannah Tree drops)`,
               true,
             );
           }}
@@ -2312,7 +2310,7 @@ export default function StarterShell() {
                 meaningfulUnits: attemptsCount,
                 summaryLabel: label,
               },
-              `${label} logged (+2 daily Oasis drops)`,
+              `${label} logged (+2 daily Jannah Tree drops)`,
               true,
             );
           }}
@@ -2456,7 +2454,30 @@ export default function StarterShell() {
         initialVerseNumber={resumeTargetVerse}
         onSelectChapter={(chId) => handleSelectSharedPortion(buildPortionFromSurah(chId))}
         onSelectPortion={handleSelectSharedPortion}
-        onRecordStudiedVerse={(verseKey) => recordDailyVerseKeys("studiedKeys", [verseKey])}
+        onRecordStudiedVerse={(verseKey) => {
+          recordDailyVerseKeys("studiedKeys", [verseKey]);
+          void commitOasisMutation((latest) => {
+            const res = recordAyahEngagement(latest, verseKey, "hifz", new Date());
+            return { state: res.state, meta: res };
+          }).then(({ state, meta }) => {
+            setOasisState(state);
+            if (meta.awardedDrops > 0) {
+              setWaterPulseKey((k) => k + 1);
+            }
+          });
+        }}
+        onRecordWbwCoverage={(verseKey) => {
+          recordDailyVerseKeys("studiedKeys", [verseKey]);
+          void commitOasisMutation((latest) => {
+            const res = recordAyahEngagement(latest, verseKey, "wbw", new Date());
+            return { state: res.state, meta: res };
+          }).then(({ state, meta }) => {
+            setOasisState(state);
+            if (meta.awardedDrops > 0) {
+              setWaterPulseKey((k) => k + 1);
+            }
+          });
+        }}
         reviews={reviews}
         onRateVerse={handleRateVerse}
         totalDrops={totalDrops}

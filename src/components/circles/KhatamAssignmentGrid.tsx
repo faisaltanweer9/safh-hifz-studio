@@ -169,7 +169,7 @@ export default function KhatamAssignmentGrid({
 
         <p className={c.metaText}>
           Completions are self-reported by circle members for collective coordination. Marking a
-          Juz complete adds +3 drops once per Juz in a round toward today&apos;s Jannah Oasis tree
+          Juz complete adds +3 drops once per Juz in a round toward today&apos;s Jannah Tree
           (capped at 10 daily drops).
         </p>
       </section>

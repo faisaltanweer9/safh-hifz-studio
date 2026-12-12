@@ -526,7 +526,7 @@ export default function CirclesWorkspace({
           <div>
             <strong>Shared Circles require persistent database setup in production.</strong>
             <div>
-              Personal memorisation, Memory Lab, and Oasis continue working locally on your device,
+              Personal memorisation, Practice, and Jannah Tree continue working locally on your device,
               while shared group circles are temporarily disabled until configured.
             </div>
           </div>

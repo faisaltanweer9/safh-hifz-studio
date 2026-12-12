@@ -112,7 +112,7 @@ export default function SafhOasisView({
     <div className={`${styles.root} ${fullscreen ? styles.rootFullscreen : ""}`}>
       {!fullscreen ? (
         <div className={styles.topBar}>
-          <div className={styles.tabGroup} role="tablist" aria-label="Jannah Oasis views">
+          <div className={styles.tabGroup} role="tablist" aria-label="Jannah Tree views">
             <button
               type="button"
               role="tab"

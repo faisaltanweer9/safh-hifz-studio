@@ -95,6 +95,7 @@ interface SafhHifzStudioProps {
   onSelectChapter: (chapterId: number) => void;
   onSelectPortion?: (portion: SharedQuranPortion) => void;
   onRecordStudiedVerse?: (verseKey: string) => void;
+  onRecordWbwCoverage?: (verseKey: string) => void;
   reviews: Record<string, VerseReviewRecord>;
   onRateVerse: (
     verseKey: string,
@@ -172,6 +173,7 @@ export default function SafhHifzStudio({
   onSelectChapter,
   onSelectPortion,
   onRecordStudiedVerse,
+  onRecordWbwCoverage,
   reviews,
   onRateVerse,
   isLoggedIn,
@@ -257,6 +259,8 @@ export default function SafhHifzStudio({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const wbwAudioRef = useRef<HTMLAudioElement | null>(null);
+  const wbwHeardRef = useRef<Record<string, Set<number>>>({});
+  const wbwCreditedRef = useRef<Set<string>>(new Set());
   const listeningTrackerRef = useRef<{
     verseKey: string | null;
     lastTimeSec: number;
@@ -681,9 +685,10 @@ export default function SafhHifzStudio({
     [activeChapterId, hifzData?.chapter?.nameSimple, verses],
   );
 
-  // Record study position strictly upon genuine study interaction (audio, reveal, grading, tafsir, guided)
+  // Record study position strictly upon genuine study interaction (reveal, compare, grading, tafsir, guided).
+  // Play button clicks pass countEngagement = false so audio only credits after actual playback/completion.
   const persistLastStudiedAt = useCallback(
-    (verseIdx: number) => {
+    (verseIdx: number, countEngagement = true) => {
       const verse = verses[verseIdx];
       const chapterTitle = hifzData?.chapter?.nameSimple;
       if (!prefsLoadedRef.current || !verse || !chapterTitle) return;
@@ -705,7 +710,9 @@ export default function SafhHifzStudio({
       } catch {
         // Ignore storage errors
       }
-      onRecordStudiedVerse?.(verse.verseKey);
+      if (countEngagement) {
+        onRecordStudiedVerse?.(verse.verseKey);
+      }
     },
     [activeChapterId, hifzData?.chapter?.nameSimple, verses, onRecordStudiedVerse],
   );
@@ -833,7 +840,7 @@ export default function SafhHifzStudio({
       }
 
       setActiveVerseIndex(clamped);
-      persistLastStudiedAt(clamped);
+      persistLastStudiedAt(clamped, false);
       setActiveWordPosition(null);
       setAudioError(null);
       setAudioStatus("loading");
@@ -1105,6 +1112,21 @@ export default function SafhHifzStudio({
       wbwAudioRef.current.play().catch(() => {
         // Silent fallback if browser blocks rapid word audio
       });
+      const heardSet = (wbwHeardRef.current[verseKey] ??= new Set<number>());
+      heardSet.add(word.position);
+      const totalWords = verses.find((v) => v.verseKey === verseKey)?.words.length ?? 0;
+      const requiredWords =
+        totalWords > 0
+          ? Math.min(totalWords, totalWords <= 2 ? totalWords : Math.max(2, Math.ceil(totalWords * 0.6)))
+          : 2;
+      if (heardSet.size >= requiredWords && !wbwCreditedRef.current.has(verseKey)) {
+        wbwCreditedRef.current.add(verseKey);
+        if (onRecordWbwCoverage) {
+          onRecordWbwCoverage(verseKey);
+        } else {
+          onRecordStudiedVerse?.(verseKey);
+        }
+      }
     }
   };
 

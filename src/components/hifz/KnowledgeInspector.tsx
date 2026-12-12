@@ -309,7 +309,7 @@ export default function KnowledgeInspector({
                     <BookOpenText size={14} />
                     {readHadithKeys.includes(verse.verseKey)
                       ? "Hadith reading logged today"
-                      : "Confirm Hadith read (+1 Oasis drop)"}
+                      : "Confirm Hadith read (+1 Jannah Tree drop)"}
                   </button>
                 ) : null}
               </>

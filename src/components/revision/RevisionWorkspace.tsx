@@ -79,7 +79,12 @@ interface RevisionWorkspaceProps {
   onRecordRevisedVerses?: (verseKeys: string[]) => void;
   onUpdateInventory: (next: MemorisationInventoryState) => void;
   onRateVerse: (verseKey: string, rating: ReviewRating, options?: Sm2ReviewOptions) => void;
-  onCompleteRevisionBatch: (eventId: string, reviewedCount: number, summaryLabel: string) => void;
+  onCompleteRevisionBatch: (
+    eventId: string,
+    reviewedCount: number,
+    summaryLabel: string,
+    coveredVerseKeys?: string[],
+  ) => void;
   onOpenHifzStudio: (chapterId: number, verseNumber?: number) => void;
   onNotice: (message: string, type?: "success" | "error") => void;
 }
@@ -474,8 +479,8 @@ export default function RevisionWorkspace({
       });
     }
 
+    const coveredKeys: string[] = [];
     if (continuousSession.selection.verseCount > 0) {
-      const coveredKeys: string[] = [];
       for (
         let v = continuousSession.selection.startVerse;
         v <= continuousSession.selection.endVerse;
@@ -487,13 +492,14 @@ export default function RevisionWorkspace({
     }
 
     const qualifiesForOasis =
-      continuousSession.selection.verseCount >= 2 && !continuousSession.rewardDispatched;
+      continuousSession.selection.verseCount >= 1 && !continuousSession.rewardDispatched;
     if (qualifiesForOasis) {
       const eventId = buildRevisionBatchEventId(getLocalDateKey(), continuousSession.id);
       onCompleteRevisionBatch(
         eventId,
         continuousSession.selection.verseCount,
         `Continuous revision · ${continuousSession.selection.portionLabel}`,
+        coveredKeys,
       );
     }
 
@@ -568,13 +574,14 @@ export default function RevisionWorkspace({
     stopAudio();
 
     const isLast = session.cursor + 1 >= session.targets.length;
-    const qualifiesForOasis = isLast && nextRatedKeys.length >= 2 && !session.rewardDispatched;
+    const qualifiesForOasis = isLast && nextRatedKeys.length >= 1 && !session.rewardDispatched;
     if (qualifiesForOasis) {
       const eventId = buildRevisionBatchEventId(getLocalDateKey(), session.id);
       onCompleteRevisionBatch(
         eventId,
         nextRatedKeys.length,
-        `Revision session (${nextRatedKeys.length} ayahs)`,
+        `Revision session (${nextRatedKeys.length} ayah${nextRatedKeys.length === 1 ? "" : "s"})`,
+        nextRatedKeys,
       );
     }
 
@@ -611,13 +618,14 @@ export default function RevisionWorkspace({
   const handleFinishEarly = () => {
     if (!session) return;
     stopAudio();
-    const qualifiesForOasis = session.ratedKeys.length >= 2 && !session.rewardDispatched;
+    const qualifiesForOasis = session.ratedKeys.length >= 1 && !session.rewardDispatched;
     if (qualifiesForOasis) {
       const eventId = buildRevisionBatchEventId(getLocalDateKey(), session.id);
       onCompleteRevisionBatch(
         eventId,
         session.ratedKeys.length,
-        `Revision session (${session.ratedKeys.length} ayahs)`,
+        `Revision session (${session.ratedKeys.length} ayah${session.ratedKeys.length === 1 ? "" : "s"})`,
+        session.ratedKeys,
       );
     }
     setSession({

@@ -23,9 +23,9 @@ export const OASIS_REWARD_POLICY = {
   initialStreakFreezes: OASIS_INITIAL_STREAK_FREEZES,
   dhikrRepsPerDrop: OASIS_DHIKR_REPS_PER_DROP,
   awards: {
-    hifz: 2, // 5 distinct studied or recalled ayahs
-    revision: 2, // Completed revision session
-    exam: 2, // Completed Memory Lab session
+    hifz: 1, // +1 drop per distinct ayah engagement (audio, WBW, memorisation, recall)
+    revision: 2, // Completed revision session (or +1 via dropsOverride per single ayah)
+    exam: 2, // Completed Practice session
     listen_ayah: 1, // Complete Quran ayah listened
     listen_duration: 2, // Two minutes of verified Quran listening
     hadith: 1, // Meaningful Hadith reading
@@ -33,17 +33,17 @@ export const OASIS_REWARD_POLICY = {
     khatam: 3, // Completed assigned Khatam Juz
   },
   thresholds: {
-    minHifzDistinctAyahs: 5,
+    minHifzDistinctAyahs: 1,
     minRevisionItems: 2,
     minExamAttempts: 3,
     minListeningSecondsBlock: OASIS_LISTEN_TWO_MINUTES_SECONDS,
     minAyahProgressRatio: 0.85,
   },
   dailyMaxEvents: {
-    hifz: 2, // Up to 10 distinct ayahs (+4 drops)
-    revision: 2, // +4 drops
+    hifz: 10, // Up to 10 distinct ayahs per day
+    revision: 10, // +1 per revised ayah or batch
     exam: 2, // +4 drops
-    listen_ayah: 2, // +2 drops (shared with listen_duration window anti-overlap)
+    listen_ayah: 10, // +1 per distinct completed ayah (deduplicated per ayah & with 2-min block)
     listen_duration: 2, // +4 drops net
     hadith: 2, // +2 drops
     khatam: 3, // Unlimited per distinct Juz, 1 per (circle, juz)
@@ -104,6 +104,7 @@ export interface RewardEventInput {
   summaryLabel: string;
   meaningfulUnits: number;
   sourceRef?: string;
+  dropsOverride?: number;
 }
 
 export function isEligibleRewardEvent(input: RewardEventInput): boolean {
@@ -112,7 +113,9 @@ export function isEligibleRewardEvent(input: RewardEventInput): boolean {
     case "hifz":
       return input.meaningfulUnits >= OASIS_REWARD_POLICY.thresholds.minHifzDistinctAyahs;
     case "revision":
-      return input.meaningfulUnits >= OASIS_REWARD_POLICY.thresholds.minRevisionItems;
+      return typeof input.dropsOverride === "number"
+        ? input.meaningfulUnits >= 1
+        : input.meaningfulUnits >= OASIS_REWARD_POLICY.thresholds.minRevisionItems;
     case "exam":
       return input.meaningfulUnits >= OASIS_REWARD_POLICY.thresholds.minExamAttempts;
     case "listen_ayah":
@@ -129,7 +132,14 @@ export function isEligibleRewardEvent(input: RewardEventInput): boolean {
 }
 
 export function getPolicyDropsForEvent(input: RewardEventInput): number {
+  if (typeof input.dropsOverride === "number" && Number.isFinite(input.dropsOverride)) {
+    return Math.max(0, Math.min(OASIS_DAILY_TARGET_DROPS, Math.floor(input.dropsOverride)));
+  }
   return OASIS_REWARD_POLICY.awards[input.category];
+}
+
+export function buildAyahEngagementEventId(dateKey: string, verseKey: string): string {
+  return `ayah:${dateKey}:${verseKey.trim()}`;
 }
 
 export function buildHifzBatchEventId(dateKey: string, batchIndex: number): string {

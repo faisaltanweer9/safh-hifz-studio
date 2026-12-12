@@ -118,6 +118,8 @@ export interface OasisDhikrState {
   highestCreditedCycle: number;
   todayCount: number;
   todayDate: string;
+  countsByPhrase?: Record<string, number>;
+  lastTappedPhraseId?: string;
   history: OasisDhikrHistoryEntry[];
   undoAvailable: boolean;
   lastTapCycleBucket: number;

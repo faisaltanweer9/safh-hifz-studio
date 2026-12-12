@@ -570,7 +570,7 @@ export default function SettingsWorkspace({
           <div className={s.syncCard}>
             <span className={s.syncBadge}>
               <HardDrive size={15} />
-              Jannah Oasis (This Device)
+              Jannah Tree (This Device)
             </span>
             <span className={s.rowHint}>
               {localStats.completedTrees} completed trees · {localStats.streakDays}d streak.

@@ -44,7 +44,7 @@ function formatContributionTags(c: OasisContributions): string[] {
   const tags: string[] = [];
   if (c.hifz > 0) tags.push(`Hifz +${c.hifz}`);
   if (c.revision > 0) tags.push(`Revision +${c.revision}`);
-  if (c.exam > 0) tags.push(`Memory Lab +${c.exam}`);
+  if (c.exam > 0) tags.push(`Practice +${c.exam}`);
   if (c.listen_ayah > 0) tags.push(`Ayah Listen +${c.listen_ayah}`);
   if (c.listen_duration > 0) tags.push(`Audio Duration +${c.listen_duration}`);
   if (c.hadith > 0) tags.push(`Hadith +${c.hadith}`);
@@ -174,52 +174,56 @@ export default function MyForestPanel({
   const isRevealed = activeSlot ? revealIntentionTreeId === activeSlot.treeId : false;
   const isEditing = activeSlot ? editingTreeId === activeSlot.treeId : false;
 
+  const stageControls = (
+    <div className={fullscreen ? styles.hudTop : styles.stageControlsBar}>
+      <div className={styles.envGroup} role="group" aria-label="Sanctuary lighting">
+        {(
+          [
+            { id: "daylight", label: "Daylight", Icon: Sun },
+            { id: "sunset", label: "Sunset", Icon: Sunset },
+            { id: "moonlight", label: "Moonlight", Icon: Moon },
+          ] as const
+        ).map(({ id, label, Icon }) => {
+          const active = environment === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onChangeEnvironment(id)}
+              className={`${styles.envBtn} ${active ? styles.envBtnActive : ""}`}
+              aria-pressed={active}
+            >
+              <Icon size={14} strokeWidth={1.75} />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className={styles.hudRightGroup}>
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          className={styles.hudActionBtn}
+          aria-label={fullscreen ? "Exit fullscreen forest (Escape)" : "Enter fullscreen forest"}
+        >
+          {fullscreen ? (
+            <Minimize2 size={15} strokeWidth={1.75} />
+          ) : (
+            <Maximize2 size={15} strokeWidth={1.75} />
+          )}
+          <span className={!fullscreen ? styles.hudBtnTextCompact : undefined}>
+            {fullscreen ? "Exit Fullscreen" : "Fullscreen"}
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div className={fullscreen ? styles.rootFullscreen : styles.todayBody}>
       <div className={`${styles.stageFrame} ${fullscreen ? styles.stageFrameFullscreen : ""}`}>
-        <div className={styles.hudTop}>
-          <div className={styles.envGroup} role="group" aria-label="Sanctuary lighting">
-            {(
-              [
-                { id: "daylight", label: "Daylight", Icon: Sun },
-                { id: "sunset", label: "Sunset", Icon: Sunset },
-                { id: "moonlight", label: "Moonlight", Icon: Moon },
-              ] as const
-            ).map(({ id, label, Icon }) => {
-              const active = environment === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onChangeEnvironment(id)}
-                  className={`${styles.envBtn} ${active ? styles.envBtnActive : ""}`}
-                  aria-pressed={active}
-                >
-                  <Icon size={14} strokeWidth={1.75} />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className={styles.hudRightGroup}>
-            <button
-              type="button"
-              onClick={onToggleFullscreen}
-              className={styles.hudActionBtn}
-              aria-label={fullscreen ? "Exit fullscreen forest (Escape)" : "Enter fullscreen forest"}
-            >
-              {fullscreen ? (
-                <Minimize2 size={15} strokeWidth={1.75} />
-              ) : (
-                <Maximize2 size={15} strokeWidth={1.75} />
-              )}
-              <span className={!fullscreen ? styles.hudBtnTextCompact : undefined}>
-                {fullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              </span>
-            </button>
-          </div>
-        </div>
+        {fullscreen ? stageControls : null}
 
         <JannahForestCanvas
           slots={forestSlots}
@@ -227,6 +231,7 @@ export default function MyForestPanel({
           environment={environment}
           viewMode="forest"
           focusRequest={focusRequest}
+          hasTopHud={fullscreen}
           onSelectTree={jumpToSlot}
           ariaLabel={`Historical forest containing ${historicalTrees.length} completed trees`}
           className={styles.canvasFill}
@@ -248,6 +253,8 @@ export default function MyForestPanel({
           </div>
         ) : null}
       </div>
+
+      {!fullscreen ? stageControls : null}
 
       {!fullscreen && activeSlot ? (
         <>

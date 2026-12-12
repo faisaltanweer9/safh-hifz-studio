@@ -124,7 +124,7 @@ export default function GuidedJourneyBar({
   onPauseSession,
   onResumeSavedSession,
   onDismissSavedSession,
-  onRecordConsistency,
+  onRecordConsistency: _onRecordConsistency,
   onPlayExerciseAudio,
   onRecordAttempt,
   onCreateTargetedPractice,
@@ -152,19 +152,21 @@ export default function GuidedJourneyBar({
             </p>
           </div>
           <div className={s.toolbarGroup}>
-            <button
-              type="button"
-              onClick={onRecordConsistency}
-              disabled={consistencyRecorded || outcome.ayahsStudied < 5}
-              className={s.primaryBtn}
+            <div
+              className={s.pillBtn}
+              style={{ cursor: "default" }}
+              role="status"
+              aria-live="polite"
             >
               <Sparkles size={14} />
-              {consistencyRecorded
-                ? "Logged in Oasis Consistency (+2)"
-                : outcome.ayahsStudied < 5
-                  ? "Study 5+ distinct ayahs for Oasis (+2)"
-                  : "Log to Oasis Consistency (+2)"}
-            </button>
+              <span>
+                {consistencyRecorded
+                  ? "Practice logged to Jannah Tree"
+                  : outcome.ayahsStudied > 0
+                    ? `${outcome.ayahsStudied} distinct ayah${outcome.ayahsStudied === 1 ? "" : "s"} counted toward Jannah Tree (+1/ayah)`
+                    : "Engage meaningfully with an ayah to water Today's Tree (+1/ayah)"}
+              </span>
+            </div>
             <button type="button" onClick={onStartSession} className={s.secondaryBtn}>
               <RotateCcw size={14} />
               Practice Again

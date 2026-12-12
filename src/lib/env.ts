@@ -79,6 +79,7 @@ export interface RuntimeConfig {
   defaultReaderChapter: string;
   isProduction: boolean;
   oauth2BaseUrl: string;
+  postLogoutRedirectUri?: string;
   redisUrl?: string;
   scopes: string;
   services?: {
@@ -119,6 +120,7 @@ export const getConfig = (): RuntimeConfig => {
     ),
     isProduction: process.env.NODE_ENV === "production",
     oauth2BaseUrl: services?.oauth2BaseUrl ?? DEFAULT_OAUTH2_BASE_URL,
+    postLogoutRedirectUri: getOptional("POST_LOGOUT_REDIRECT_URI"),
     redisUrl: getOptional("REDIS_URL"),
     scopes:
       getOptional("SCOPES") ??

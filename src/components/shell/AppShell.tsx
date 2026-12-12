@@ -170,6 +170,7 @@ export default function AppShell({
               ref={focusTriggerRef}
               currentSectionLabel={currentSectionLabel}
               theme={theme}
+              account={account}
               showFocusAction={showFocusAction}
               onToggleTheme={onToggleTheme}
               onEnterFocusMode={() => setFocusMode(true)}

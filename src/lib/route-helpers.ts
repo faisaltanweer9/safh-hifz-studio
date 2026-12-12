@@ -10,7 +10,7 @@ export const getCallbackUrl = (): string =>
   getAppUrl("/callback");
 
 export const getLogoutRedirectUrl = (): string =>
-  getAppUrl("/callback");
+  getConfig().postLogoutRedirectUri ?? getAppUrl("/callback");
 
 export const withSessionJson = async (
   context: SessionContext,

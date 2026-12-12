@@ -46,7 +46,7 @@ describe("buildLogoutUrl", () => {
     expect(parsed.searchParams.get("state")).toBe("state-1");
   });
 
-  it("keeps provider logout and redirect when id token is missing", () => {
+  it("omits post_logout_redirect_uri and state when id token is missing to satisfy OIDC RP-logout", () => {
     const url = buildLogoutUrl({
       idToken: null,
       oauth2BaseUrl: "http://localhost:5444",
@@ -57,9 +57,7 @@ describe("buildLogoutUrl", () => {
     const parsed = new URL(url);
     expect(parsed.pathname).toBe("/oauth2/sessions/logout");
     expect(parsed.searchParams.has("id_token_hint")).toBe(false);
-    expect(parsed.searchParams.get("post_logout_redirect_uri")).toBe(
-      "http://localhost:3005/callback",
-    );
-    expect(parsed.searchParams.get("state")).toBe("state-1");
+    expect(parsed.searchParams.has("post_logout_redirect_uri")).toBe(false);
+    expect(parsed.searchParams.has("state")).toBe(false);
   });
 });

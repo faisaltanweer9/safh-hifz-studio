@@ -589,6 +589,22 @@
   color: var(--text-primary);
 }
 
+.headerSignInBtn {
+  background: var(--accent-soft);
+  border-color: var(--border-accent);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.headerSignInBtn:hover {
+  background: var(--accent-primary);
+  color: var(--accent-ink);
+}
+
+.mobileAccountIcon {
+  display: none;
+}
+
 .headerIconBtn {
   width: 36px;
   height: 36px;
@@ -952,8 +968,13 @@
   .headerSearchForm,
   .desktopAccountPill,
   .desktopFocusText,
+  .headerAccountText,
   .earlyAccessPill {
     display: none;
+  }
+
+  .mobileAccountIcon {
+    display: inline-flex;
   }
 
   .mobileSearchIconLink,

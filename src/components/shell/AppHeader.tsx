@@ -3,13 +3,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import React, { forwardRef, useState } from "react";
-import { Maximize2, Moon, Search, Sun } from "lucide-react";
+import { LogIn, Maximize2, Moon, Search, Sun, User } from "lucide-react";
 
+import type { AccountPanelState } from "./nav-types";
 import shellStyles from "./shell.module.css";
 
 interface AppHeaderProps {
   currentSectionLabel: string;
   theme: "dark" | "light";
+  account: AccountPanelState;
   showFocusAction?: boolean;
   onToggleTheme: () => void;
   onEnterFocusMode: () => void;
@@ -20,6 +22,7 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
   {
     currentSectionLabel,
     theme,
+    account,
     showFocusAction = false,
     onToggleTheme,
     onEnterFocusMode,
@@ -97,6 +100,33 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
             <Maximize2 size={15} strokeWidth={1.75} />
             <span className={shellStyles.desktopFocusText}>Focus</span>
           </button>
+        ) : null}
+
+        {!account.isLoading ? (
+          account.isLoggedIn ? (
+            <Link
+              href="/signin"
+              aria-label="Quran ID account"
+              title="Connected via Quran ID"
+              className={shellStyles.headerBtn}
+            >
+              <span
+                className={`${shellStyles.statusIndicator} ${shellStyles.statusIndicatorConnected}`}
+                aria-hidden="true"
+              />
+              <User size={14} strokeWidth={1.75} className={shellStyles.mobileAccountIcon} />
+              <span className={shellStyles.headerAccountText}>Account</span>
+            </Link>
+          ) : (
+            <Link
+              href="/signin"
+              aria-label="Sign in or create Quran ID account"
+              className={`${shellStyles.headerBtn} ${shellStyles.headerSignInBtn}`}
+            >
+              <LogIn size={14} strokeWidth={1.85} />
+              <span>Sign in</span>
+            </Link>
+          )
         ) : null}
 
         <button

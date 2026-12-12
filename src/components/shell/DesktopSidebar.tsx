@@ -60,6 +60,7 @@ interface DesktopSidebarProps {
   account: AccountPanelState;
   onSyncProgress: () => void;
   onRefreshSession: () => void;
+  onSignOut?: () => void;
 }
 
 export function renderNavIcon(key: NavItemKey, size = 18) {
@@ -102,6 +103,7 @@ export default function DesktopSidebar({
   account,
   onSyncProgress,
   onRefreshSession,
+  onSignOut,
 }: DesktopSidebarProps) {
   const isFeedbackActive = isNavItemActive(BETA_FEEDBACK_NAV_ITEM, route);
   const [moreOpen, setMoreOpen] = useState(() => MORE_DRAWER_ROUTES.has(route));
@@ -279,6 +281,7 @@ export default function DesktopSidebar({
               account={account}
               onSyncProgress={onSyncProgress}
               onRefreshSession={onRefreshSession}
+              onSignOut={onSignOut}
             />
           </div>
         ) : null}

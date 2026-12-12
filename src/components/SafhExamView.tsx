@@ -15,6 +15,10 @@ import type { ChapterSummary, HifzChapterPayload } from "@/lib/hifz-data";
 import type { VerseReviewRecord, ScriptVariant } from "@/lib/hifz-engine";
 import { notifyScriptPrefsChanged, SCRIPT_PREFS_EVENT } from "@/lib/quran-script";
 import {
+  emitLocalStateChangedEvent,
+  SAFH_BACKUP_RESTORED_EVENT,
+} from "@/lib/account-backup";
+import {
   buildPortionFromSurah,
   type SharedQuranPortion,
 } from "@/lib/hifz-portion";
@@ -122,6 +126,7 @@ function writeJsonStorage(key: string, value: unknown) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    emitLocalStateChangedEvent();
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -276,9 +281,20 @@ export function SafhExamView({
         setArabicFontRem(Math.min(2.6, Math.max(1.5, updated.arabicFontRem)));
       }
     };
+    const onBackupRestored = () => {
+      const nextAttempts = readJsonStorage<ExerciseAttemptRecord[]>(ATTEMPTS_STORAGE_KEY, []);
+      const nextTasks = readJsonStorage<TargetedPracticeTask[]>(TARGETED_TASKS_STORAGE_KEY, []);
+      const nextRecorded = readJsonStorage<string[]>(RECORDED_SESSIONS_STORAGE_KEY, []);
+      setAttempts(Array.isArray(nextAttempts) ? nextAttempts : []);
+      setTargetedTasks(Array.isArray(nextTasks) ? nextTasks : []);
+      setRecordedSessions(Array.isArray(nextRecorded) ? nextRecorded : []);
+      onPrefsSync();
+    };
     window.addEventListener(SCRIPT_PREFS_EVENT, onPrefsSync);
+    window.addEventListener(SAFH_BACKUP_RESTORED_EVENT, onBackupRestored);
     return () => {
       window.removeEventListener(SCRIPT_PREFS_EVENT, onPrefsSync);
+      window.removeEventListener(SAFH_BACKUP_RESTORED_EVENT, onBackupRestored);
       recognitionRef.current?.stop();
       audioRef.current?.pause();
     };

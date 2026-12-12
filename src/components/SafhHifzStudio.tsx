@@ -56,6 +56,10 @@ import {
 } from "@/lib/hifz-engine";
 import { getBismillahText, notifyScriptPrefsChanged } from "@/lib/quran-script";
 import {
+  emitLocalStateChangedEvent,
+  SAFH_BACKUP_RESTORED_EVENT,
+} from "@/lib/account-backup";
+import {
   appendExerciseAttempt,
   enqueueTargetedPracticeTask,
   type ExerciseAttemptRecord,
@@ -447,6 +451,36 @@ export default function SafhHifzStudio({
     }
   }, [activeChapterId, actorKey]);
 
+  // Reload studio-owned state cleanly if a cloud backup restore arrives while mounted
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleRestored = () => {
+      try {
+        const savedNotes = localStorage.getItem(LOCAL_NOTES_KEY);
+        if (savedNotes) {
+          const parsedNotes = JSON.parse(savedNotes) as LocalVerseNote[];
+          if (Array.isArray(parsedNotes)) setLocalNotes(parsedNotes);
+        }
+        const savedAttempts = localStorage.getItem(EXERCISE_ATTEMPTS_KEY);
+        if (savedAttempts) {
+          const parsedAttempts = JSON.parse(savedAttempts) as ExerciseAttemptRecord[];
+          if (Array.isArray(parsedAttempts)) exerciseAttemptsRef.current = parsedAttempts;
+        }
+        const savedTargeted = localStorage.getItem(TARGETED_PRACTICE_KEY);
+        if (savedTargeted) {
+          const parsedTargeted = JSON.parse(savedTargeted) as TargetedPracticeTask[];
+          if (Array.isArray(parsedTargeted)) setTargetedPracticeTasks(parsedTargeted);
+        }
+        const loadedMap = loadActorGuidedSessionsMap(actorKey, localStorage);
+        setGuidedSessionsMap(loadedMap);
+      } catch {
+        // Ignore reload errors cleanly
+      }
+    };
+    window.addEventListener(SAFH_BACKUP_RESTORED_EVENT, handleRestored);
+    return () => window.removeEventListener(SAFH_BACKUP_RESTORED_EVENT, handleRestored);
+  }, [actorKey]);
+
   // Multi-session Guided persistence: saves/updates this portion's session in actor-isolated storage
   // without ever overwriting paused sessions in other Surahs, portions, or user accounts.
   useEffect(() => {
@@ -486,6 +520,7 @@ export default function SafhHifzStudio({
       const nextMap = upsertGuidedSessionInMap(existingMap, entry);
       setGuidedSessionsMap(nextMap);
       saveActorGuidedSessionsMap(actorKey, nextMap, localStorage);
+      emitLocalStateChangedEvent();
     } catch {
       // Ignore storage failures
     }
@@ -1180,6 +1215,7 @@ export default function SafhHifzStudio({
         const next = [entry, ...prev];
         try {
           localStorage.setItem(LOCAL_NOTES_KEY, JSON.stringify(next));
+          emitLocalStateChangedEvent();
         } catch {
           // Ignore storage error
         }
@@ -1250,6 +1286,7 @@ export default function SafhHifzStudio({
     exerciseAttemptsRef.current = nextAttempts;
     try {
       localStorage.setItem(EXERCISE_ATTEMPTS_KEY, JSON.stringify(nextAttempts));
+      emitLocalStateChangedEvent();
     } catch {
       // Ignore storage error
     }
@@ -1295,6 +1332,7 @@ export default function SafhHifzStudio({
         const next = enqueueTargetedPracticeTask(prev, input);
         try {
           localStorage.setItem(TARGETED_PRACTICE_KEY, JSON.stringify(next));
+          emitLocalStateChangedEvent();
         } catch {
           // Ignore storage error
         }

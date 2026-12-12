@@ -21,6 +21,7 @@ interface AppShellProps {
   onToggleTheme: () => void;
   onSyncProgress: () => void;
   onRefreshSession: () => void;
+  onSignOut?: () => void;
   onOpenSearch: (query: string) => void;
   focusMode?: boolean;
   wideFocusMode?: boolean;
@@ -42,6 +43,7 @@ export default function AppShell({
   onToggleTheme,
   onSyncProgress,
   onRefreshSession,
+  onSignOut,
   onOpenSearch,
   focusMode: controlledFocusMode,
   wideFocusMode = false,
@@ -161,6 +163,7 @@ export default function AppShell({
             account={account}
             onSyncProgress={onSyncProgress}
             onRefreshSession={onRefreshSession}
+            onSignOut={onSignOut}
           />
         ) : null}
 
@@ -288,6 +291,7 @@ export default function AppShell({
           account={account}
           onSyncProgress={onSyncProgress}
           onRefreshSession={onRefreshSession}
+          onSignOut={onSignOut}
         />
       </div>
     </MotionConfig>

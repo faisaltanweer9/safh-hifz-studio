@@ -182,7 +182,7 @@ export const getGrantedScopes = (session: StoredSession): string[] => {
 const hasScope = (grantedScopes: string[], scope: string): boolean =>
   grantedScopes.includes(scope);
 
-const computeAccountIsolationKey = (
+export const computeAccountIsolationKey = (
   rawSubject: string | null | undefined,
   secret: string,
 ): string | null => {
@@ -192,6 +192,43 @@ const computeAccountIsolationKey = (
     .update(rawSubject)
     .digest("hex")
     .slice(0, 24);
+};
+
+export const resolveSessionIsolationKey = async (
+  session: StoredSession,
+): Promise<string | null> => {
+  const userSession = session.userSession;
+  if (!userSession) return null;
+
+  const config = getConfig();
+  const idToken =
+    typeof userSession.idToken === "string"
+      ? userSession.idToken
+      : typeof userSession.id_token === "string"
+        ? userSession.id_token
+        : null;
+  const rawClaims = idToken ? decodeJwt(idToken) : null;
+  const directSubject = asNullableString(
+    userSession.sub ?? rawClaims?.sub ?? rawClaims?.email ?? userSession.email,
+  );
+  if (directSubject) {
+    return computeAccountIsolationKey(
+      directSubject,
+      config.sessionSecret ?? "safh-local-isolation",
+    );
+  }
+
+  try {
+    const { serverClient } = await createClients(session);
+    const userInfo = asNullableObject(await serverClient.oauth2.v1.getUserInfo());
+    const fallbackSubject = asNullableString(userInfo?.sub ?? userInfo?.email);
+    return computeAccountIsolationKey(
+      fallbackSubject,
+      config.sessionSecret ?? "safh-local-isolation",
+    );
+  } catch {
+    return null;
+  }
 };
 
 const buildAccountProfile = (

@@ -1,10 +1,11 @@
 .authWrap {
   width: 100%;
-  max-width: 820px;
+  max-width: 860px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 20px;
   min-width: 0;
+  padding-top: 4px;
 }
 
 .authHeader {
@@ -15,10 +16,19 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.connectedHeaderRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .brandRow {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 
 .brandImg {
@@ -36,22 +46,61 @@
   color: var(--text-muted);
 }
 
+.connectedPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill, 999px);
+  background: rgba(74, 222, 128, 0.14);
+  color: var(--status-success);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  margin-bottom: 4px;
+}
+
+.storageBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .title {
   font-family: var(--font-sans);
-  font-size: clamp(1.55rem, 3vw, 2.05rem);
+  font-size: clamp(1.5rem, 3vw, 2rem);
   font-weight: 600;
   letter-spacing: -0.02em;
-  line-height: 1.15;
+  line-height: 1.18;
   color: var(--text-primary);
   margin: 2px 0 0;
 }
 
 .subtitle {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   color: var(--text-secondary);
   line-height: 1.55;
-  max-width: 62ch;
+  max-width: 64ch;
+}
+
+.deviceSaveBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border-accent);
+  font-size: 0.85rem;
+  line-height: 1.48;
+  color: var(--text-primary);
 }
 
 .cardsGrid {
@@ -61,7 +110,7 @@
 }
 
 .authCard {
-  padding: 20px;
+  padding: 22px;
   border-radius: 14px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
@@ -71,24 +120,40 @@
   min-width: 0;
 }
 
+.primaryAuthCard {
+  border-color: var(--border-accent);
+}
+
 .cardTitle {
   margin: 0;
-  font-size: 1.06rem;
+  font-size: 1.08rem;
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .cardBody {
   margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  line-height: 1.52;
+  flex: 1 1 auto;
+}
+
+.stepList {
+  margin: 0;
+  padding-left: 18px;
   font-size: 0.85rem;
   color: var(--text-secondary);
-  line-height: 1.5;
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   flex: 1 1 auto;
 }
 
 .cardHint {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
   line-height: 1.4;
 }
@@ -112,7 +177,14 @@
   transition:
     background-color 140ms ease,
     border-color 140ms ease,
-    color 140ms ease;
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+.primaryBtn:disabled,
+.secondaryBtn:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .primaryBtn {
@@ -171,6 +243,63 @@
   color: var(--text-secondary);
 }
 
+.statusBannerWarn {
+  border-color: var(--border-accent);
+}
+
+.spinIcon {
+  color: var(--accent-primary);
+  flex-shrink: 0;
+  animation: safhSpin 900ms linear infinite;
+}
+
+@keyframes safhSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.snapshotGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.snapshotTile {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.snapshotLabel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.snapshotValue {
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.snapshotMeta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
 .actionRow {
   display: flex;
   flex-wrap: wrap;
@@ -178,13 +307,19 @@
 }
 
 .benefitsPanel {
-  padding: 18px 20px;
+  padding: 20px;
   border-radius: 14px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+}
+
+.benefitsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .benefitsGrid {
@@ -209,6 +344,7 @@
   display: block;
   font-size: 0.78rem;
   color: var(--text-muted);
+  line-height: 1.4;
 }
 
 .benefitIcon {
@@ -233,12 +369,14 @@
   gap: 8px;
   font-size: 0.8rem;
   color: var(--text-muted);
-  flex: 1 1 260px;
+  flex: 1 1 280px;
+  line-height: 1.45;
 }
 
 @media (max-width: 720px) {
   .cardsGrid,
-  .benefitsGrid {
+  .benefitsGrid,
+  .snapshotGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

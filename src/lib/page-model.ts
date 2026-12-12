@@ -20,6 +20,7 @@ export type StarterRoute =
   | "revision"
   | "search"
   | "settings"
+  | "signin"
   | "today";
 
 export interface AuthActionView {

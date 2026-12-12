@@ -243,10 +243,15 @@ export default function SettingsWorkspace({
                 <span>Refresh connection</span>
               </button>
             ) : (
-              <a href="/api/auth/start" className={s.primaryBtn}>
-                <LogIn size={15} />
-                <span>Sign in with Quran ID</span>
-              </a>
+              <>
+                <a href="/api/auth/start" className={s.primaryBtn}>
+                  <LogIn size={15} />
+                  <span>Sign in with Quran ID</span>
+                </a>
+                <Link href="/signin" className={s.segBtn}>
+                  <span>Create free account</span>
+                </Link>
+              </>
             )}
           </div>
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { LogIn, LogOut, RefreshCw, UploadCloud } from "lucide-react";
 
 import type { AccountPanelState } from "./nav-types";
@@ -49,14 +50,14 @@ export default function AccountMenu({
 
       <div className={shellStyles.accountActionsCompact}>
         {account.showLogin ? (
-          <a
-            href="/api/auth/start"
+          <Link
+            href="/signin"
             onClick={onNavigate}
             className={shellStyles.accountCompactBtn}
           >
             <LogIn size={14} strokeWidth={1.75} />
-            <span>Sign in with Quran ID</span>
-          </a>
+            <span>Sign in / Create account</span>
+          </Link>
         ) : null}
 
         {account.showRefresh ? (

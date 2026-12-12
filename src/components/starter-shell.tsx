@@ -9,6 +9,7 @@ import useSWR from "swr";
 import { starterConfig } from "../../starter.config";
 import AppShell from "@/components/shell/AppShell";
 import AdminFeedbackView from "@/components/admin/AdminFeedbackView";
+import AuthAccessView from "@/components/auth/AuthAccessView";
 import BetaIntroView from "@/components/beta/BetaIntroView";
 import CirclesWorkspace from "@/components/circles/CirclesWorkspace";
 import FeedbackThanksView from "@/components/feedback/FeedbackThanksView";
@@ -203,6 +204,7 @@ const getRouteFromPathname = (pathname: string): StarterRoute => {
   if (pathname.startsWith("/goals")) return "goals";
   if (pathname.startsWith("/reflect")) return "reflect";
   if (pathname.startsWith("/settings")) return "settings";
+  if (pathname.startsWith("/signin")) return "signin";
   return "today";
 };
 
@@ -2516,11 +2518,31 @@ export default function StarterShell() {
               <h1 className={styles.heroTitle}>Sign in with Quran Foundation to sync personal data.</h1>
             </div>
           </div>
-          <p className={styles.muted}>{routeAccess.message}</p>
-          <a className={styles["primary-action"]} href="/api/auth/start" style={{ marginTop: 12 }}>
-            Sign in with Quran Foundation
-          </a>
+          <p className={styles.muted}>
+            {routeAccess.message} New to Quran Foundation? You can create a free Quran ID in
+            seconds and return straight here.
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
+            <a className={styles["primary-action"]} href="/api/auth/start">
+              Sign in with Quran ID
+            </a>
+            <Link className={styles["secondary-action"]} href="/signin">
+              Create free account
+            </Link>
+          </div>
         </section>
+      );
+    }
+
+    if (route === "signin") {
+      return (
+        <AuthAccessView
+          isLoggedIn={Boolean(data?.isLoggedIn)}
+          isAuthLoading={isLoading}
+          accountProfile={data?.accountProfile ?? null}
+          onSyncProgress={() => void handleSyncToQuranId()}
+          onRefreshSession={() => void refreshUserSession()}
+        />
       );
     }
 

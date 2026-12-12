@@ -1144,6 +1144,17 @@ export async function mutateAuthorizedCircleForActor(params: {
             result: { deleted: false, left: false, khatamEventId: null, oasisAwardEligible: false },
           };
         }
+        const validTrailing =
+          Array.isArray(input.snapshot.trailing7Days) &&
+          input.snapshot.trailing7Days.length === 7 &&
+          input.snapshot.trailing7Days.every(
+            (day) => day && typeof day.dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day.dateKey),
+          )
+            ? input.snapshot.trailing7Days.map((day) => ({
+                dateKey: day.dateKey,
+                active: Boolean(day.active),
+              }))
+            : undefined;
         const safeSnapshot: SharedProgressSnapshot = {
           dateKey: /^\d{4}-\d{2}-\d{2}$/.test(input.snapshot.dateKey)
             ? input.snapshot.dateKey
@@ -1153,6 +1164,7 @@ export async function mutateAuthorizedCircleForActor(params: {
             0,
             Math.min(7, Math.floor(Number(input.snapshot.completedDaysThisWeek) || 0)),
           ),
+          ...(validTrailing ? { trailing7Days: validTrailing } : {}),
           focusAreaLabel: sanitizeCircleText(input.snapshot.focusAreaLabel, 48, "Quran practice"),
           updatedAt: now,
         };

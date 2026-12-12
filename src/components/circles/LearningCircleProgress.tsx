@@ -119,6 +119,27 @@ export default function LearningCircleProgress({
                           ? `${snap.focusAreaLabel} · ${snap.completedDaysThisWeek}/7 days active (last 7 days)`
                           : "Opted in · Syncing after next study activity"}
                     </div>
+                    {member.shareProgress &&
+                    Array.isArray(snap?.trailing7Days) &&
+                    snap.trailing7Days.length === 7 ? (
+                      <div
+                        className={c.memberWeekStrip}
+                        role="list"
+                        aria-label={`${member.displayName} last 7 days activity`}
+                      >
+                        {snap.trailing7Days.map((day) => (
+                          <span
+                            key={day.dateKey}
+                            role="listitem"
+                            title={`${day.dateKey}: ${day.active ? "Active" : "Quiet"}`}
+                            aria-label={`${day.dateKey}: ${day.active ? "Active" : "Quiet"}`}
+                            className={`${c.memberDayDot} ${
+                              day.active ? c.memberDayDotActive : ""
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
                 {!member.shareProgress ? (

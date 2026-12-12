@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { buildHistoricalForestSlots, buildSingleTodayTreeSlot, GROWTH_STAGES, OASIS_SPECIES_CATALOG } from "./catalog";
+import {
+  buildExampleForestRecords,
+  buildHistoricalForestSlots,
+  buildSingleTodayTreeSlot,
+  GROWTH_STAGES,
+  OASIS_SPECIES_CATALOG,
+} from "./catalog";
 import { computeSafeTreeScale, TREE_MAX_UNSCALED_CROWN_HEIGHT } from "./tree-painter";
 import {
   applyRewardEvent,
@@ -469,5 +475,15 @@ describe("Jannah Oasis: Volume 04 Unified Activity Engine & Freezes", () => {
         }
       }
     }
+  });
+
+  it("18. Example Forest builds 30 deterministic multi-species preview trees without altering real state", () => {
+    const baseState = createFreshDailyState(DAY_1);
+    const previewTrees = buildExampleForestRecords("2026-12-12");
+    expect(previewTrees).toHaveLength(30);
+    const distinctSpecies = new Set(previewTrees.map((t) => t.speciesId));
+    expect(distinctSpecies.size).toBe(15);
+    expect(baseState.completedTrees).toHaveLength(0);
+    expect(baseState.today.drops).toBe(0);
   });
 });

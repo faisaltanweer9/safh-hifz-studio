@@ -16,6 +16,8 @@ import {
 
 import JannahForestCanvas from "@/components/oasis/JannahForestCanvas";
 import {
+  buildExampleForestRecords,
+  buildHistoricalForestSlots,
   formatOasisCalendarDate,
   OASIS_SPECIES_CATALOG,
 } from "@/lib/oasis/catalog";
@@ -31,6 +33,7 @@ interface MyForestPanelProps {
   state: OasisStateV3;
   environment: OasisEnvironmentMode;
   fullscreen: boolean;
+  initialExamplePreview?: boolean;
   onChangeEnvironment: (next: OasisEnvironmentMode) => void;
   onToggleFullscreen: () => void;
   onUpdateTreePersonalization: (
@@ -58,15 +61,29 @@ export default function MyForestPanel({
   state,
   environment,
   fullscreen,
+  initialExamplePreview = false,
   onChangeEnvironment,
   onToggleFullscreen,
   onUpdateTreePersonalization,
   onBackToToday,
 }: MyForestPanelProps) {
-  const { trees: historicalTrees, slots: forestSlots } = useMemo(
+  const [exampleMode, setExampleMode] = useState(initialExamplePreview);
+
+  React.useEffect(() => {
+    if (initialExamplePreview) {
+      setExampleMode(true);
+    }
+  }, [initialExamplePreview]);
+
+  const { trees: realTrees, slots: realSlots } = useMemo(
     () => selectHistoricalForest(state),
     [state],
   );
+  const exampleTrees = useMemo(() => buildExampleForestRecords(state.today.date), [state.today.date]);
+  const exampleSlots = useMemo(() => buildHistoricalForestSlots(exampleTrees), [exampleTrees]);
+
+  const historicalTrees = exampleMode ? exampleTrees : realTrees;
+  const forestSlots = exampleMode ? exampleSlots : realSlots;
 
   const [selectedSlotIndex, setSelectedSlotIndex] = useState<number>(() =>
     Math.max(0, historicalTrees.length - 1),
@@ -160,9 +177,22 @@ export default function MyForestPanel({
               ? "You reached 10/10 daily drops today. At midnight, today's completed tree joins My Forest on this device while a fresh daily seed begins."
               : "My Forest keeps completed trees from previous calendar days on this device. Reach 10/10 drops on Today's Tree through Quran study, revision, or remembrance to add your first tree."}
           </p>
-          <button type="button" onClick={onBackToToday} className={styles.primaryActionLink}>
-            <span>Go to Today&apos;s Tree</span>
-          </button>
+          <div className={styles.actionRow}>
+            <button type="button" onClick={onBackToToday} className={styles.primaryActionLink}>
+              <span>Go to Today&apos;s Tree</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setExampleMode(true);
+                setSelectedSlotIndex(Math.max(0, exampleSlots.length - 1));
+              }}
+              className={styles.secondaryActionBtn}
+            >
+              <Trees size={15} strokeWidth={1.75} />
+              <span>Preview a 30-day forest</span>
+            </button>
+          </div>
         </div>
 
         {catalogDisclosure}
@@ -222,6 +252,28 @@ export default function MyForestPanel({
 
   return (
     <div className={fullscreen ? styles.rootFullscreen : styles.todayBody}>
+      {!fullscreen && exampleMode ? (
+        <div className={styles.exampleBanner} role="status" aria-label="Example Forest preview notice">
+          <div>
+            <p className={styles.exampleBannerTitle}>Example Forest — illustrative preview</p>
+            <p className={styles.detailNote}>
+              30 sample trees across all 15 species. Does not modify your personal trees, streaks,
+              Quran records, or Circles.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setExampleMode(false);
+              setSelectedSlotIndex(Math.max(0, realSlots.length - 1));
+            }}
+            className={styles.secondaryActionBtn}
+          >
+            <span>Return to My Forest</span>
+          </button>
+        </div>
+      ) : null}
+
       <div className={`${styles.stageFrame} ${fullscreen ? styles.stageFrameFullscreen : ""}`}>
         {fullscreen ? stageControls : null}
 
@@ -283,15 +335,34 @@ export default function MyForestPanel({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => jumpToSlot(forestSlots.length - 1)}
-              disabled={safeSelected === forestSlots.length - 1}
-              className={styles.secondaryActionBtn}
-            >
-              <ChevronsRight size={16} strokeWidth={1.75} />
-              <span>Jump to Latest</span>
-            </button>
+            <div className={styles.actionRow}>
+              <button
+                type="button"
+                onClick={() => jumpToSlot(forestSlots.length - 1)}
+                disabled={safeSelected === forestSlots.length - 1}
+                className={styles.secondaryActionBtn}
+              >
+                <ChevronsRight size={16} strokeWidth={1.75} />
+                <span>Jump to Latest</span>
+              </button>
+              {!exampleMode ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExampleMode(true);
+                    setSelectedSlotIndex(Math.max(0, exampleSlots.length - 1));
+                    setFocusRequest((prev) => ({
+                      key: (prev?.key ?? 0) + 1,
+                      slotIndex: Math.max(0, exampleSlots.length - 1),
+                    }));
+                  }}
+                  className={styles.secondaryActionBtn}
+                >
+                  <Trees size={15} strokeWidth={1.75} />
+                  <span>Preview a 30-day forest</span>
+                </button>
+              ) : null}
+            </div>
           </div>
 
           <section className={styles.treeInspector} aria-label="Selected historical tree details">
@@ -334,88 +405,92 @@ export default function MyForestPanel({
               </div>
             ) : null}
 
-            <div className={styles.editorialRule} />
+            {!exampleMode ? (
+              <>
+                <div className={styles.editorialRule} />
 
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 10,
-                flexWrap: "wrap",
-              }}
-            >
-              <span
-                className={styles.detailEyebrow}
-                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-              >
-                <Lock size={12} />
-                {activeSlot.privateIntention
-                  ? isRevealed
-                    ? `Private intention: "${activeSlot.privateIntention}"`
-                    : "Private intention hidden"
-                  : "No private intention saved"}
-              </span>
-              <div className={styles.actionRow}>
-                {activeSlot.privateIntention ? (
-                  <button
-                    type="button"
-                    className={styles.phraseBtn}
-                    onClick={() =>
-                      setRevealIntentionTreeId(isRevealed ? null : activeSlot.treeId)
-                    }
-                  >
-                    {isRevealed ? "Hide" : "Reveal"}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className={styles.phraseBtn}
-                  onClick={() => {
-                    setDraftName(activeSlot.customName ?? "");
-                    setDraftIntention(activeSlot.privateIntention ?? "");
-                    setEditingTreeId(isEditing ? null : activeSlot.treeId);
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    flexWrap: "wrap",
                   }}
                 >
-                  {isEditing ? "Cancel" : "Edit Name / Intention"}
-                </button>
-              </div>
-            </div>
+                  <span
+                    className={styles.detailEyebrow}
+                    style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                  >
+                    <Lock size={12} />
+                    {activeSlot.privateIntention
+                      ? isRevealed
+                        ? `Private intention: "${activeSlot.privateIntention}"`
+                        : "Private intention hidden"
+                      : "No private intention saved"}
+                  </span>
+                  <div className={styles.actionRow}>
+                    {activeSlot.privateIntention ? (
+                      <button
+                        type="button"
+                        className={styles.phraseBtn}
+                        onClick={() =>
+                          setRevealIntentionTreeId(isRevealed ? null : activeSlot.treeId)
+                        }
+                      >
+                        {isRevealed ? "Hide" : "Reveal"}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className={styles.phraseBtn}
+                      onClick={() => {
+                        setDraftName(activeSlot.customName ?? "");
+                        setDraftIntention(activeSlot.privateIntention ?? "");
+                        setEditingTreeId(isEditing ? null : activeSlot.treeId);
+                      }}
+                    >
+                      {isEditing ? "Cancel" : "Edit Name / Intention"}
+                    </button>
+                  </div>
+                </div>
 
-            {isEditing ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  onUpdateTreePersonalization(activeSlot.treeId, {
-                    customName: draftName,
-                    privateIntention: draftIntention,
-                  });
-                  setEditingTreeId(null);
-                }}
-                className={styles.personalGrid}
-              >
-                <input
-                  type="text"
-                  maxLength={60}
-                  value={draftName}
-                  onChange={(e) => setDraftName(e.target.value)}
-                  placeholder="Optional tree name"
-                  aria-label="Edit historical tree name"
-                  className={styles.personalInput}
-                />
-                <input
-                  type="text"
-                  maxLength={240}
-                  value={draftIntention}
-                  onChange={(e) => setDraftIntention(e.target.value)}
-                  placeholder="Private intention (stored on this device)"
-                  aria-label="Edit historical private intention"
-                  className={styles.personalInput}
-                />
-                <button type="submit" className={styles.primaryActionLink}>
-                  Save Privately
-                </button>
-              </form>
+                {isEditing ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      onUpdateTreePersonalization(activeSlot.treeId, {
+                        customName: draftName,
+                        privateIntention: draftIntention,
+                      });
+                      setEditingTreeId(null);
+                    }}
+                    className={styles.personalGrid}
+                  >
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={draftName}
+                      onChange={(e) => setDraftName(e.target.value)}
+                      placeholder="Optional tree name"
+                      aria-label="Edit historical tree name"
+                      className={styles.personalInput}
+                    />
+                    <input
+                      type="text"
+                      maxLength={240}
+                      value={draftIntention}
+                      onChange={(e) => setDraftIntention(e.target.value)}
+                      placeholder="Private intention (stored on this device)"
+                      aria-label="Edit historical private intention"
+                      className={styles.personalInput}
+                    />
+                    <button type="submit" className={styles.primaryActionLink}>
+                      Save Privately
+                    </button>
+                  </form>
+                ) : null}
+              </>
             ) : null}
           </section>
 

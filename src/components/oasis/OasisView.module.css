@@ -956,6 +956,24 @@
 }
 
 /* My Forest Controls & Inspector */
+.exampleBanner {
+  padding: 14px 16px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-accent);
+  background: var(--accent-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.exampleBannerTitle {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
 .forestNavBar {
   display: flex;
   align-items: center;

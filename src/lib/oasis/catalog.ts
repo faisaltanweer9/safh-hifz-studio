@@ -346,6 +346,56 @@ export function emptyContributions(): OasisContributions {
   };
 }
 
+/**
+ * Generates an isolated, read-only 30-day illustrative tree collection covering all 15
+ * botanical species for My Forest demonstrations without modifying any personal records.
+ */
+export function buildExampleForestRecords(
+  anchorDateKey = "2026-12-12",
+): OasisCompletedTreeRecord[] {
+  const [y, m, d] = anchorDateKey.split("-").map(Number);
+  const baseDate = new Date(Date.UTC(y || 2026, (m || 12) - 1, d || 12));
+  const out: OasisCompletedTreeRecord[] = [];
+
+  for (let i = 0; i < 30; i += 1) {
+    const dt = new Date(baseDate.getTime() - (30 - i) * 24 * 60 * 60 * 1000);
+    const completionDate = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(
+      2,
+      "0",
+    )}-${String(dt.getUTCDate()).padStart(2, "0")}`;
+    const species = getTreeSpeciesForSlot(i);
+    const treeId = `example-preview:${String(i + 1).padStart(2, "0")}`;
+    const mode = i % 4;
+    const contributingSummary: OasisContributions = {
+      ...emptyContributions(),
+      hifz: mode === 0 ? 5 : mode === 1 ? 3 : 2,
+      revision: mode === 1 ? 4 : mode === 2 ? 2 : 1,
+      exam: mode === 2 ? 2 : 1,
+      listen_ayah: mode === 3 ? 2 : 1,
+      listen_duration: mode === 3 ? 2 : 0,
+      hadith: i % 5 === 0 ? 1 : 0,
+      dhikr: mode === 0 ? 3 : 1,
+      khatam: i % 10 === 9 ? 3 : 0,
+    };
+
+    out.push({
+      treeId,
+      completionDate,
+      isLegacy: false,
+      speciesId: species.id,
+      slotIndex: i,
+      variationSeed: hashStringSeed(treeId),
+      customName: i === 29 ? "Al-Mulk Milestone" : i === 0 ? "Day 1 Beginning" : null,
+      privateIntention: null,
+      contributingSummary,
+      dhikrCyclesContributed: contributingSummary.dhikr,
+      policyVersion: 3,
+    });
+  }
+
+  return out;
+}
+
 export function formatOasisCalendarDate(dateKey: string): string {
   const [y, m, d] = dateKey.split("-").map(Number);
   if (!y || !m || !d) return dateKey;

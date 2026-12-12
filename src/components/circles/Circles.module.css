@@ -753,6 +753,27 @@
   color: var(--text-primary);
 }
 
+.memberWeekStrip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.memberDayDot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  display: inline-block;
+}
+
+.memberDayDotActive {
+  background: var(--status-success);
+  border-color: var(--status-success);
+}
+
 @media (max-width: 720px) {
   .summaryStrip {
     grid-template-columns: 1fr;

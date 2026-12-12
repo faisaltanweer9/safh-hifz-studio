@@ -24,6 +24,7 @@ import TodayView from "@/components/today/TodayView";
 import type { UnfinishedSessionSummary } from "@/components/today/ResumeLearning";
 import {
   buildCircleSyncSignature,
+  buildTrailingSevenDaysPresence,
   countLastSevenActiveDays,
 } from "@/lib/circles/progress-sync";
 import {
@@ -302,10 +303,12 @@ export default function StarterShell() {
   );
   const [shellFocusMode, setShellFocusMode] = useState(false);
   const [oasisInitialTab, setOasisInitialTab] = useState<string | null>(null);
+  const [oasisPreviewExample, setOasisPreviewExample] = useState(false);
   const [oasisState, setOasisState] = useState<OasisStateV3>(() =>
     createFreshDailyState(SSR_ANCHOR_DATE),
   );
   const lastSyncedCircleSigRef = useRef<Map<string, string>>(new Map());
+  const [circleSyncRetryTick, setCircleSyncRetryTick] = useState(0);
   const [waterPulseKey, setWaterPulseKey] = useState(0);
   const [streakDays, setStreakDays] = useState(0);
   const [activityLog, setActivityLog] = useState<Record<string, number>>({});
@@ -526,7 +529,11 @@ export default function StarterShell() {
         router.replace("/progress#quran-coverage");
       } else if (window.location.pathname === "/oasis") {
         const oasisTab = searchParams.get("tab");
-        if (oasisTab === "dhikr" || oasisTab === "forest" || oasisTab === "journey") {
+        const isExample = searchParams.get("preview") === "example";
+        setOasisPreviewExample(isExample);
+        if (isExample) {
+          setOasisInitialTab("forest");
+        } else if (oasisTab === "dhikr" || oasisTab === "forest" || oasisTab === "journey") {
           setOasisInitialTab(oasisTab);
         }
       } else if (window.location.pathname === "/" || window.location.pathname === "/hifz") {
@@ -823,6 +830,7 @@ export default function StarterShell() {
         prevOwner && prevOwner !== "guest" && prevOwner !== nextOwner,
       );
       if (switchingAwayFromSignedInUser) {
+        lastSyncedCircleSigRef.current.clear();
         localStorage.removeItem(STORAGE_KEYS.reviews);
         localStorage.removeItem(STORAGE_KEYS.lastStudied);
         localStorage.removeItem(STORAGE_KEYS.lastViewed);
@@ -1383,7 +1391,11 @@ export default function StarterShell() {
       ? "/api/circles"
       : null,
     fetchJson,
-    { refreshInterval: route === "circles" ? 8000 : 0, revalidateOnFocus: route === "circles" },
+    {
+      refreshInterval: route === "circles" ? 8000 : 0,
+      revalidateOnFocus: route === "circles",
+      revalidateOnReconnect: true,
+    },
   );
 
   const circlesList = useMemo(
@@ -1747,6 +1759,10 @@ export default function StarterShell() {
   }, [circlesList]);
   const mySharedSnapshot: SharedProgressSnapshot = useMemo(() => {
     const todaySummary = selectTodayActivity(oasisState);
+    const trailing7Days = buildTrailingSevenDaysPresence(
+      oasisState.activityLedger,
+      oasisState.today.date,
+    );
     const activeWeekDays = countLastSevenActiveDays(
       oasisState.activityLedger,
       oasisState.today.date,
@@ -1755,14 +1771,38 @@ export default function StarterShell() {
       dateKey: oasisState.today.date,
       qualifiedToday: todaySummary.hadActiveActivityToday,
       completedDaysThisWeek: activeWeekDays,
+      trailing7Days,
       focusAreaLabel: selectedPortion.label || activeSurahTitle,
       updatedAt: oasisState.today.date,
     };
   }, [oasisState, selectedPortion.label, activeSurahTitle]);
 
+  // Reset pending Circle sync cache & refresh list when switching accounts or signing out
+  useEffect(() => {
+    lastSyncedCircleSigRef.current.clear();
+    void mutateCirclesList();
+  }, [actorKey, mutateCirclesList]);
+
+  // Refresh Circle view & trigger pending upload check on reconnect or window focus
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleReconnectOrFocus = () => {
+      setCircleSyncRetryTick((tick) => tick + 1);
+      if (route === "circles") {
+        void mutateCirclesList();
+      }
+    };
+    window.addEventListener("online", handleReconnectOrFocus);
+    window.addEventListener("focus", handleReconnectOrFocus);
+    return () => {
+      window.removeEventListener("online", handleReconnectOrFocus);
+      window.removeEventListener("focus", handleReconnectOrFocus);
+    };
+  }, [route, mutateCirclesList]);
+
   // Global deduplicated background Circle progress sync:
   // Updates opted-in Circles right after genuine learning activity without requiring
-  // users to open /circles first, and never spams Redis on Dhikr taps or unchanged state.
+  // users to open /circles first, never caches failed uploads as synced, and retries cleanly.
   useEffect(() => {
     if (oasisState.today.date === "2026-01-01" || circlesList.length === 0) return;
 
@@ -1777,6 +1817,7 @@ export default function StarterShell() {
         dateKey: mySharedSnapshot.dateKey,
         qualifiedToday: mySharedSnapshot.qualifiedToday,
         completedDaysLast7: mySharedSnapshot.completedDaysThisWeek,
+        trailing7Days: mySharedSnapshot.trailing7Days,
         focusAreaLabel: mySharedSnapshot.focusAreaLabel,
       });
       if (lastSyncedCircleSigRef.current.get(circle.id) !== sig) {
@@ -1786,6 +1827,8 @@ export default function StarterShell() {
 
     if (candidates.length === 0) return;
 
+    let cancelled = false;
+    let retryTimer: number | null = null;
     const timer = window.setTimeout(() => {
       void Promise.all(
         candidates.map(async ({ circleId, sig }) => {
@@ -1800,6 +1843,7 @@ export default function StarterShell() {
                   dateKey: mySharedSnapshot.dateKey,
                   qualifiedToday: mySharedSnapshot.qualifiedToday,
                   completedDaysThisWeek: mySharedSnapshot.completedDaysThisWeek,
+                  trailing7Days: mySharedSnapshot.trailing7Days,
                   focusAreaLabel: mySharedSnapshot.focusAreaLabel,
                   updatedAt: new Date().toISOString(),
                 },
@@ -1807,20 +1851,41 @@ export default function StarterShell() {
             });
             if (response.ok) {
               lastSyncedCircleSigRef.current.set(circleId, sig);
+              return true;
             }
+            return false;
           } catch {
-            // Safe retry on next eligible state change; never block local study
+            return false;
           }
         }),
-      ).then(() => {
-        if (route === "circles") {
+      ).then((outcomes) => {
+        if (cancelled) return;
+        const hadSuccess = outcomes.some(Boolean);
+        const hadFailure = outcomes.some((ok) => !ok);
+        if (hadSuccess && route === "circles") {
           void mutateCirclesList();
         }
+        if (hadFailure) {
+          retryTimer = window.setTimeout(() => {
+            setCircleSyncRetryTick((tick) => tick + 1);
+          }, 6000);
+        }
       });
-    }, 1400);
+    }, 1200);
 
-    return () => window.clearTimeout(timer);
-  }, [circlesList, mySharedSnapshot, oasisState.today.date, route, mutateCirclesList]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+    };
+  }, [
+    circlesList,
+    mySharedSnapshot,
+    oasisState.today.date,
+    route,
+    mutateCirclesList,
+    circleSyncRetryTick,
+  ]);
 
   const renderReader = () => (
     <>
@@ -2345,6 +2410,7 @@ export default function StarterShell() {
           circleJuzCompleted={myKhatamCompletedTotal}
           fullscreen={shellFocusMode}
           initialTab={oasisInitialTab}
+          initialPreviewExample={oasisPreviewExample}
           onFullscreenChange={setShellFocusMode}
           onSelectDhikrPhrase={handleSelectDhikrPhrase}
           onTapDhikr={handleTapDhikr}

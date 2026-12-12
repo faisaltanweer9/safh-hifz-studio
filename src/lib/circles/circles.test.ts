@@ -476,4 +476,143 @@ describe("Volume 06: Circles & Community security, concurrency, and privacy", ()
     );
     expect(createRes.status).toBe(503);
   });
+
+  it("19. delivers consented trailing7Days per-day status to another Circle member and rejects malformed day arrays", async () => {
+    const circlesRoute = await import("@/app/api/circles/route");
+    const joinRoute = await import("@/app/api/circles/join/route");
+    const detailRoute = await import("@/app/api/circles/[circleId]/route");
+    const { buildTrailingSevenDaysPresence } = await import("@/lib/circles/progress-sync");
+
+    const createRes = await circlesRoute.POST(
+      new NextRequest("http://localhost:3000/api/circles", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Evening Hifz Companions",
+          type: "learning",
+          learningObjective: "daily-hifz",
+          displayName: "Tariq",
+          shareProgress: true,
+        }),
+      }),
+    );
+    const cookieA = cookieHeaderFrom(createRes);
+    const created = (await createRes.json()) as {
+      circle: { id: string; invite: { code: string } };
+    };
+    const circleId = created.circle.id;
+
+    const preB = await circlesRoute.GET(new NextRequest("http://localhost:3000/api/circles"));
+    const cookieB = cookieHeaderFrom(preB);
+    await joinRoute.POST(
+      new NextRequest("http://localhost:3000/api/circles/join", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: cookieB },
+        body: JSON.stringify({
+          code: created.circle.invite.code,
+          displayName: "Samira",
+          shareProgress: true,
+        }),
+      }),
+    );
+
+    const trailing7Days = buildTrailingSevenDaysPresence(
+      [
+        {
+          eventId: "e1",
+          category: "hifz",
+          localDate: "2026-12-10",
+          occurredAt: "2026-12-10T10:00:00Z",
+          meaningfulUnits: 1,
+          rawEligibleDrops: 1,
+          dropsApplied: 1,
+          excessDrops: 0,
+          overlapCreditDeducted: 0,
+          summaryLabel: "Studied 67:1",
+        },
+        {
+          eventId: "e2",
+          category: "hifz",
+          localDate: "2026-12-12",
+          occurredAt: "2026-12-12T10:00:00Z",
+          meaningfulUnits: 1,
+          rawEligibleDrops: 1,
+          dropsApplied: 1,
+          excessDrops: 0,
+          overlapCreditDeducted: 0,
+          summaryLabel: "Studied 67:2",
+        },
+      ],
+      "2026-12-12",
+    );
+
+    expect(trailing7Days).toHaveLength(7);
+    expect(trailing7Days.filter((d) => d.active)).toHaveLength(2);
+
+    // Actor A publishes opted-in snapshot -> Actor B reads Circle and receives updated status + 7-day cells
+    await detailRoute.POST(
+      new NextRequest(`http://localhost:3000/api/circles/${circleId}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: cookieA },
+        body: JSON.stringify({
+          action: "sync-my-progress",
+          snapshot: {
+            dateKey: "2026-12-12",
+            qualifiedToday: true,
+            completedDaysThisWeek: 2,
+            trailing7Days,
+            focusAreaLabel: "67. Al-Mulk (30 ayahs)",
+            updatedAt: new Date().toISOString(),
+          },
+        }),
+      }),
+      { params: Promise.resolve({ circleId }) },
+    );
+
+    // Actor B posts invalid 3-day array -> server omits malformed trailing7Days without fabricating
+    await detailRoute.POST(
+      new NextRequest(`http://localhost:3000/api/circles/${circleId}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: cookieB },
+        body: JSON.stringify({
+          action: "sync-my-progress",
+          snapshot: {
+            dateKey: "2026-12-12",
+            qualifiedToday: false,
+            completedDaysThisWeek: 1,
+            trailing7Days: [{ dateKey: "bad", active: true }],
+            focusAreaLabel: "1. Al-Fatihah",
+            updatedAt: new Date().toISOString(),
+          },
+        }),
+      }),
+      { params: Promise.resolve({ circleId }) },
+    );
+
+    const viewBRes = await detailRoute.GET(
+      new NextRequest(`http://localhost:3000/api/circles/${circleId}`, {
+        headers: { cookie: cookieB },
+      }),
+      { params: Promise.resolve({ circleId }) },
+    );
+    const viewBJson = (await viewBRes.json()) as {
+      circle: {
+        members: Array<{
+          displayName: string;
+          sharedSnapshot: {
+            qualifiedToday: boolean;
+            completedDaysThisWeek: number;
+            trailing7Days?: Array<{ dateKey: string; active: boolean }>;
+          } | null;
+        }>;
+      };
+    };
+    const tariqFromB = viewBJson.circle.members.find((m) => m.displayName === "Tariq")!;
+    expect(tariqFromB.sharedSnapshot?.qualifiedToday).toBe(true);
+    expect(tariqFromB.sharedSnapshot?.trailing7Days).toHaveLength(7);
+    expect(tariqFromB.sharedSnapshot?.trailing7Days?.filter((d) => d.active)).toHaveLength(2);
+
+    const samiraFromB = viewBJson.circle.members.find((m) => m.displayName === "Samira")!;
+    expect(samiraFromB.sharedSnapshot?.trailing7Days).toBeUndefined();
+  });
 });

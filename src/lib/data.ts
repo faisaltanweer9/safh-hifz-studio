@@ -7,6 +7,10 @@ import { getConfig } from "@/lib/env";
 import { decodeJwt } from "@/lib/oauth";
 import type { StoredSession } from "@/lib/session/store";
 import { createClients, getSearchModeQuick } from "@/lib/sdk";
+import {
+  normalizeIndopakNastaleeqVerse,
+  normalizeQpcHafsVerse,
+} from "@/lib/quran-script";
 import type {
   BookmarkItem,
   BootstrapPayload,
@@ -337,7 +341,9 @@ const normalizeSearchResults = (response: unknown, query: string) => {
     const text = asNullableString(item.text);
     const arabicText =
       asNullableString(
-        item.textUthmani ??
+        item.textQpcHafs ??
+          item.text_qpc_hafs ??
+          item.textUthmani ??
           item.text_uthmani ??
           item.textUthmaniSimple ??
           item.textImlaei ??
@@ -345,10 +351,17 @@ const normalizeSearchResults = (response: unknown, query: string) => {
           item.arabicText ??
           item.arabic,
       ) ?? (containsArabic(text) ? text : null);
+    const rawIndopak = asNullableString(
+      item.textIndopakNastaleeq ??
+        item.text_indopak_nastaleeq ??
+        item.textIndopak ??
+        item.text_indopak,
+    );
     const verseKey = asNullableString(item.key ?? item.verseKey);
 
     return {
-      arabicText,
+      arabicText: arabicText ? normalizeQpcHafsVerse(arabicText) : null,
+      arabicIndopak: rawIndopak ? normalizeIndopakNastaleeqVerse(rawIndopak) : null,
       readerUrl: buildReaderUrlFromKey(verseKey),
       text:
         text ??
@@ -498,6 +511,8 @@ export const loadReaderData = async (
     Array.from({ length: totalVersePages }, (_value, index) =>
       serverClient.content.v4.verses.byChapter(chapterId, {
         fields: {
+          textIndopakNastaleeq: true,
+          textQpcHafs: true,
           textUthmani: true,
         },
         page: index + 1,
@@ -514,15 +529,27 @@ export const loadReaderData = async (
 
   const verses = versePageResponses
     .flatMap((response) => toArray(response, ["data", "verses"]))
-    .map((verse) => ({
-      arabicText: asString(verse.textUthmani),
-      id: asString(
-        verse.id ?? verse.verseKey ?? `${chapterId}-${asString(verse.verseNumber, "verse")}`,
-      ),
-      translationText: getTranslationText(verse.translations, config.translationIds[0]),
-      verseKey: asNullableString(verse.verseKey),
-      verseNumber: asNullableNumber(verse.verseNumber),
-    }));
+    .map((verse) => {
+      const uthmaniRaw = asString(
+        verse.textQpcHafs ?? verse.text_qpc_hafs ?? verse.textUthmani ?? verse.text_uthmani,
+      );
+      const indopakRaw = asNullableString(
+        verse.textIndopakNastaleeq ??
+          verse.text_indopak_nastaleeq ??
+          verse.textIndopak ??
+          verse.text_indopak,
+      );
+      return {
+        arabicText: normalizeQpcHafsVerse(uthmaniRaw),
+        textIndopak: indopakRaw ? normalizeIndopakNastaleeqVerse(indopakRaw) : null,
+        id: asString(
+          verse.id ?? verse.verseKey ?? `${chapterId}-${asString(verse.verseNumber, "verse")}`,
+        ),
+        translationText: getTranslationText(verse.translations, config.translationIds[0]),
+        verseKey: asNullableString(verse.verseKey),
+        verseNumber: asNullableNumber(verse.verseNumber),
+      };
+    });
 
   return {
     chapter: {

@@ -130,12 +130,12 @@ export default function KnowledgeInspector({
   const panelInner = (
     <>
       <div className={s.inspectorHeader}>
-        <h2 className={s.inspectorTitle}>Context · {verse.verseKey}</h2>
+        <h2 className={s.inspectorTitle}>Verse Insights · {verse.verseKey}</h2>
         <button
           type="button"
           className={s.actionIconOnlyBtn}
           onClick={onClose}
-          aria-label="Close knowledge inspector"
+          aria-label="Close verse insights"
         >
           <X size={16} />
         </button>
@@ -309,7 +309,7 @@ export default function KnowledgeInspector({
                     <BookOpenText size={14} />
                     {readHadithKeys.includes(verse.verseKey)
                       ? "Hadith reading logged today"
-                      : "Confirm Hadith read (+1 Oasis drop)"}
+                      : "Confirm Hadith read (+1 Jannah Tree drop)"}
                   </button>
                 ) : null}
               </>

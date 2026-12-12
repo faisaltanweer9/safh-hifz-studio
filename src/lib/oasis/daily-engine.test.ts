@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { buildHistoricalForestSlots, GROWTH_STAGES, OASIS_SPECIES_CATALOG } from "./catalog";
+import {
+  buildExampleForestRecords,
+  buildHistoricalForestSlots,
+  buildSingleTodayTreeSlot,
+  GROWTH_STAGES,
+  OASIS_SPECIES_CATALOG,
+} from "./catalog";
+import { computeSafeTreeScale, TREE_MAX_UNSCALED_CROWN_HEIGHT } from "./tree-painter";
 import {
   applyRewardEvent,
   createFreshDailyState,
   mergeOasisStates,
+  recordAyahEngagement,
   recordDhikrRepetition,
   recordHadithRead,
   recordListeningProgress,
@@ -100,23 +108,54 @@ describe("Jannah Oasis: Volume 04 Unified Activity Engine & Freezes", () => {
     expect(state.listeningTotals.twoMinuteBlocks).toBe(1);
   });
 
-  it("3. Five distinct studied ayahs produce +2 drops while fewer than 5 record activity without premature drops", () => {
+  it("3. Canonical per-ayah reward: 1 distinct ayah earns +1 drop with same-day cross-mode deduplication", () => {
     let state = createFreshDailyState(DAY_1);
-    for (const vk of ["67:1", "67:2", "67:3", "67:4"]) {
-      const r = recordStudiedAyahProgress(state, vk, DAY_1);
-      state = r.state;
-      expect(r.awardedDrops).toBe(0);
-    }
-    // Duplicate ayah does not advance distinct count
-    state = recordStudiedAyahProgress(state, "67:4", DAY_1).state;
-    expect(selectTodayActivity(state).distinctAyahsStudiedCount).toBe(4);
 
-    // 5th distinct ayah completes the batch -> +2 drops!
-    const fifth = recordStudiedAyahProgress(state, "67:5", DAY_1);
-    state = fifth.state;
-    expect(fifth.awardedDrops).toBe(2);
+    // First ayah studied -> immediately earns +1 drop (no 5-ayah gate!)
+    const first = recordAyahEngagement(state, "67:1", "hifz", DAY_1);
+    state = first.state;
+    expect(first.awardedDrops).toBe(1);
+    expect(state.today.drops).toBe(1);
+    expect(selectTodayActivity(state).distinctAyahsStudiedCount).toBe(1);
+
+    // Re-engaging same ayah via WBW or full audio or revision same day -> 0 extra drops
+    const dupWbw = recordAyahEngagement(state, "67:1", "wbw", DAY_1);
+    state = dupWbw.state;
+    expect(dupWbw.awardedDrops).toBe(0);
+    expect(dupWbw.duplicate).toBe(true);
+
+    const dupRev = recordAyahEngagement(state, "67:1", "revision", DAY_1);
+    state = dupRev.state;
+    expect(dupRev.awardedDrops).toBe(0);
+
+    const dupListen = recordListeningProgress(
+      state,
+      { verseKey: "67:1", deltaSeconds: 2, ayahCompleted: true },
+      DAY_1,
+    );
+    state = dupListen.state;
+    expect(dupListen.totalDropsAwarded).toBe(0);
+    // Listening telemetry still counts completed ayah accurately!
+    expect(state.listeningTotals.completedAyahs).toBe(1);
+
+    // Distinct new ayah via WBW -> +1 drop (total = 2)
+    const second = recordAyahEngagement(state, "67:2", "wbw", DAY_1);
+    state = second.state;
+    expect(second.awardedDrops).toBe(1);
     expect(state.today.drops).toBe(2);
-    expect(state.learningTotals.distinctAyahsStudied).toBe(5);
+
+    // Distinct new ayah listened first -> +1 via listen_ayah (3), then studying same 67:3 same day -> +0
+    const thirdListen = recordListeningProgress(
+      state,
+      { verseKey: "67:3", deltaSeconds: 2, ayahCompleted: true },
+      DAY_1,
+    );
+    state = thirdListen.state;
+    expect(thirdListen.totalDropsAwarded).toBe(1);
+    const thirdStudy = recordStudiedAyahProgress(state, "67:3", DAY_1);
+    state = thirdStudy.state;
+    expect(thirdStudy.awardedDrops).toBe(0);
+    expect(selectTodayActivity(state).distinctAyahsStudiedCount).toBe(3);
   });
 
   it("4-5. Meaningful Hadith reading (+1), Dhikr-only completion, and mixed daily progression", () => {
@@ -137,7 +176,7 @@ describe("Jannah Oasis: Volume 04 Unified Activity Engine & Freezes", () => {
     expect(mixed.today.drops).toBe(1);
     expect(mixed.hadithTotals.articlesRead).toBe(1);
 
-    for (const vk of ["67:1", "67:2", "67:3", "67:4", "67:5"]) {
+    for (const vk of ["67:1", "67:2"]) {
       mixed = recordStudiedAyahProgress(mixed, vk, DAY_1).state; // +2
     }
     mixed = applyRewardEvent(
@@ -233,16 +272,20 @@ describe("Jannah Oasis: Volume 04 Unified Activity Engine & Freezes", () => {
     expect(selectTodayTree(state).completed).toBe(true);
     expect(selectHistoricalForest(state).totalHistoricalTrees).toBe(0);
 
-    // Extra Dhikr post-10 continues counting without spawning a 2nd tree
+    // Extra Dhikr post-10 continues counting phrase-specifically without spawning a 2nd tree
     for (let i = 0; i < 33; i++) {
       state = recordDhikrRepetition(state, "astaghfirullah", DAY_2).state;
     }
-    expect(state.dhikr.todayCount).toBe(33);
+    state = recordDhikrRepetition(state, "subhanallah_wabihamdihi", DAY_2).state;
+    expect(state.dhikr.todayCount).toBe(34);
+    expect(state.dhikr.countsByPhrase?.astaghfirullah).toBe(33);
+    expect(state.dhikr.countsByPhrase?.subhanallah_wabihamdihi).toBe(1);
     expect(state.completedTrees).toHaveLength(1);
 
-    // Undo after tap maintains anti-farming highestCreditedCycle
+    // Undo after tap maintains anti-farming highestCreditedCycle and phrase count
     state = undoLastDhikrRepetition(state, DAY_2);
-    expect(state.dhikr.currentCycleTaps).toBe(32);
+    expect(state.dhikr.countsByPhrase?.subhanallah_wabihamdihi).toBe(0);
+    expect(state.dhikr.currentCycleTaps).toBe(0);
 
     // Rollover to Day 3: Yesterday's completed tree enters My Forest once; Day 3 starts at 0
     state = rolloverIfNewDay(state, DAY_3);
@@ -403,5 +446,44 @@ describe("Jannah Oasis: Volume 04 Unified Activity Engine & Freezes", () => {
         expect(phrase.recommendedReps).toBeNull();
       }
     }
+  });
+
+  it("17. Responsive tree framing keeps all 15 species and stages 0-10 inside canvas bounds across viewports", () => {
+    expect(OASIS_SPECIES_CATALOG).toHaveLength(15);
+    const viewports = [
+      { label: "today-mobile", width: 288, height: 185, topMargin: 12 },
+      { label: "today-desktop", width: 420, height: 210, topMargin: 12 },
+      { label: "stage-mobile", width: 288, height: 240, topMargin: 12 },
+      { label: "stage-desktop", width: 680, height: 360, topMargin: 12 },
+      { label: "fullscreen-hud", width: 390, height: 780, topMargin: 62 },
+    ];
+    for (const species of OASIS_SPECIES_CATALOG) {
+      for (let stage = 0; stage <= 10; stage++) {
+        const fakeToday = createFreshDailyState(DAY_1).today;
+        fakeToday.speciesId = species.id;
+        fakeToday.drops = stage;
+        const slot = buildSingleTodayTreeSlot(fakeToday);
+        for (const vp of viewports) {
+          const gy = Math.round(vp.height * slot.groundYRatio);
+          const safeScale = computeSafeTreeScale(slot.scale, gy, vp.height, vp.width, {
+            topMarginPx: vp.topMargin,
+          });
+          const crownTopY = gy - TREE_MAX_UNSCALED_CROWN_HEIGHT * safeScale;
+          expect(crownTopY).toBeGreaterThanOrEqual(vp.topMargin - 0.5);
+          expect(safeScale).toBeGreaterThanOrEqual(0.38);
+          expect(safeScale).toBeLessThanOrEqual(slot.scale);
+        }
+      }
+    }
+  });
+
+  it("18. Example Forest builds 30 deterministic multi-species preview trees without altering real state", () => {
+    const baseState = createFreshDailyState(DAY_1);
+    const previewTrees = buildExampleForestRecords("2026-12-12");
+    expect(previewTrees).toHaveLength(30);
+    const distinctSpecies = new Set(previewTrees.map((t) => t.speciesId));
+    expect(distinctSpecies.size).toBe(15);
+    expect(baseState.completedTrees).toHaveLength(0);
+    expect(baseState.today.drops).toBe(0);
   });
 });

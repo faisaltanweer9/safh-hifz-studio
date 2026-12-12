@@ -44,7 +44,7 @@ export default function BetaIntroView() {
         <article className={f.pillarCard}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--accent-primary)" }}>
             <Award size={18} />
-            <h2 className={f.pillarTitle}>Memory practice and revision</h2>
+            <h2 className={f.pillarTitle}>Practice and revision</h2>
           </div>
           <p className={f.pillarBody}>
             Focused interactive exercises help strengthen ayah transitions and mutashabihat while

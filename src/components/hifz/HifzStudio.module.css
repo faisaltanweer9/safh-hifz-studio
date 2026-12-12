@@ -75,9 +75,10 @@
 
 .surahHeading {
   margin: 0;
-  font-family: var(--font-instrument-serif), Georgia, serif;
-  font-size: clamp(1.5rem, 2.1vw, 1.9rem);
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: clamp(1.5rem, 2.1vw, 1.85rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.1;
   letter-spacing: -0.015em;
   color: var(--text-primary);
@@ -448,13 +449,116 @@
   padding: 0 6px;
 }
 
-/* Contextual Options Drawer */
+/* Contextual Options Popover / Accessible Overlay Sheet (never pushes Quran down) */
+.optionsPopoverBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(9, 11, 18, 0.45);
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 68px 20px 20px;
+}
+
+.optionsPopoverPanel {
+  width: min(460px, 100%);
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-interactive);
+  border-radius: var(--radius-panel);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-elevated, 0 18px 40px rgba(0, 0, 0, 0.35));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.optionsPopoverHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
 .optionsPanel {
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.assistanceWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.assistancePopover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 45;
+  width: min(260px, calc(100vw - 32px));
+  background: var(--bg-surface);
+  border: 1px solid var(--border-interactive);
+  border-radius: var(--radius-panel);
+  padding: 8px;
+  box-shadow: var(--shadow-elevated, 0 14px 28px rgba(0, 0, 0, 0.28));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: popFade 180ms var(--ease-standard) both;
+}
+
+@keyframes popFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.assistanceOptionBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-button);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.assistanceOptionBtn:hover {
+  background: var(--bg-hover);
+}
+
+.assistanceOptionActive {
+  background: var(--bg-selected);
+  border-color: var(--border-accent);
+}
+
+@media (max-width: 640px) {
+  .optionsPopoverBackdrop {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 16px 12px 12px;
+  }
+
+  .optionsPopoverPanel {
+    width: 100%;
+    max-height: 82dvh;
+  }
 }
 
 .optionsCol {
@@ -575,8 +679,65 @@
 
 .stepperTrack {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.guidedConnectBox {
+  padding: 12px 14px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guidedConnectRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.guidedConnectVerses {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  direction: rtl;
+  text-align: right;
+  font-size: 1.25rem;
+  line-height: 2;
+  color: var(--text-primary);
+}
+
+.pausedSessionsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pausedSessionItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
+
+@media (max-width: 640px) {
+  .stepperTrack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .stageStep {
@@ -660,9 +821,10 @@
 
 .completionHeading {
   margin: 0;
-  font-family: var(--font-instrument-serif), Georgia, serif;
-  font-size: 1.75rem;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: 1.65rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.15;
   color: var(--text-primary);
 }
@@ -1513,14 +1675,99 @@
   color: var(--status-mistake);
 }
 
+.journeyCardSlim {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .audioSettingsDrawer {
-  padding-top: 10px;
-  border-top: 1px solid var(--border-subtle);
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.audioSettingRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
+}
+
+.audioSettingSplitRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.audioSettingGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.audioSettingGroup > .pillBtn {
+  border: 1px solid var(--border-interactive);
+  background: var(--bg-elevated);
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+.audioSettingGroup > .pillBtnActive {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.audioSettingLabel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  min-width: 58px;
+}
+
+.audioReciterSelect {
+  flex: 1 1 210px;
+  min-height: 36px;
+  max-width: none;
+  background: var(--bg-elevated);
+  border-color: var(--border-interactive);
+}
+
+.audioRangeControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.audioRangeControls .rangeInput {
+  width: 56px;
+  min-height: 34px;
+  text-align: center;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-interactive);
+}
+
+.audioRangeSep {
+  font-size: 0.76rem;
+  color: var(--text-muted);
 }
 
 /* Tablet Breakpoint (768px - 1199px) */
@@ -1582,27 +1829,58 @@
 
   .toolbarStrip {
     padding-bottom: 6px;
+    max-width: 100%;
+  }
+
+  .toolbarRow {
+    gap: 6px;
+    max-width: 100%;
   }
 
   .toolbarPrimaryGroup {
-    display: contents;
-  }
-
-  .ayahInlineStepper {
-    order: 1;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    max-width: 100%;
   }
 
   .toolbarActionsGroup {
-    order: 2;
     margin-left: auto;
     gap: 4px;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .optionsPopoverBackdrop {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .optionsPopoverPanel {
+    width: 100%;
+    max-height: min(84dvh, 600px);
+    border-radius: 18px 18px 0 0;
+    border-bottom: none;
+    padding: 14px 16px calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .ayahInlineStepper {
+    flex-shrink: 0;
   }
 
   .modeTabs {
-    order: 3;
     width: 100%;
     gap: 12px;
     padding-top: 2px;
+  }
+
+  .bismillah,
+  .ayahEditorial,
+  .arabicCanvas {
+    max-width: 100%;
+    overflow-wrap: break-word;
   }
 
   .modeTab {
@@ -1684,10 +1962,18 @@
   }
 
   .audioSettingsDrawer {
-    max-height: 150px;
-    overflow-y: auto;
-    padding-top: 8px;
-    gap: 8px;
+    padding-top: 10px;
+    gap: 10px;
+  }
+
+  .audioSettingRow,
+  .audioSettingSplitRow {
+    align-items: flex-start;
+  }
+
+  .audioReciterSelect {
+    width: 100%;
+    flex: 1 1 100%;
   }
 
   .audioDesktopExtra {

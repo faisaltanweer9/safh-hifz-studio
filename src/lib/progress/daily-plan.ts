@@ -1,6 +1,7 @@
 import { QURAN_SURAH_META } from "@/lib/hifz-analytics";
 import type { VerseReviewRecord } from "@/lib/hifz-engine";
 import type { PracticeSkillSelection } from "@/lib/hifz-exam";
+import { doesVerseMatchScope } from "@/lib/hifz-portion";
 import {
   getRecommendedPortionsFromLogs,
   type PortionRevisionAssessmentRecord,
@@ -21,6 +22,7 @@ export interface DailyPlanItem {
   targetRoute: "/" | "/hifz" | "/revision" | "/exam";
   targetChapterId: number;
   targetVerseNumber?: number;
+  targetEndVerseNumber?: number;
   examSkill?: PracticeSkillSelection;
 }
 
@@ -105,8 +107,7 @@ export function buildAdaptiveDailyPlan(input: {
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
 
   const fallbackChapter =
-    input.lastStudied?.chapterId ??
-    (input.profile === "beginner" ? 78 : input.activeChapterId || 67);
+    input.lastStudied?.chapterId ?? (input.activeChapterId || 1);
   const fallbackVerse = input.lastStudied?.verseNumber ?? 1;
 
   const items: DailyPlanItem[] = [];
@@ -161,6 +162,7 @@ export function buildAdaptiveDailyPlan(input: {
         targetRoute: "/revision",
         targetChapterId: topPortion.chapterId,
         targetVerseNumber: topPortion.startVerse,
+        targetEndVerseNumber: topPortion.endVerse,
       });
       allocated += mins;
     } else if (manzilRecords.length >= 3) {
@@ -182,8 +184,30 @@ export function buildAdaptiveDailyPlan(input: {
     }
   }
 
-  // 3. Quran Reading & Listening (core for Readers, gentle complement for others)
-  if (input.profile === "reader" || allocated < safeBudget) {
+  // 3. New Memorisation FIRST on tight <= 10m Beginner / Active budgets so Sabaq is never starved
+  const heavyRevisionBacklog = dueRecords.length >= 10;
+  const sabaqEligible =
+    !heavyRevisionBacklog &&
+    (input.profile === "beginner" || input.profile === "active-hifz");
+
+  if (sabaqEligible && safeBudget <= 10 && allocated < safeBudget) {
+    const sabaqMins = Math.max(3, Math.min(safeBudget - allocated, safeBudget >= 5 ? 5 : safeBudget));
+    items.push({
+      id: "plan-sabaq",
+      category: "sabaq",
+      title: `Memorise ayahs in ${getSurahName(fallbackChapter)}`,
+      subtitle: "New memorisation · Focused short-budget practice",
+      estimatedMinutes: sabaqMins,
+      status: "pending",
+      targetRoute: "/",
+      targetChapterId: fallbackChapter,
+      targetVerseNumber: fallbackVerse,
+    });
+    allocated += sabaqMins;
+  }
+
+  // 4. Quran Reading & Listening (core for Readers, gentle complement when time permits)
+  if ((input.profile === "reader" || allocated < safeBudget) && (safeBudget > 5 || input.profile === "reader" || !sabaqEligible)) {
     const mins =
       input.profile === "reader"
         ? Math.min(20, safeBudget)
@@ -194,7 +218,7 @@ export function buildAdaptiveDailyPlan(input: {
       title: `Listen & read ${getSurahName(fallbackChapter)} from ayah ${fallbackVerse}`,
       subtitle:
         input.profile === "reader"
-          ? "Reflective recitation with live Tafsir & Hadith context"
+          ? "Reflective recitation with live Tafsir context"
           : "Warm up ear & pacing before recall",
       estimatedMinutes: Math.max(2, mins),
       status: "pending",
@@ -205,7 +229,7 @@ export function buildAdaptiveDailyPlan(input: {
     allocated += mins;
   }
 
-  // 4. Memory Lab targeted drill on weak/due ayahs
+  // 5. Memory Practice targeted drill on weak/due ayahs
   if (allocated < safeBudget && input.profile !== "reader") {
     const targetCh =
       (weakRecords[0] ? parseChapterVerse(weakRecords[0].verseKey)?.chapterId : undefined) ??
@@ -214,11 +238,11 @@ export function buildAdaptiveDailyPlan(input: {
     items.push({
       id: "plan-memory-lab",
       category: "memory-lab",
-      title: `Memory Lab · ${getSurahName(targetCh)}`,
+      title: `Memory Practice · ${getSurahName(targetCh)}`,
       subtitle:
         weakRecords.length > 0
           ? `${weakRecords.length} ayah${weakRecords.length === 1 ? "" : "s"} below 60% recall`
-          : "Interactive sequence & next-ayah recall check",
+          : "Optional sequence & next-ayah recall check",
       estimatedMinutes: mins,
       status: "pending",
       targetRoute: "/exam",
@@ -228,22 +252,17 @@ export function buildAdaptiveDailyPlan(input: {
     allocated += mins;
   }
 
-  // 5. New Memorisation (Sabaq) ONLY if revision load is modest (< 10 due) and profile isn't pure Hafiz revision
-  const heavyRevisionBacklog = dueRecords.length >= 10;
-  if (
-    !heavyRevisionBacklog &&
-    allocated < safeBudget &&
-    (input.profile === "beginner" || input.profile === "active-hifz")
-  ) {
+  // 6. Standard New Memorisation allocation for budgets > 10m
+  if (sabaqEligible && safeBudget > 10 && allocated < safeBudget) {
     const sabaqMins = Math.max(3, safeBudget - allocated);
     items.push({
       id: "plan-sabaq",
       category: "sabaq",
-      title: `Memorise new lines in ${getSurahName(fallbackChapter)}`,
+      title: `Memorise ayahs in ${getSurahName(fallbackChapter)}`,
       subtitle:
         input.profile === "beginner"
-          ? "Sabaq · 2–3 new ayahs with Word-by-Word audio"
-          : "Sabaq · Controlled new ayahs alongside due queue",
+          ? "New memorisation · 2–3 ayahs with Word-by-Word audio"
+          : "New memorisation · Controlled new ayahs alongside due queue",
       estimatedMinutes: sabaqMins,
       status: "pending",
       targetRoute: "/",
@@ -286,29 +305,80 @@ export function applyActivityToDailyPlan(
     date: string;
     todayCategories: Set<string>;
     ratedDueOrRecentToday?: boolean;
+    studiedChapters?: Set<number>;
+    revisedChapters?: Set<number>;
+    examChapters?: Set<number>;
+    studiedVerseKeys?: Set<string>;
+    revisedVerseKeys?: Set<string>;
+    examVerseKeys?: Set<string>;
   },
 ): DailyPlanState {
   if (plan.date !== input.date) return plan;
+
+  const hasMatchingVerse = (
+    keys: Set<string> | undefined,
+    item: DailyPlanItem,
+  ): boolean | null => {
+    if (!keys || keys.size === 0) return null;
+    for (const vKey of keys) {
+      if (
+        doesVerseMatchScope(
+          vKey,
+          item.targetChapterId,
+          item.targetEndVerseNumber !== undefined ? item.targetVerseNumber : undefined,
+          item.targetEndVerseNumber,
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
 
   let changed = false;
   const nextItems = plan.items.map((item) => {
     if (item.status !== "pending") return item;
     let matched = false;
-    if (item.category === "sabaq" && input.todayCategories.has("hifz")) {
-      matched = true;
-    } else if (
-      (item.category === "sabqi" || item.category === "manzil") &&
-      (input.todayCategories.has("revision") || Boolean(input.ratedDueOrRecentToday))
-    ) {
-      matched = true;
-    } else if (item.category === "memory-lab" && input.todayCategories.has("exam")) {
-      matched = true;
+    if (item.category === "sabaq") {
+      const verseMatch = hasMatchingVerse(input.studiedVerseKeys, item);
+      if (verseMatch !== null) {
+        matched = verseMatch;
+      } else if (input.studiedChapters) {
+        matched =
+          input.studiedChapters.has(item.targetChapterId) &&
+          (input.todayCategories.has("hifz") || input.studiedChapters.size > 0);
+      } else {
+        matched = input.todayCategories.has("hifz");
+      }
+    } else if (item.category === "sabqi" || item.category === "manzil") {
+      const verseMatch = hasMatchingVerse(input.revisedVerseKeys, item);
+      if (verseMatch !== null) {
+        matched = verseMatch;
+      } else if (input.revisedChapters) {
+        matched = input.revisedChapters.has(item.targetChapterId);
+      } else {
+        matched = input.todayCategories.has("revision") || Boolean(input.ratedDueOrRecentToday);
+      }
+    } else if (item.category === "memory-lab") {
+      const verseMatch = hasMatchingVerse(input.examVerseKeys, item);
+      if (verseMatch !== null) {
+        matched = verseMatch;
+      } else {
+        const hasExam = input.todayCategories.has("exam");
+        matched =
+          input.examChapters && input.examChapters.size > 0
+            ? hasExam && input.examChapters.has(item.targetChapterId)
+            : hasExam;
+      }
     } else if (
       item.category === "reading-listening" &&
       (input.todayCategories.has("listen_ayah") ||
         input.todayCategories.has("listen_duration") ||
         input.todayCategories.has("hadith") ||
-        input.todayCategories.has("hifz"))
+        (hasMatchingVerse(input.studiedVerseKeys, item) ?? false) ||
+        (input.studiedChapters
+          ? input.studiedChapters.has(item.targetChapterId)
+          : input.todayCategories.has("hifz")))
     ) {
       matched = true;
     }

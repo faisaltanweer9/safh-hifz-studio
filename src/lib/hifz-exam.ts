@@ -1359,3 +1359,152 @@ export function computePracticeSessionSummary(
     accuracy: getExamAccuracySummary(correctFirstAttempts, gradedFirstAttempts),
   };
 }
+
+/**
+ * Evaluates a submitted PracticeQuestion answer cleanly with zero duplicate logic.
+ */
+export function evaluatePracticeQuestionAnswer(input: {
+  question: PracticeQuestion;
+  selectedTileIds: string[];
+  selectedOptionId: string | null;
+  spokenText: string;
+  scriptVariant: ScriptVariant;
+}): {
+  outcome: ExerciseOutcome;
+  detail: string;
+  voiceResult: VoiceMatchResult | null;
+} {
+  const { question, selectedTileIds, selectedOptionId, spokenText, scriptVariant } = input;
+
+  if (question.exerciseType === "verse-builder") {
+    const { challenge } = question;
+    const chosenWords = selectedTileIds.map(
+      (id) => challenge.shuffledChunks.find((c) => c.id === id)?.text ?? "",
+    );
+    const exactMatch =
+      chosenWords.length === challenge.orderedChunks.length &&
+      chosenWords.every((t, idx) => t === challenge.orderedChunks[idx]);
+    return {
+      outcome: exactMatch ? "correct" : "incorrect",
+      detail: exactMatch
+        ? `Canonical reference: ${challenge.verseKey}`
+        : `Reference ${challenge.verseKey} · Canonical order: ${challenge.orderedChunks.join(" ")}`,
+      voiceResult: null,
+    };
+  }
+
+  if (question.exerciseType === "missing-words") {
+    const { challenge } = question;
+    const exactMatch = selectedOptionId === challenge.missingWord;
+    const refSuffix = question.verseKeys.join(", ");
+    return {
+      outcome: exactMatch ? "correct" : "incorrect",
+      detail: exactMatch
+        ? `Reference: ${refSuffix}`
+        : `Reference ${refSuffix} · Correct word: ${challenge.missingWord}`,
+      voiceResult: null,
+    };
+  }
+
+  if (
+    question.exerciseType === "listen-select" ||
+    question.exerciseType === "continue-ayah" ||
+    question.exerciseType === "mutashabihat" ||
+    question.exerciseType === "identify-surah"
+  ) {
+    const { challenge } = question;
+    const picked = challenge.options.find((opt) => opt.id === selectedOptionId);
+    const correctOpt = challenge.options.find((opt) => opt.id === challenge.correctOptionId);
+    const exactMatch = Boolean(picked && picked.id === challenge.correctOptionId);
+    const refSuffix = question.verseKeys.join(", ");
+    const answerPreview =
+      correctOpt?.revealLabel ||
+      ("arabicText" in (correctOpt ?? {}) ? (correctOpt as { arabicText: string }).arabicText : "") ||
+      ("primary" in (correctOpt ?? {}) ? (correctOpt as { primary: string }).primary : "");
+    return {
+      outcome: exactMatch ? "correct" : "incorrect",
+      detail: exactMatch
+        ? `Reference: ${refSuffix}`
+        : `Reference ${refSuffix} · Correct answer: ${answerPreview}`,
+      voiceResult: null,
+    };
+  }
+
+  if (question.exerciseType === "recite-memory") {
+    const targetArabic =
+      scriptVariant === "indopak" && question.verse.textIndopak
+        ? question.verse.textIndopak
+        : question.verse.textUthmani;
+    const evaluation = scoreRecitationMatch(targetArabic, spokenText);
+    return {
+      outcome: evaluation.passed ? "correct" : "incorrect",
+      detail: `Reference ${question.verse.verseKey} · Word sequence similarity: ${evaluation.accuracyPercent}%`,
+      voiceResult: evaluation,
+    };
+  }
+
+  return { outcome: "incorrect", detail: "", voiceResult: null };
+}
+
+const REVISION_SHUFFLE_SKILLS: Array<
+  Exclude<PracticeSkillSelection, "mixed" | "mistake-recovery" | "identify-surah">
+> = ["verse-builder", "missing-words", "continue-ayah", "listen-select", "recite-memory"];
+
+/**
+ * Builds a shuffled multi-verse mixed question queue specifically scoped to
+ * a learner's active revision targets across one or more Surahs.
+ */
+export function buildShuffledRevisionQuestions(input: {
+  targets: Array<{ verseKey: string; chapterId: number; verseNumber: number }>;
+  chaptersById: Record<number, { chapter: ChapterSummary; verses: HifzVerseItem[] }>;
+  allChapters: ChapterSummary[];
+  scriptVariant: ScriptVariant;
+  seed?: number;
+  maxQuestions?: number;
+}): PracticeQuestion[] {
+  const {
+    targets,
+    chaptersById,
+    allChapters,
+    scriptVariant,
+    seed = 1,
+    maxQuestions = 10,
+  } = input;
+
+  if (targets.length === 0 || maxQuestions <= 0) return [];
+  const shuffledTargets = seededShuffle(targets, seed);
+  const queue: PracticeQuestion[] = [];
+  let skillOffset = 0;
+
+  for (let i = 0; i < shuffledTargets.length && queue.length < maxQuestions; i++) {
+    const target = shuffledTargets[i]!;
+    const payload = chaptersById[target.chapterId];
+    if (!payload || payload.verses.length === 0) continue;
+    const verseIndex = payload.verses.findIndex(
+      (v) => v.verseKey === target.verseKey || v.verseNumber === target.verseNumber,
+    );
+    if (verseIndex < 0) continue;
+
+    for (let attempt = 0; attempt < REVISION_SHUFFLE_SKILLS.length; attempt++) {
+      const skill =
+        REVISION_SHUFFLE_SKILLS[(skillOffset + attempt) % REVISION_SHUFFLE_SKILLS.length]!;
+      const q = buildQuestionForExercise({
+        skill,
+        verses: payload.verses,
+        verseIndex,
+        chapter: payload.chapter,
+        allChapters,
+        scriptVariant,
+        seed: seed + i * 17 + attempt * 3,
+        difficulty: "standard",
+      });
+      if (q) {
+        queue.push(q);
+        skillOffset = (skillOffset + attempt + 1) % REVISION_SHUFFLE_SKILLS.length;
+        break;
+      }
+    }
+  }
+
+  return queue;
+}

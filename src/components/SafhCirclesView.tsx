@@ -405,7 +405,7 @@ export default function SafhCirclesView({
               </small>
             ) : (
               <small style={{ color: "var(--text-secondary)" }}>
-                Completing any Juz awards +3 Oasis drops &amp; logs your daily streak.
+                Completing any Juz awards +3 Jannah Tree drops &amp; logs your daily streak.
               </small>
             )}
           </div>

@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
+  Droplets,
   Lock,
   Maximize2,
   Minimize2,
@@ -24,7 +25,11 @@ import {
   getGrowthMetrics,
   getSpeciesById,
 } from "@/lib/oasis/catalog";
-import { OASIS_DAILY_TARGET_DROPS } from "@/lib/oasis/reward-policy";
+import {
+  DHIKR_PHRASES,
+  OASIS_DAILY_TARGET_DROPS,
+  OASIS_DHIKR_REPS_PER_DROP,
+} from "@/lib/oasis/reward-policy";
 import type { OasisEnvironmentMode, OasisStateV3 } from "@/lib/oasis/types";
 import styles from "./OasisView.module.css";
 
@@ -50,7 +55,7 @@ const CONTRIBUTION_LABELS: Array<{
 }> = [
   { key: "hifz", label: "Hifz" },
   { key: "revision", label: "Revision" },
-  { key: "exam", label: "Memory Lab" },
+  { key: "exam", label: "Practice" },
   { key: "listen_ayah", label: "Ayah Listen" },
   { key: "listen_duration", label: "Audio Duration" },
   { key: "hadith", label: "Hadith" },
@@ -76,6 +81,18 @@ export default function TodayTreePanel({
   const todaySlot = React.useMemo(() => buildSingleTodayTreeSlot(today), [today]);
   const slots = React.useMemo(() => [todaySlot], [todaySlot]);
   const pct = Math.min(100, Math.round(metrics.progressRatio * 100));
+  const activeDhikrPhrase =
+    DHIKR_PHRASES.find((p) => p.id === state.dhikr.selectedPhraseId) ?? DHIKR_PHRASES[0]!;
+  const dhikrHistoryForPhrase =
+    state.dhikr.todayDate === today.date
+      ? state.dhikr.history.find((h) => h.date === today.date && h.phraseId === activeDhikrPhrase.id)
+          ?.count ?? 0
+      : 0;
+  const activeDhikrCount =
+    state.dhikr.todayDate === today.date
+      ? (state.dhikr.countsByPhrase?.[activeDhikrPhrase.id] ?? dhikrHistoryForPhrase)
+      : 0;
+  const shortDhikrTitle = activeDhikrPhrase.transliteration.split(" ")[0] || "Dhikr";
 
   const [draftName, setDraftName] = useState(today.customName ?? "");
   const [draftIntention, setDraftIntention] = useState(today.privateIntention ?? "");
@@ -122,49 +139,45 @@ export default function TodayTreePanel({
           fullscreen ? styles.stageFrameFullscreen : ""
         }`}
       >
-        <div className={styles.hudTop}>
-          <div className={styles.envGroup} role="group" aria-label="Sanctuary lighting">
-            {(
-              [
-                { id: "daylight", label: "Daylight", Icon: Sun },
-                { id: "sunset", label: "Sunset", Icon: Sunset },
-                { id: "moonlight", label: "Moonlight", Icon: Moon },
-              ] as const
-            ).map(({ id, label, Icon }) => {
-              const active = environment === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onChangeEnvironment(id)}
-                  className={`${styles.envBtn} ${active ? styles.envBtnActive : ""}`}
-                  aria-pressed={active}
-                >
-                  <Icon size={14} strokeWidth={1.75} />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
+        {fullscreen ? (
+          <div className={styles.hudTop}>
+            <div className={styles.envGroup} role="group" aria-label="Sanctuary lighting">
+              {(
+                [
+                  { id: "daylight", label: "Daylight", Icon: Sun },
+                  { id: "sunset", label: "Sunset", Icon: Sunset },
+                  { id: "moonlight", label: "Moonlight", Icon: Moon },
+                ] as const
+              ).map(({ id, label, Icon }) => {
+                const active = environment === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onChangeEnvironment(id)}
+                    className={`${styles.envBtn} ${active ? styles.envBtnActive : ""}`}
+                    aria-pressed={active}
+                  >
+                    <Icon size={14} strokeWidth={1.75} />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-          <div className={styles.hudRightGroup}>
-            <button
-              type="button"
-              onClick={onToggleFullscreen}
-              className={styles.hudActionBtn}
-              aria-label={fullscreen ? "Exit fullscreen view (Escape)" : "Enter fullscreen view"}
-            >
-              {fullscreen ? (
+            <div className={styles.hudRightGroup}>
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                className={styles.hudActionBtn}
+                aria-label="Exit fullscreen view (Escape)"
+              >
                 <Minimize2 size={15} strokeWidth={1.75} />
-              ) : (
-                <Maximize2 size={15} strokeWidth={1.75} />
-              )}
-              <span className={!fullscreen ? styles.hudBtnTextCompact : undefined}>
-                {fullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              </span>
-            </button>
+                <span>Exit Fullscreen</span>
+              </button>
+            </div>
           </div>
-        </div>
+        ) : null}
 
         <JannahForestCanvas
           slots={slots}
@@ -172,10 +185,29 @@ export default function TodayTreePanel({
           environment={environment}
           viewMode="today"
           waterSignal={waterSignal}
+          hasTopHud={fullscreen}
           onSelectTree={() => undefined}
           ariaLabel={`Today's ${species.nameEn} at stage ${metrics.currentStage} of 10 (${today.drops} of ${OASIS_DAILY_TARGET_DROPS} drops)`}
           className={styles.canvasFill}
         />
+
+        <button
+          type="button"
+          onClick={onTapDhikr}
+          className={`${styles.canvasDhikrFab} ${fullscreen ? styles.canvasDhikrFabFullscreen : ""}`}
+          aria-label={`Quick count ${activeDhikrPhrase.transliteration} (${activeDhikrCount} today, ${state.dhikr.currentCycleTaps} of ${OASIS_DHIKR_REPS_PER_DROP} toward next drop)`}
+          title={`${activeDhikrPhrase.transliteration} · Tap to count`}
+        >
+          <Droplets size={14} strokeWidth={2} className={styles.canvasDhikrIcon} />
+          <span className={styles.canvasDhikrLabel}>{shortDhikrTitle}</span>
+          <span className={styles.canvasDhikrBadge}>
+            {activeDhikrCount}
+            <span className={styles.canvasDhikrCycle}>
+              {" "}
+              · {state.dhikr.currentCycleTaps}/{OASIS_DHIKR_REPS_PER_DROP}
+            </span>
+          </span>
+        </button>
 
         {fullscreen ? (
           <div className={styles.fullscreenCaption}>
@@ -194,6 +226,43 @@ export default function TodayTreePanel({
 
       {!fullscreen ? (
         <>
+          <div className={styles.stageControlsBar}>
+            <div className={styles.envGroup} role="group" aria-label="Sanctuary lighting">
+              {(
+                [
+                  { id: "daylight", label: "Daylight", Icon: Sun },
+                  { id: "sunset", label: "Sunset", Icon: Sunset },
+                  { id: "moonlight", label: "Moonlight", Icon: Moon },
+                ] as const
+              ).map(({ id, label, Icon }) => {
+                const active = environment === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onChangeEnvironment(id)}
+                    className={`${styles.envBtn} ${active ? styles.envBtnActive : ""}`}
+                    aria-pressed={active}
+                  >
+                    <Icon size={14} strokeWidth={1.75} />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className={styles.hudRightGroup}>
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                className={styles.hudActionBtn}
+                aria-label="Enter fullscreen view"
+              >
+                <Maximize2 size={15} strokeWidth={1.75} />
+                <span className={styles.hudBtnTextCompact}>Fullscreen</span>
+              </button>
+            </div>
+          </div>
           <div className={styles.compactProgressRow}>
             <div
               className={styles.progressTrack}
@@ -241,32 +310,32 @@ export default function TodayTreePanel({
               dhikr={state.dhikr}
               todayCompletedDrops={today.drops}
               todayCompleted={today.completed}
-              embedded
+              todayDate={today.date}
               onSelectPhrase={onSelectDhikrPhrase}
-              onTapDhikr={onTapDhikr}
-              onUndoDhikr={onUndoDhikr}
+              onTap={onTapDhikr}
+              onUndo={onUndoDhikr}
             />
 
             <aside className={styles.todaySideColumn} aria-label="Learning actions and tree details">
               <div className={styles.sideActionBlock}>
                 <span className={styles.detailEyebrow}>Nurture Through Quran Study</span>
                 <p className={styles.detailNote}>
-                  Every qualifying Hifz, revision, listening, or Memory Lab session waters this
-                  tree automatically.
+                  Every distinct ayah studied, word-covered, listened completely, or recalled waters
+                  Today&apos;s Tree (+1 drop, once per ayah/day), alongside Practice and Khatam.
                 </p>
                 <div className={styles.actionStack}>
                   <Link href="/hifz" className={styles.primaryActionLink}>
                     <BookOpen size={15} strokeWidth={1.75} />
-                    <span>Open Hifz Studio</span>
+                    <span>Memorise in Hifz</span>
                   </Link>
                   <div className={styles.actionRow}>
                     <Link href="/revision" className={styles.secondaryActionBtn}>
                       <RotateCcw size={14} strokeWidth={1.75} />
-                      <span>Revision Studio</span>
+                      <span>Revise</span>
                     </Link>
                     <Link href="/exam" className={styles.secondaryActionBtn}>
                       <Sparkles size={14} strokeWidth={1.75} />
-                      <span>Memory Lab</span>
+                      <span>Practice</span>
                     </Link>
                   </div>
                 </div>

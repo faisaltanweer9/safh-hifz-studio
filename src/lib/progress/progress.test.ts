@@ -247,4 +247,98 @@ describe("Volume 05 Today & Personal Progress", () => {
     expect(manzilTask?.title).toContain("An-Naba");
     expect(classifyQuranCoverageTiers({}, DAY_1.getTime()).retained).toBe(0);
   });
+
+  it("aligns beginner default Surah, includes Sabaq in 5-minute budget, and scopes completion to matching Surah", () => {
+    const fiveMinPlan = buildAdaptiveDailyPlan({
+      date: "2026-12-10",
+      profile: "beginner",
+      budgetMinutes: 5,
+      activeChapterId: 1,
+      reviews: {},
+      nowMs: DAY_1.getTime(),
+    });
+    expect(fiveMinPlan.items.some((i) => i.category === "sabaq")).toBe(true);
+    expect(fiveMinPlan.items[0]?.targetChapterId).toBe(1);
+
+    const mulkDueReviews: Record<string, VerseReviewRecord> = {
+      "67:1": {
+        verseKey: "67:1",
+        intervalDays: 1,
+        easeFactor: 2.5,
+        repetitions: 1,
+        masteryPercent: 45,
+        lastRatedAt: "2026-12-08T09:00:00Z",
+        dueAt: "2026-12-09T09:00:00Z",
+      },
+    };
+    const mulkPlan = buildAdaptiveDailyPlan({
+      date: "2026-12-10",
+      profile: "active-hifz",
+      budgetMinutes: 15,
+      activeChapterId: 67,
+      reviews: mulkDueReviews,
+      nowMs: DAY_1.getTime(),
+    });
+
+    // Rating an unrelated Surah (1: Al-Fatihah) must NOT auto-complete Surah 67 (Al-Mulk) revision
+    const afterUnrelated = applyActivityToDailyPlan(mulkPlan, {
+      date: "2026-12-10",
+      todayCategories: new Set(["revision"]),
+      ratedDueOrRecentToday: true,
+      revisedChapters: new Set([1]),
+      studiedChapters: new Set([1]),
+    });
+    expect(afterUnrelated.items.find((i) => i.category === "sabqi")?.status).toBe("pending");
+
+    const afterMatching = applyActivityToDailyPlan(mulkPlan, {
+      date: "2026-12-10",
+      todayCategories: new Set(["revision"]),
+      ratedDueOrRecentToday: true,
+      revisedChapters: new Set([67]),
+    });
+    expect(afterMatching.items.find((i) => i.category === "sabqi")?.status).toBe("completed");
+
+    // Verse-range scoped portion (e.g. 78:1-5) must require matching verses inside range
+    const scopedPlan = buildAdaptiveDailyPlan({
+      date: "2026-12-10",
+      profile: "active-hifz",
+      budgetMinutes: 15,
+      activeChapterId: 78,
+      reviews: {},
+      portionLogs: [
+        {
+          id: "p-range-1",
+          portionKey: "surah:78:1-5",
+          portionLabel: "78. An-Naba (1–5)",
+          chapterId: 78,
+          startVerse: 1,
+          endVerse: 5,
+          verseCount: 5,
+          recallMode: "blindfold",
+          assisted: false,
+          selfAssessment: "hard",
+          mistakeVerseKeys: [],
+          reviewedAt: "2026-12-09T10:00:00Z",
+          recommendedNextReviewAt: "2026-12-10T09:00:00Z",
+          recommendedDays: 1,
+        },
+      ],
+      nowMs: DAY_1.getTime(),
+    });
+    const afterOutsideRange = applyActivityToDailyPlan(scopedPlan, {
+      date: "2026-12-10",
+      todayCategories: new Set(["revision"]),
+      revisedChapters: new Set([78]),
+      revisedVerseKeys: new Set(["78:25"]),
+    });
+    expect(afterOutsideRange.items.find((i) => i.category === "manzil")?.status).toBe("pending");
+
+    const afterInsideRange = applyActivityToDailyPlan(scopedPlan, {
+      date: "2026-12-10",
+      todayCategories: new Set(["revision"]),
+      revisedChapters: new Set([78]),
+      revisedVerseKeys: new Set(["78:3"]),
+    });
+    expect(afterInsideRange.items.find((i) => i.category === "manzil")?.status).toBe("completed");
+  });
 });

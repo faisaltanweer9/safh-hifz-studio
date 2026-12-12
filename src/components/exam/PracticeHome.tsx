@@ -1,11 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   ArrowRight,
   BookOpen,
   Brain,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   GitBranch,
   Headphones,
   ListOrdered,
@@ -20,12 +22,15 @@ import type {
   PracticeSkillSelection,
   TargetedPracticeTask,
 } from "@/lib/hifz-exam";
+import { type SharedQuranPortion } from "@/lib/hifz-portion";
+import QuranPortionPicker from "@/components/hifz/QuranPortionPicker";
 
 import m from "./MemoryLab.module.css";
 
 interface PracticeHomeProps {
   chapters: ChapterSummary[];
   activeChapterId: number;
+  selectedPortion: SharedQuranPortion;
   currentChapter: ChapterSummary | undefined;
   verses: HifzVerseItem[];
   questionCount: 5 | 10 | 15;
@@ -34,7 +39,7 @@ interface PracticeHomeProps {
   hasMutashabihatInScope: boolean;
   isLoadingChapter: boolean;
   hasLoadError: boolean;
-  onSelectChapter: (chapterId: number) => void;
+  onSelectPortion: (portion: SharedQuranPortion) => void;
   onChangeQuestionCount: (count: 5 | 10 | 15) => void;
   onRetryLoad: () => void;
   onStartSession: (skill: PracticeSkillSelection) => void;
@@ -135,8 +140,8 @@ const SKILL_ROWS: SkillRowDef[] = [
 ];
 
 export default function PracticeHome({
-  chapters,
   activeChapterId,
+  selectedPortion,
   currentChapter,
   verses,
   questionCount,
@@ -145,11 +150,12 @@ export default function PracticeHome({
   hasMutashabihatInScope,
   isLoadingChapter,
   hasLoadError,
-  onSelectChapter,
+  onSelectPortion,
   onChangeQuestionCount,
   onRetryLoad,
   onStartSession,
 }: PracticeHomeProps) {
+  const [showCustomControls, setShowCustomControls] = useState(false);
   const chapterName = currentChapter?.nameSimple ?? `Surah ${activeChapterId}`;
   const verseCount = verses.length || currentChapter?.versesCount || 0;
 
@@ -158,10 +164,10 @@ export default function PracticeHome({
       {/* Editorial Header */}
       <header className={m.homeHeader}>
         <div className={m.homeTitleCol}>
-          <span className={m.eyebrow}>Memory Lab</span>
+          <span className={m.eyebrow}>Practice</span>
           <h1 className={m.homeTitle}>Strengthen what you remember.</h1>
           <p className={m.homeSubtitle}>
-            Practise focused recall drills generated strictly from canonical Quran Foundation verses.
+            Short recall drills built strictly from authentic Quran Foundation verses. Accuracy here reflects quiz performance, separate from memorisation mastery.
           </p>
         </div>
 
@@ -174,18 +180,19 @@ export default function PracticeHome({
         </div>
       </header>
 
-      {/* Primary Daily Practice Surface */}
-      <section className={m.dailyCard} aria-label="Your daily practice">
+      {/* One Clear Recommended Practice Session */}
+      <section className={m.dailyCard} aria-label="Recommended practice">
         <div className={m.dailyTopRow}>
           <div className={m.dailyIntro}>
             <div className={m.dailyIconBox} aria-hidden="true">
               <Brain size={21} strokeWidth={1.75} />
             </div>
             <div>
-              <h2 className={m.dailyHeading}>Your daily practice</h2>
+              <h2 className={m.dailyHeading}>Recommended practice</h2>
               <p className={m.dailyDesc}>
-                Balanced recall drills in <strong>{chapterName}</strong> ({verseCount} ayahs) with gentle
-                adaptive difficulty and immediate feedback.
+                Mixed recall session in <strong>{selectedPortion.label}</strong> ({verseCount}{" "}
+                ayah{verseCount === 1 ? "" : "s"} in scope · {questionCount} questions) with
+                immediate feedback.
               </p>
             </div>
           </div>
@@ -214,39 +221,24 @@ export default function PracticeHome({
         ) : null}
 
         <div className={m.dailyControlsRow}>
-          <div className={m.dailyMetaGroup}>
-            <select
-              aria-label="Choose Surah scope for practice"
-              className={m.selectSurah}
-              value={activeChapterId}
-              onChange={(e) => onSelectChapter(Number(e.target.value))}
-            >
-              {chapters.map((ch) => (
-                <option key={ch.id} value={ch.id}>
-                  {ch.id}. {ch.nameSimple} ({ch.versesCount}v)
-                </option>
-              ))}
-            </select>
-
-            <div className={m.countGroup} role="group" aria-label="Number of questions">
-              {([5, 10, 15] as const).map((cnt) => (
-                <button
-                  key={cnt}
-                  type="button"
-                  aria-pressed={questionCount === cnt}
-                  onClick={() => onChangeQuestionCount(cnt)}
-                  className={`${m.countBtn} ${questionCount === cnt ? m.countBtnActive : ""}`}
-                >
-                  {cnt} Qs
-                </button>
-              ))}
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowCustomControls((prev) => !prev)}
+            aria-expanded={showCustomControls}
+            className={m.secondaryBtn}
+          >
+            <span>
+              {showCustomControls
+                ? "Hide portion & exercise options"
+                : "Choose portion, length, or specific exercise"}
+            </span>
+            {showCustomControls ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+          </button>
 
           <span className={m.mistakeSub}>
             {isLoadingChapter && verses.length === 0
               ? "Loading Surah verses…"
-              : `${questionCount} questions · Mixed exercises`}
+              : `${questionCount} questions · ${selectedPortion.label}`}
           </span>
         </div>
       </section>
@@ -274,8 +266,37 @@ export default function PracticeHome({
         </section>
       ) : null}
 
-      {/* Specific Skills Organized by Learning Objective */}
-      <section aria-label="Practise a specific skill" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      {/* Secondary Controls: Portion Picker, Session Length & All 8 Exercises */}
+      {showCustomControls ? (
+        <>
+          <section className={m.dailyCard} aria-label="Customise practice portion and length">
+            <div className={m.dailyControlsRow}>
+              <div className={m.dailyMetaGroup}>
+                <QuranPortionPicker
+                  portion={selectedPortion}
+                  allowRange
+                  onChange={onSelectPortion}
+                  triggerAriaLabel="Choose Surah, Juz, or ayah range for practice"
+                />
+
+                <div className={m.countGroup} role="group" aria-label="Number of questions">
+                  {([5, 10, 15] as const).map((cnt) => (
+                    <button
+                      key={cnt}
+                      type="button"
+                      aria-pressed={questionCount === cnt}
+                      onClick={() => onChangeQuestionCount(cnt)}
+                      className={`${m.countBtn} ${questionCount === cnt ? m.countBtnActive : ""}`}
+                    >
+                      {cnt} Qs
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section aria-label="Practise a specific skill" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         {OBJECTIVE_GROUPS.map((group) => {
           const groupRows = SKILL_ROWS.filter((s) => s.group === group.id);
           return (
@@ -337,7 +358,9 @@ export default function PracticeHome({
             </div>
           );
         })}
-      </section>
+          </section>
+        </>
+      ) : null}
     </div>
   );
 }

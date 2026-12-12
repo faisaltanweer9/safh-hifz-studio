@@ -2,6 +2,12 @@ import "server-only";
 
 import { getConfig } from "@/lib/env";
 import { MUTASHABIHAT_HINTS, type MutashabihatHint } from "@/lib/hifz-engine";
+import {
+  normalizeIndopakNastaleeqVerse,
+  normalizeIndopakNastaleeqWord,
+  normalizeQpcHafsVerse,
+  normalizeQpcHafsWord,
+} from "@/lib/quran-script";
 import { createClients } from "@/lib/sdk";
 import type { StoredSession } from "@/lib/session/store";
 
@@ -287,6 +293,7 @@ export async function loadHifzChapterData(
               textImlaei: true,
               textIndopak: true,
               textIndopakNastaleeq: true,
+              textQpcHafs: true,
               textUthmani: true,
             },
             page,
@@ -300,6 +307,7 @@ export async function loadHifzChapterData(
               textImlaei: true,
               textIndopak: true,
               textIndopakNastaleeq: true,
+              textQpcHafs: true,
               textUthmani: true,
             },
             words: true,
@@ -376,38 +384,56 @@ export async function loadHifzChapterData(
           : [];
         const words: HifzWordItem[] = rawWords
           .filter((w) => String(w.charTypeName ?? "word") !== "end")
-          .map((w) => ({
-            audioUrl: normalizeWbwAudioUrl(w.audioUrl ?? w.audio_url),
-            position: Number(w.position ?? 0),
-            textIndopak: String(
+          .map((w) => {
+            const rawQpcWord =
+              w.textQpcHafs ??
+              w.text_qpc_hafs ??
+              w.textUthmani ??
+              w.text_uthmani ??
+              w.textImlaei ??
+              "";
+            const rawIndopakWord =
               w.textIndopakNastaleeq ??
-                w.text_indopak_nastaleeq ??
-                w.textIndopak ??
-                w.text_indopak ??
-                w.textImlaei ??
-                w.textUthmani ??
-                "",
-            ),
-            textUthmani: String(w.textUthmani ?? w.textImlaei ?? ""),
-            translation: String(
-              (w.translation as { text?: string } | undefined)?.text ?? "",
-            ),
-            transliteration: String(
-              (w.transliteration as { text?: string } | undefined)?.text ?? "",
-            ),
-          }))
+              w.text_indopak_nastaleeq ??
+              w.textIndopak ??
+              w.text_indopak ??
+              w.textImlaei ??
+              rawQpcWord;
+            return {
+              audioUrl: normalizeWbwAudioUrl(w.audioUrl ?? w.audio_url),
+              position: Number(w.position ?? 0),
+              textIndopak: normalizeIndopakNastaleeqWord(String(rawIndopakWord)),
+              textUthmani: normalizeQpcHafsWord(String(rawQpcWord)),
+              translation: String(
+                (w.translation as { text?: string } | undefined)?.text ?? "",
+              ),
+              transliteration: String(
+                (w.transliteration as { text?: string } | undefined)?.text ?? "",
+              ),
+            };
+          })
           .filter((w) => Boolean(w.textUthmani));
 
-        const textUthmani = String(verse.textUthmani ?? verse.text_uthmani ?? "");
-        const textIndopak = String(
-          verse.textIndopakNastaleeq ??
-            verse.text_indopak_nastaleeq ??
-            verse.textIndopak ??
-            verse.text_indopak ??
-            verse.textImlaei ??
-            verse.text_imlaei ??
-            verse.textUthmaniSimple ??
-            textUthmani,
+        const textUthmani = normalizeQpcHafsVerse(
+          String(
+            verse.textQpcHafs ??
+              verse.text_qpc_hafs ??
+              verse.textUthmani ??
+              verse.text_uthmani ??
+              "",
+          ),
+        );
+        const textIndopak = normalizeIndopakNastaleeqVerse(
+          String(
+            verse.textIndopakNastaleeq ??
+              verse.text_indopak_nastaleeq ??
+              verse.textIndopak ??
+              verse.text_indopak ??
+              verse.textImlaei ??
+              verse.text_imlaei ??
+              verse.textUthmaniSimple ??
+              textUthmani,
+          ),
         );
 
         return {

@@ -13,6 +13,11 @@ import useSWR from "swr";
 
 import type { ChapterSummary, HifzChapterPayload } from "@/lib/hifz-data";
 import type { VerseReviewRecord, ScriptVariant } from "@/lib/hifz-engine";
+import { notifyScriptPrefsChanged, SCRIPT_PREFS_EVENT } from "@/lib/quran-script";
+import {
+  buildPortionFromSurah,
+  type SharedQuranPortion,
+} from "@/lib/hifz-portion";
 import {
   type AdaptiveDifficultyState,
   type ExerciseAttemptRecord,
@@ -24,10 +29,10 @@ import {
   appendExerciseAttempt,
   buildPracticeSessionQueue,
   computePracticeSessionSummary,
+  evaluatePracticeQuestionAnswer,
   getExamAccuracySummary,
   recordTargetedPracticeOutcome,
   requeueMissedPracticeQuestion,
-  scoreRecitationMatch,
   updateAdaptiveDifficulty,
 } from "@/lib/hifz-exam";
 import PracticeHome from "./exam/PracticeHome";
@@ -56,7 +61,11 @@ interface BrowserSpeechRecognition {
 
 interface SafhExamViewProps {
   activeChapterId: number;
+  selectedPortion?: SharedQuranPortion;
+  initialSkill?: PracticeSkillSelection | null;
   onSelectChapter: (chapterId: number) => void;
+  onSelectPortion?: (portion: SharedQuranPortion) => void;
+  onRecordExamVerses?: (verseKeys: string[]) => void;
   reviews?: Record<string, VerseReviewRecord>;
   treesPlanted: number;
   totalDrops: number;
@@ -125,7 +134,11 @@ function createLabSessionId(): string {
 
 export function SafhExamView({
   activeChapterId,
+  selectedPortion,
+  initialSkill = null,
   onSelectChapter,
+  onSelectPortion,
+  onRecordExamVerses,
   reviews = {},
   onAddDrops,
   onRecordExamConsistency,
@@ -178,6 +191,7 @@ export function SafhExamView({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const consumedAutoSkillRef = useRef<string | null>(null);
 
   const { data: chaptersData } = useSWR<{ chapters: ChapterSummary[] }>(
     "/api/chapters",
@@ -197,7 +211,22 @@ export function SafhExamView({
   );
 
   const chapters = useMemo(() => chaptersData?.chapters ?? [], [chaptersData?.chapters]);
-  const verses = useMemo(() => hifzData?.verses ?? [], [hifzData?.verses]);
+  const allChapterVerses = useMemo(() => hifzData?.verses ?? [], [hifzData?.verses]);
+  const effectivePortion = useMemo<SharedQuranPortion>(
+    () =>
+      selectedPortion && selectedPortion.chapterId === activeChapterId
+        ? selectedPortion
+        : buildPortionFromSurah(activeChapterId),
+    [selectedPortion, activeChapterId],
+  );
+  const verses = useMemo(() => {
+    const sliced = allChapterVerses.filter(
+      (v) =>
+        v.verseNumber >= effectivePortion.startVerse &&
+        v.verseNumber <= effectivePortion.endVerse,
+    );
+    return sliced.length >= 2 || allChapterVerses.length === 0 ? sliced : allChapterVerses;
+  }, [allChapterVerses, effectivePortion.startVerse, effectivePortion.endVerse]);
   const currentChapter = useMemo(
     () => chapters.find((ch) => ch.id === activeChapterId) ?? hifzData?.chapter,
     [chapters, activeChapterId, hifzData?.chapter],
@@ -235,7 +264,21 @@ export function SafhExamView({
       setSpeechSupported(Boolean(w.SpeechRecognition || w.webkitSpeechRecognition));
     }
 
+    const onPrefsSync = () => {
+      const updated = readJsonStorage<{ scriptVariant?: ScriptVariant; arabicFontRem?: number }>(
+        STUDIO_PREFS_STORAGE_KEY,
+        {},
+      );
+      if (updated.scriptVariant === "uthmani" || updated.scriptVariant === "indopak") {
+        setScriptVariant(updated.scriptVariant);
+      }
+      if (typeof updated.arabicFontRem === "number" && Number.isFinite(updated.arabicFontRem)) {
+        setArabicFontRem(Math.min(2.6, Math.max(1.5, updated.arabicFontRem)));
+      }
+    };
+    window.addEventListener(SCRIPT_PREFS_EVENT, onPrefsSync);
     return () => {
+      window.removeEventListener(SCRIPT_PREFS_EVENT, onPrefsSync);
       recognitionRef.current?.stop();
       audioRef.current?.pause();
     };
@@ -263,6 +306,7 @@ export function SafhExamView({
         scriptVariant: nextScript,
         arabicFontRem: nextFontRem,
       });
+      notifyScriptPrefsChanged();
     },
     [],
   );
@@ -392,6 +436,30 @@ export function SafhExamView({
     ],
   );
 
+  // Respect explicit deep-linked or planner skill selection (/exam?skill=...) cleanly once
+  useEffect(() => {
+    if (view !== "home") return;
+    let urlSkill: PracticeSkillSelection | null = null;
+    if (typeof window !== "undefined") {
+      const search = new URLSearchParams(window.location.search);
+      const urlCh = Number(search.get("chapter") ?? search.get("surah"));
+      if (urlCh >= 1 && urlCh <= 114 && urlCh !== activeChapterId) {
+        onSelectChapter(urlCh);
+        return;
+      }
+      const rawSkill = search.get("skill") as PracticeSkillSelection | null;
+      if (rawSkill && rawSkill in SKILL_DISPLAY_NAMES) {
+        urlSkill = rawSkill;
+      }
+    }
+    const target = urlSkill ?? initialSkill;
+    if (!target || verses.length === 0) return;
+    const token = `${activeChapterId}:${target}`;
+    if (consumedAutoSkillRef.current === token) return;
+    consumedAutoSkillRef.current = token;
+    startSession(target);
+  }, [activeChapterId, initialSkill, onSelectChapter, startSession, verses.length, view]);
+
   // Guarded exit back to Practice Home
   const requestExitSession = useCallback(() => {
     if (showSettings) {
@@ -477,6 +545,7 @@ export function SafhExamView({
       const nextAttempts = appendExerciseAttempt(attempts, record);
       setAttempts(nextAttempts);
       writeJsonStorage(ATTEMPTS_STORAGE_KEY, nextAttempts);
+      onRecordExamVerses?.(question.verseKeys);
 
       // Update adaptive difficulty
       const nextDiff = updateAdaptiveDifficulty(
@@ -537,6 +606,7 @@ export function SafhExamView({
       usedAudioHint,
       voiceShowTarget,
       onExamAccuracyChange,
+      onRecordExamVerses,
       currentIndex,
     ],
   );
@@ -567,58 +637,18 @@ export function SafhExamView({
     if (!currentQuestion || submitted) return;
 
     const assisted = showHint || usedAudioHint || voiceShowTarget;
-    let outcome: ExerciseOutcome = "incorrect";
-    let detail = "";
-
-    if (currentQuestion.exerciseType === "verse-builder") {
-      const { challenge } = currentQuestion;
-      const chosenWords = selectedTileIds.map(
-        (id) => challenge.shuffledChunks.find((c) => c.id === id)?.text ?? "",
-      );
-      const exactMatch =
-        chosenWords.length === challenge.orderedChunks.length &&
-        chosenWords.every((t, idx) => t === challenge.orderedChunks[idx]);
-      outcome = exactMatch ? "correct" : "incorrect";
-      detail = exactMatch
-        ? `Canonical reference: ${challenge.verseKey}`
-        : `Reference ${challenge.verseKey} · Canonical order: ${challenge.orderedChunks.join(" ")}`;
-    } else if (currentQuestion.exerciseType === "missing-words") {
-      const { challenge } = currentQuestion;
-      const exactMatch = selectedOptionId === challenge.missingWord;
-      outcome = exactMatch ? "correct" : "incorrect";
-      const refSuffix = currentQuestion.verseKeys.join(", ");
-      detail = exactMatch
-        ? `Reference: ${refSuffix}`
-        : `Reference ${refSuffix} · Correct word: ${challenge.missingWord}`;
-    } else if (
-      currentQuestion.exerciseType === "listen-select" ||
-      currentQuestion.exerciseType === "continue-ayah" ||
-      currentQuestion.exerciseType === "mutashabihat" ||
-      currentQuestion.exerciseType === "identify-surah"
-    ) {
-      const { challenge } = currentQuestion;
-      const picked = challenge.options.find((opt) => opt.id === selectedOptionId);
-      const correctOpt = challenge.options.find((opt) => opt.id === challenge.correctOptionId);
-      const exactMatch = Boolean(picked && picked.id === challenge.correctOptionId);
-      outcome = exactMatch ? "correct" : "incorrect";
-      const refSuffix = currentQuestion.verseKeys.join(", ");
-      const answerPreview =
-        correctOpt?.revealLabel ||
-        ("arabicText" in (correctOpt ?? {}) ? (correctOpt as { arabicText: string }).arabicText : "") ||
-        ("primary" in (correctOpt ?? {}) ? (correctOpt as { primary: string }).primary : "");
-      detail = exactMatch
-        ? `Reference: ${refSuffix}`
-        : `Reference ${refSuffix} · Correct answer: ${answerPreview}`;
-    } else if (currentQuestion.exerciseType === "recite-memory") {
-      const targetArabic =
-        scriptVariant === "indopak" && currentQuestion.verse.textIndopak
-          ? currentQuestion.verse.textIndopak
-          : currentQuestion.verse.textUthmani;
-      const evaluation = scoreRecitationMatch(targetArabic, spokenText);
-      setVoiceResult(evaluation);
-      outcome = evaluation.passed ? "correct" : "incorrect";
-      detail = `Reference ${currentQuestion.verse.verseKey} · Word sequence similarity: ${evaluation.accuracyPercent}%`;
+    const evaluated = evaluatePracticeQuestionAnswer({
+      question: currentQuestion,
+      selectedTileIds,
+      selectedOptionId,
+      spokenText,
+      scriptVariant,
+    });
+    if (evaluated.voiceResult) {
+      setVoiceResult(evaluated.voiceResult);
     }
+    const outcome = evaluated.outcome;
+    const detail = evaluated.detail;
 
     stopMedia();
     setSubmitted(true);
@@ -760,7 +790,7 @@ export function SafhExamView({
   const handleLogOasisConsistency = useCallback(() => {
     if (!sessionId || recordedSessions.includes(sessionId)) return;
     if (sessionSummary.attemptedCount < 3) {
-      onNotice("Complete at least 3 questions in a session to earn +2 Oasis drops.", "error");
+      onNotice("Complete at least 3 questions in a session to earn +2 Jannah Tree drops.", "error");
       return;
     }
     const nextRecorded = [...recordedSessions, sessionId];
@@ -788,7 +818,7 @@ export function SafhExamView({
     return (
       <section className={m.emptyStateCard}>
         <AlertCircle size={22} />
-        <p className={m.homeSubtitle}>Unable to load Surah verses for Memory Lab right now.</p>
+        <p className={m.homeSubtitle}>Unable to load Surah verses for Practice right now.</p>
         <div className={m.footerActionsRow}>
           <button type="button" className={m.primaryBtn} onClick={() => retryChapterLoad()}>
             <RefreshCw size={15} />
@@ -807,6 +837,7 @@ export function SafhExamView({
       <PracticeHome
         chapters={chapters}
         activeChapterId={activeChapterId}
+        selectedPortion={effectivePortion}
         currentChapter={currentChapter}
         verses={verses}
         questionCount={questionCount}
@@ -815,7 +846,12 @@ export function SafhExamView({
         hasMutashabihatInScope={hasMutashabihatInScope}
         isLoadingChapter={isLoadingChapter}
         hasLoadError={Boolean(hifzError && !verses.length)}
-        onSelectChapter={onSelectChapter}
+        onSelectPortion={(nextPortion) => {
+          onSelectPortion?.(nextPortion);
+          if (nextPortion.chapterId !== activeChapterId) {
+            onSelectChapter(nextPortion.chapterId);
+          }
+        }}
         onChangeQuestionCount={setQuestionCount}
         onRetryLoad={() => retryChapterLoad()}
         onStartSession={startSession}
@@ -849,7 +885,7 @@ export function SafhExamView({
   const progressRatio = Math.min(100, Math.round((answeredCount / totalInQueue) * 100));
 
   return (
-    <section className={m.sessionShell} aria-label="Active Memory Lab session">
+    <section className={m.sessionShell} aria-label="Active Practice session">
       {/* Compact Session Top Bar */}
       <div className={m.sessionTopBar}>
         <button

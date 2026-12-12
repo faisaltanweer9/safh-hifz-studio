@@ -51,7 +51,7 @@ export interface LeaderboardEntry {
 export const NUDGE_PRESETS = [
   "5 min of Al-Mulk review together?",
   "Protect your streak today — 1 ayah counts!",
-  "Almost at your next Jannah Oasis tree!",
+  "Almost at your next Jannah Tree!",
   "Challenge: beat my score in Memory Exam!",
 ] as const;
 

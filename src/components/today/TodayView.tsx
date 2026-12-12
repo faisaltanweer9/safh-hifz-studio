@@ -8,13 +8,12 @@ import type { CircleTodayCommitment } from "@/lib/circles/types";
 import type { VerseReviewRecord } from "@/lib/hifz-engine";
 import type { PracticeSkillSelection } from "@/lib/hifz-exam";
 import type { OasisStateV3 } from "@/lib/oasis/types";
-import type { DailyPlanState, LearnerProfileId, DailyDurationPreset } from "@/lib/progress/daily-plan";
+import type { DailyPlanState, LearnerProfileId } from "@/lib/progress/daily-plan";
 import { classifyQuranCoverageTiers } from "@/lib/progress/progress-selectors";
 import type { BootstrapSyncStatus } from "@/lib/types";
 import DailyActivitySummary from "./DailyActivitySummary";
 import DailyPlan from "./DailyPlan";
-import OnboardingFlow from "./OnboardingFlow";
-import ResumeLearning from "./ResumeLearning";
+import ResumeLearning, { type UnfinishedSessionSummary } from "./ResumeLearning";
 import s from "./Today.module.css";
 import TodayGreeting from "./TodayGreeting";
 import TodayOasisPreview from "./TodayOasisPreview";
@@ -24,19 +23,15 @@ interface TodayViewProps {
   reviews: Record<string, VerseReviewRecord>;
   activeChapterId: number;
   lastStudied: { chapterId: number; nameSimple: string; verseNumber: number } | null;
+  unfinishedSession?: UnfinishedSessionSummary | null;
   plan: DailyPlanState;
+  dailyPlanOptIn?: boolean;
+  onToggleDailyPlanOptIn?: (enabled: boolean) => void;
   circlesSummary?: CircleTodayCommitment[];
   theme: "dark" | "light";
   isLoggedIn: boolean;
   isAuthLoading?: boolean;
   syncStatus?: BootstrapSyncStatus | null;
-  showOnboarding?: boolean;
-  onCompleteOnboarding?: (config: {
-    profile: LearnerProfileId;
-    budgetMinutes: DailyDurationPreset;
-    declareJuz: number | null;
-  }) => void;
-  onSkipOnboarding?: () => void;
   onChangeProfile: (next: LearnerProfileId) => void;
   onChangeBudget: (minutes: number) => void;
   onRegeneratePlan: () => void;
@@ -44,11 +39,14 @@ interface TodayViewProps {
   onMovePlanItem: (itemId: string, direction: "up" | "down") => void;
   onOpenPlanItem: (item: {
     targetRoute: "/" | "/hifz" | "/revision" | "/exam";
+    category?: string;
     targetChapterId: number;
     targetVerseNumber?: number;
     examSkill?: PracticeSkillSelection;
   }) => void;
   onResumeStudio: (chapterId: number, verseNumber?: number) => void;
+  onBeginRevision?: () => void;
+  onReadChapter?: (chapterId: number) => void;
 }
 
 export default function TodayView({
@@ -56,15 +54,15 @@ export default function TodayView({
   reviews,
   activeChapterId,
   lastStudied,
+  unfinishedSession = null,
   plan,
+  dailyPlanOptIn = false,
+  onToggleDailyPlanOptIn,
   circlesSummary = [],
   theme,
   isLoggedIn,
   isAuthLoading = false,
   syncStatus = null,
-  showOnboarding = false,
-  onCompleteOnboarding,
-  onSkipOnboarding,
   onChangeProfile,
   onChangeBudget,
   onRegeneratePlan,
@@ -72,8 +70,13 @@ export default function TodayView({
   onMovePlanItem,
   onOpenPlanItem,
   onResumeStudio,
+  onBeginRevision,
+  onReadChapter,
 }: TodayViewProps) {
   const dateLabel = useMemo(() => {
+    if (oasisState.today.date === "2026-01-01") {
+      return "Today";
+    }
     const [y, m, d] = oasisState.today.date.split("-").map(Number);
     const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
     return dt.toLocaleDateString("en-US", {
@@ -86,6 +89,10 @@ export default function TodayView({
 
   const coverage = useMemo(() => classifyQuranCoverageTiers(reviews), [reviews]);
   const planCompletedCount = plan.items.filter((i) => i.status === "completed").length;
+  const allOptionalPlanCompleted =
+    dailyPlanOptIn &&
+    plan.items.length > 0 &&
+    plan.items.every((i) => i.status === "completed" || i.status === "skipped");
 
   return (
     <div className={s.todayRoot}>
@@ -96,45 +103,68 @@ export default function TodayView({
         syncStatus={syncStatus}
       />
 
-      {showOnboarding && onCompleteOnboarding && onSkipOnboarding ? (
-        <OnboardingFlow
-          initialProfile={plan.profile}
-          initialBudget={plan.budgetMinutes}
-          onComplete={onCompleteOnboarding}
-          onSkip={onSkipOnboarding}
-        />
-      ) : null}
-
       <div className={s.workspaceGrid}>
         <div className={s.columnStack}>
           <ResumeLearning
             lastStudied={lastStudied}
+            unfinishedSession={unfinishedSession}
             activeChapterId={activeChapterId}
             hasAnyReviews={Object.keys(reviews).length > 0}
             dueReviewsCount={coverage.dueForRevision}
             masteredCount={coverage.retained}
+            allOptionalPlanCompleted={allOptionalPlanCompleted}
             onResumeStudio={onResumeStudio}
+            onBeginRevision={onBeginRevision}
+            onReadChapter={onReadChapter}
           />
 
-          <DailyPlan
-            plan={plan}
-            onChangeProfile={onChangeProfile}
-            onChangeBudget={onChangeBudget}
-            onRegenerate={onRegeneratePlan}
-            onToggleItemStatus={onTogglePlanItem}
-            onMoveItem={onMovePlanItem}
-            onOpenPlanItem={onOpenPlanItem}
-          />
-        </div>
-
-        <div className={s.columnStack}>
-          <TodayOasisPreview oasisState={oasisState} theme={theme} />
-
-          <DailyActivitySummary
-            oasisState={oasisState}
-            planCompletedCount={planCompletedCount}
-            planTotalCount={plan.items.length}
-          />
+          {dailyPlanOptIn ? (
+            <>
+              <DailyPlan
+                plan={plan}
+                onChangeProfile={onChangeProfile}
+                onChangeBudget={onChangeBudget}
+                onRegenerate={onRegeneratePlan}
+                onToggleItemStatus={onTogglePlanItem}
+                onMoveItem={onMovePlanItem}
+                onOpenPlanItem={onOpenPlanItem}
+              />
+              {onToggleDailyPlanOptIn ? (
+                <div className={s.controlRow}>
+                  <button
+                    type="button"
+                    onClick={() => onToggleDailyPlanOptIn(false)}
+                    className={s.secondaryBtn}
+                  >
+                    Hide optional daily plan
+                  </button>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <section className={s.sectionPanel} aria-label="Explore Quran workspaces">
+              <div className={s.sectionHeader}>
+                <span className={s.sectionEyebrow}>Go Deeper Anytime</span>
+              </div>
+              <div className={s.controlRow}>
+                <Link href="/revision" className={s.secondaryBtn}>
+                  <span>Revise memorised Quran</span>
+                </Link>
+                <Link href="/exam" className={s.secondaryBtn}>
+                  <span>Practice</span>
+                </Link>
+                {onToggleDailyPlanOptIn ? (
+                  <button
+                    type="button"
+                    onClick={() => onToggleDailyPlanOptIn(true)}
+                    className={s.secondaryBtn}
+                  >
+                    <span>Optional daily routine</span>
+                  </button>
+                ) : null}
+              </div>
+            </section>
+          )}
 
           <section className={s.sectionPanel} aria-label="Compact personal progress summary">
             <div className={s.sectionHeader}>
@@ -146,21 +176,30 @@ export default function TodayView({
             </div>
             <div className={s.metricRow3}>
               <div className={s.metricMini}>
-                <span className={s.metricValue}>
-                  {coverage.studied + coverage.independentlyRecalled + coverage.retained}
-                </span>
-                <span className={s.metricLabel}>Ayahs Studied</span>
+                <span className={s.metricValue}>{coverage.dueForRevision}</span>
+                <span className={s.metricLabel}>Due Review</span>
               </div>
               <div className={s.metricMini}>
                 <span className={s.metricValue}>{coverage.retained}</span>
                 <span className={s.metricLabel}>Retained</span>
               </div>
               <div className={s.metricMini}>
-                <span className={s.metricValue}>{coverage.dueForRevision}</span>
-                <span className={s.metricLabel}>Due Review</span>
+                <span className={s.metricValue}>{oasisState.today.drops}/10</span>
+                <span className={s.metricLabel}>Tree Drops</span>
               </div>
             </div>
           </section>
+        </div>
+
+        <div className={s.columnStack}>
+          <TodayOasisPreview oasisState={oasisState} theme={theme} />
+
+          <DailyActivitySummary
+            oasisState={oasisState}
+            showPlanMetric={dailyPlanOptIn}
+            planCompletedCount={planCompletedCount}
+            planTotalCount={plan.items.length}
+          />
 
           {circlesSummary.length > 0 ? (
             <section className={s.sectionPanel} aria-label="Circles commitments">

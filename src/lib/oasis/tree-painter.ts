@@ -806,6 +806,39 @@ export function paintSpeciesAtStage(
 }
 
 /** Paints a positioned landscape tree (preserving species identity & natural variation). */
+export const TREE_MAX_UNSCALED_CROWN_HEIGHT = 212;
+export const TREE_MAX_UNSCALED_CROWN_HALF_WIDTH = 118;
+
+/**
+ * Computes a responsive botanical scale so roots, trunk, and mature Stage 10 crowns
+ * never clip against top sky margins, fullscreen overlays, or narrow mobile viewport widths
+ * across all 15 species and 11 growth stages.
+ */
+export function computeSafeTreeScale(
+  requestedScale: number,
+  groundY: number,
+  canvasHeight: number,
+  canvasWidth: number,
+  options: {
+    topMarginPx?: number;
+    sideMarginPx?: number;
+    bottomRootMarginPx?: number;
+  } = {},
+): number {
+  const topMargin = options.topMarginPx ?? 14;
+  const sideMargin = options.sideMarginPx ?? 18;
+  const bottomRootMargin = options.bottomRootMarginPx ?? 16;
+
+  const usableSkyHeight = Math.max(48, groundY - topMargin);
+  const usableRootDepth = Math.max(12, canvasHeight - groundY - bottomRootMargin);
+  const maxByHeight = usableSkyHeight / TREE_MAX_UNSCALED_CROWN_HEIGHT;
+  const maxByRoot = usableRootDepth / 18;
+  const usableHalfWidth = Math.max(60, canvasWidth * 0.5 - sideMargin);
+  const maxByWidth = usableHalfWidth / TREE_MAX_UNSCALED_CROWN_HALF_WIDTH;
+
+  return Math.max(0.38, Math.min(requestedScale, maxByHeight, maxByRoot, maxByWidth));
+}
+
 export function paintPositionedForestTree(
   ctx: CanvasRenderingContext2D,
   screenX: number,

@@ -21,6 +21,7 @@ interface SafhOasisViewProps {
   circleJuzCompleted: number;
   fullscreen?: boolean;
   initialTab?: string | null;
+  initialPreviewExample?: boolean;
   onFullscreenChange?: (next: boolean) => void;
   onSelectDhikrPhrase: (phraseId: string) => void;
   onTapDhikr: () => void;
@@ -45,6 +46,7 @@ export default function SafhOasisView({
   circleJuzCompleted,
   fullscreen = false,
   initialTab = null,
+  initialPreviewExample = false,
   onFullscreenChange,
   onSelectDhikrPhrase,
   onTapDhikr,
@@ -54,7 +56,7 @@ export default function SafhOasisView({
   onNotice,
 }: SafhOasisViewProps) {
   const [section, setSection] = useState<OasisSectionTab>(() => {
-    if (initialTab === "forest") return "forest";
+    if (initialPreviewExample || initialTab === "forest") return "forest";
     if (initialTab === "journey") return "journey";
     return "today";
   });
@@ -64,27 +66,31 @@ export default function SafhOasisView({
 
   // Support legacy deep links (?tab=dhikr, ?tab=forest, ?tab=journey) cleanly
   useEffect(() => {
-    if (initialTab === "forest") {
-      setSection("forest");
-      return;
-    }
-    if (initialTab === "journey") {
-      setSection("journey");
-      return;
-    }
-    if (initialTab === "dhikr") {
-      setSection("today");
-      onFullscreenChange?.(false);
-      const timer = window.setTimeout(() => {
-        const el = document.getElementById("oasis-dhikr-section");
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth", block: "center" });
-          el.focus({ preventScroll: true });
-        }
-      }, 80);
-      return () => window.clearTimeout(timer);
-    }
-  }, [initialTab, onFullscreenChange]);
+      if (initialPreviewExample) {
+        setSection("forest");
+        return;
+      }
+      if (initialTab === "forest") {
+        setSection("forest");
+        return;
+      }
+      if (initialTab === "journey") {
+        setSection("journey");
+        return;
+      }
+      if (initialTab === "dhikr") {
+        setSection("today");
+        onFullscreenChange?.(false);
+        const timer = window.setTimeout(() => {
+          const el = document.getElementById("oasis-dhikr-section");
+          if (el) {
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+            el.focus({ preventScroll: true });
+          }
+        }, 80);
+        return () => window.clearTimeout(timer);
+      }
+    }, [initialTab, initialPreviewExample, onFullscreenChange]);
 
   const waterSignal = useMemo(
     () =>
@@ -112,7 +118,7 @@ export default function SafhOasisView({
     <div className={`${styles.root} ${fullscreen ? styles.rootFullscreen : ""}`}>
       {!fullscreen ? (
         <div className={styles.topBar}>
-          <div className={styles.tabGroup} role="tablist" aria-label="Jannah Oasis views">
+          <div className={styles.tabGroup} role="tablist" aria-label="Jannah Tree views">
             <button
               type="button"
               role="tab"
@@ -171,6 +177,7 @@ export default function SafhOasisView({
           state={oasisState}
           environment={environment}
           fullscreen={fullscreen}
+          initialExamplePreview={initialPreviewExample}
           onChangeEnvironment={setUserEnvironment}
           onToggleFullscreen={toggleFullscreen}
           onUpdateTreePersonalization={onUpdateHistoricalPersonalization}

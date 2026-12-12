@@ -29,9 +29,10 @@
 }
 
 .greetingTitle {
-  font-family: var(--font-instrument-serif), Georgia, serif;
-  font-weight: 400;
-  font-size: clamp(2rem, 4vw, 2.85rem);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: clamp(1.95rem, 3.8vw, 2.65rem);
+  letter-spacing: -0.025em;
   line-height: 1.1;
   letter-spacing: -0.015em;
   color: var(--text-primary);
@@ -55,10 +56,10 @@
   color: var(--text-secondary);
 }
 
-/* Primary Grid: Left = Resume & Daily Plan; Right = Oasis & Daily Activity */
+/* Primary Grid: Left = Resume & Progress; Right = Oasis & Daily Activity */
 .workspaceGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
@@ -120,9 +121,10 @@
 }
 
 .resumeSurahName {
-  font-family: var(--font-instrument-serif), Georgia, serif;
-  font-size: 1.65rem;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: 1.55rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   color: var(--text-primary);
   line-height: 1.15;
 }

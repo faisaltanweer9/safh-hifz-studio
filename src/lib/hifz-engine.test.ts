@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   applyCircleSliceAction,
+  buildGuidedPortionKey,
   calculateOasisProgress,
   computeGuidedSessionOutcome,
   computeKhatamGoalPlan,
@@ -10,16 +11,27 @@ import {
   createSeededKhatamCircle,
   didModeProvideAssistance,
   formatReviewDueDate,
+  GUIDED_SESSION_LEGACY_KEY,
   GUIDED_STAGES,
   HIFZ_SESSION_TRACKS,
   getCircleStats,
+  getCumulativeConnectBounds,
   getJuzStartChapterId,
   getOasisForestSummary,
+  getPausedGuidedSessions,
   getReviewChoiceLabel,
   isVerseDueForReview,
+  loadActorGuidedSessionsMap,
   maskArabicForRecall,
   normalizeCircleId,
+  normalizeGuidedStageId,
+  removeGuidedSessionFromMap,
+  resolveGuidedStorageKey,
   REVIEW_CHOICE_META,
+  saveActorGuidedSessionsMap,
+  selectBestGuidedSessionForChapter,
+  upsertGuidedSessionInMap,
+  type PersistedGuidedSession,
 } from "@/lib/hifz-engine";
 
 describe("maskArabicForRecall", () => {
@@ -104,15 +116,25 @@ describe("computeNextSm2Review", () => {
     expect(independent.record.assistedCount).toBe(1);
   });
 
-  it("defines 6 guided stages and computes honest session completion metrics", () => {
+  it("defines 4 traditional guided stages (Listen, Repeat, Recall, Connect) and cumulative bounds", () => {
     expect(GUIDED_STAGES.map((stage) => stage.id)).toEqual([
       "listen",
-      "understand",
-      "memorise",
+      "repeat",
       "recall",
-      "verify",
-      "retain",
+      "connect",
     ]);
+    expect(normalizeGuidedStageId("understand")).toBe("repeat");
+    expect(normalizeGuidedStageId("memorise")).toBe("repeat");
+    expect(normalizeGuidedStageId("verify")).toBe("connect");
+    expect(normalizeGuidedStageId("retain")).toBe("connect");
+
+    expect(getCumulativeConnectBounds(1, 3, 1)).toEqual({ from: 1, to: 1, isRangeLink: false });
+    expect(getCumulativeConnectBounds(1, 3, 2)).toEqual({ from: 1, to: 2, isRangeLink: true });
+    expect(getCumulativeConnectBounds(1, 3, 3)).toEqual({ from: 1, to: 3, isRangeLink: true });
+    // Flexible 4-ayah connection grouping for longer Surahs/portions
+    expect(getCumulativeConnectBounds(1, 30, 5)).toEqual({ from: 5, to: 5, isRangeLink: false });
+    expect(getCumulativeConnectBounds(1, 30, 6)).toEqual({ from: 5, to: 6, isRangeLink: true });
+    expect(getCumulativeConnectBounds(1, 30, 8)).toEqual({ from: 5, to: 8, isRangeLink: true });
 
     const outcome = computeGuidedSessionOutcome(
       {
@@ -121,7 +143,7 @@ describe("computeNextSm2Review", () => {
         assistedKeys: ["67:2"],
         independentKeys: ["67:1"],
         revisionKeys: ["67:3"],
-        skippedStages: ["understand"],
+        skippedStages: ["repeat"],
       },
       {
         "67:1": {
@@ -240,9 +262,115 @@ describe("calculateOasisProgress & circles", () => {
     expect(openCircle.slices[8].claimedBy).toBeNull();
   });
 
-  it("maps Easy UI choice to mastered enum without altering SM-2 logic and preserves assistance across modes", () => {
-    expect(REVIEW_CHOICE_META.map((c) => c.label)).toEqual(["Again", "Hard", "Good", "Easy"]);
-    expect(getReviewChoiceLabel("mastered")).toBe("Easy");
+  it("persists multiple paused guided sessions across different Surahs without overwriting", () => {
+    const emptyLog = {
+      track: "sabaq" as const,
+      studiedKeys: ["67:1"],
+      assistedKeys: [],
+      independentKeys: [],
+      revisionKeys: [],
+      skippedStages: [],
+    };
+    const mulkKey = buildGuidedPortionKey(67, 1, 3);
+    const jummahKey = buildGuidedPortionKey(62, 1, 4);
+
+    const s1: PersistedGuidedSession = {
+      portionKey: mulkKey,
+      chapterId: 67,
+      studioMode: "guided",
+      sessionId: "g-67",
+      sessionTrack: "sabaq",
+      guidedRecallMethod: "first-words",
+      guidedRunning: true,
+      guidedCompleted: false,
+      stageId: "connect",
+      guidedStageIdx: 3,
+      currentAyahNumber: 2,
+      repetitionsCompleted: 3,
+      connectedUpToAyah: 2,
+      rangeStart: 1,
+      rangeEnd: 3,
+      loopTarget: 5,
+      practiceLog: emptyLog,
+      consistencyLogged: false,
+      updatedAt: "2026-12-12T10:00:00Z",
+    };
+    const s2: PersistedGuidedSession = {
+      ...s1,
+      portionKey: jummahKey,
+      chapterId: 62,
+      sessionId: "g-62",
+      stageId: "repeat",
+      guidedStageIdx: 1,
+      currentAyahNumber: 2,
+      rangeStart: 1,
+      rangeEnd: 4,
+      updatedAt: "2026-12-12T11:00:00Z",
+    };
+
+    let store = upsertGuidedSessionInMap({}, s1);
+    store = upsertGuidedSessionInMap(store, s2);
+
+    expect(Object.keys(store)).toHaveLength(2);
+    expect(selectBestGuidedSessionForChapter(store, 67)?.stageId).toBe("connect");
+    expect(selectBestGuidedSessionForChapter(store, 62)?.stageId).toBe("repeat");
+    expect(getPausedGuidedSessions(store, jummahKey).map((x) => x.chapterId)).toEqual([67]);
+
+    store = removeGuidedSessionFromMap(store, jummahKey);
+    expect(selectBestGuidedSessionForChapter(store, 67)?.portionKey).toBe(mulkKey);
+    expect(selectBestGuidedSessionForChapter(store, 62)).toBeNull();
+
+    // Actor isolation on shared browser: guest, user-a, user-b remain independent
+    const backing = new Map<string, string>();
+    const storageMock = {
+      getItem: (k: string) => backing.get(k) ?? null,
+      setItem: (k: string, v: string) => void backing.set(k, v),
+      removeItem: (k: string) => void backing.delete(k),
+    };
+    // Legacy guest session migrates additively only into guest without leaking into user-a or user-b
+    storageMock.setItem(
+      GUIDED_SESSION_LEGACY_KEY,
+      JSON.stringify({
+        chapterId: 1,
+        rangeStart: 1,
+        rangeEnd: 3,
+        stageId: "understand",
+        currentAyahNumber: 2,
+        guidedRunning: true,
+        practiceLog: {
+          studiedKeys: ["1:1"],
+          assistedKeys: ["1:1"],
+          independentKeys: [],
+          revisionKeys: [],
+          skippedStages: [],
+        },
+      }),
+    );
+
+    const guestLoaded = loadActorGuidedSessionsMap("guest", storageMock);
+    expect(Object.keys(guestLoaded)).toEqual(["1:1-3"]);
+    expect(guestLoaded["1:1-3"].stageId).toBe("repeat");
+    expect(guestLoaded["1:1-3"].practiceLog.assistedKeys).toEqual(["1:1"]);
+    expect(storageMock.getItem(GUIDED_SESSION_LEGACY_KEY)).toBeTruthy();
+
+    expect(loadActorGuidedSessionsMap("user-a-hash", storageMock)).toEqual({});
+    saveActorGuidedSessionsMap("user-a-hash", { [mulkKey]: s1 }, storageMock);
+    saveActorGuidedSessionsMap("user-b-hash", { [jummahKey]: s2 }, storageMock);
+
+    expect(resolveGuidedStorageKey("user-a-hash")).not.toBe(resolveGuidedStorageKey("user-b-hash"));
+    expect(Object.keys(loadActorGuidedSessionsMap("user-a-hash", storageMock))).toEqual([mulkKey]);
+    expect(Object.keys(loadActorGuidedSessionsMap("user-b-hash", storageMock))).toEqual([jummahKey]);
+    expect(Object.keys(loadActorGuidedSessionsMap("guest", storageMock))).toEqual(["1:1-3"]);
+  });
+
+  it("maps natural self-assessment labels to SM-2 enums and preserves assistance across modes", () => {
+    expect(REVIEW_CHOICE_META.map((c) => c.label)).toEqual([
+      "I need more practice",
+      "I remembered with difficulty",
+      "I remembered correctly",
+      "I remembered confidently",
+    ]);
+    expect(getReviewChoiceLabel("mastered")).toBe("I remembered confidently");
     const now = new Date("2026-12-11T10:00:00Z");
     const easy = computeNextSm2Review(undefined, "mastered", now, {
       assisted: false,

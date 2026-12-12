@@ -6,9 +6,9 @@ import {
 } from "./catalog";
 import { migrateLegacyOasisToV3, upgradeV2ToV3 } from "./migration";
 import {
+  buildAyahEngagementEventId,
   buildDhikrCycleEventId,
   buildHadithReadEventId,
-  buildHifzBatchEventId,
   buildListenAyahEventId,
   buildListenDurationEventId,
   getPolicyDropsForEvent,
@@ -166,6 +166,7 @@ export function rolloverIfNewDay(
       ...state.dhikr,
       todayCount: 0,
       todayDate: todayKey,
+      countsByPhrase: {},
       undoAvailable: false,
     },
     updatedAt: now.toISOString(),
@@ -381,12 +382,16 @@ export function applyRewardEvent(
 }
 
 /**
- * Records distinct studied or recalled ayahs today.
- * Emits a `+2` Hifz batch reward each time a group of 5 distinct ayahs is reached.
+ * Canonical per-ayah daily engagement ledger:
+ * - First meaningful engagement with a distinct ayah in a calendar day (full audio,
+ *   WBW audio coverage, memorisation, or recall/revision) earns +1 drop automatically.
+ * - Same ayah within the same calendar day is deduplicated across all engagement modes
+ *   while authentic distinct-ayah metrics continue recording even past 10/10 drops.
  */
-export function recordStudiedAyahProgress(
+export function recordAyahEngagement(
   inputState: OasisStateV3,
   verseKey: string,
+  kind: "hifz" | "wbw" | "revision" = "hifz",
   now = new Date(),
 ): RewardApplicationResult {
   const rolled = rolloverIfNewDay(inputState, now);
@@ -403,9 +408,30 @@ export function recordStudiedAyahProgress(
     };
   }
 
-  if (rolled.today.distinctAyahsStudiedToday.includes(cleanedKey)) {
+  const alreadyRecordedStudied = rolled.today.distinctAyahsStudiedToday.includes(cleanedKey);
+  const nextDistinct = alreadyRecordedStudied
+    ? rolled.today.distinctAyahsStudiedToday
+    : [...rolled.today.distinctAyahsStudiedToday, cleanedKey];
+
+  const updatedState: OasisStateV3 = alreadyRecordedStudied
+    ? rolled
+    : {
+        ...rolled,
+        today: {
+          ...rolled.today,
+          distinctAyahsStudiedToday: nextDistinct,
+        },
+        learningTotals: {
+          ...rolled.learningTotals,
+          distinctAyahsStudied: rolled.learningTotals.distinctAyahsStudied + 1,
+        },
+        updatedAt: now.toISOString(),
+      };
+
+  const canonicalEventId = buildAyahEngagementEventId(rolled.today.date, cleanedKey);
+  if (updatedState.processedEventIds[canonicalEventId]) {
     return {
-      state: rolled,
+      state: updatedState,
       awardedDrops: 0,
       recordedExcess: 0,
       overlapDeducted: 0,
@@ -415,55 +441,38 @@ export function recordStudiedAyahProgress(
     };
   }
 
-  const nextDistinct = [...rolled.today.distinctAyahsStudiedToday, cleanedKey];
-  const totalBatchesEarned = Math.floor(
-    nextDistinct.length / OASIS_REWARD_POLICY.thresholds.minHifzDistinctAyahs,
+  const category = kind === "revision" ? "revision" : "hifz";
+  const summaryLabel =
+    kind === "revision"
+      ? `Recalled ayah ${cleanedKey}`
+      : kind === "wbw"
+        ? `Word-by-word practice (${cleanedKey})`
+        : `Studied ayah ${cleanedKey}`;
+
+  return applyRewardEvent(
+    updatedState,
+    {
+      eventId: canonicalEventId,
+      category,
+      meaningfulUnits: 1,
+      dropsOverride: 1,
+      sourceRef: cleanedKey,
+      summaryLabel,
+    },
+    now,
   );
-  const nextBatchIndex = rolled.today.hifzBatchesCreditedToday;
+}
 
-  const updatedState: OasisStateV3 = {
-    ...rolled,
-    today: {
-      ...rolled.today,
-      distinctAyahsStudiedToday: nextDistinct,
-    },
-    learningTotals: {
-      ...rolled.learningTotals,
-      distinctAyahsStudied: rolled.learningTotals.distinctAyahsStudied + 1,
-    },
-    updatedAt: now.toISOString(),
-  };
-
-  if (totalBatchesEarned > nextBatchIndex) {
-    const withBatch: OasisStateV3 = {
-      ...updatedState,
-      today: {
-        ...updatedState.today,
-        hifzBatchesCreditedToday: totalBatchesEarned,
-      },
-    };
-    return applyRewardEvent(
-      withBatch,
-      {
-        eventId: buildHifzBatchEventId(rolled.today.date, nextBatchIndex),
-        category: "hifz",
-        meaningfulUnits: OASIS_REWARD_POLICY.thresholds.minHifzDistinctAyahs,
-        sourceRef: cleanedKey,
-        summaryLabel: `5 distinct ayahs studied (batch #${nextBatchIndex + 1})`,
-      },
-      now,
-    );
-  }
-
-  return {
-    state: updatedState,
-    awardedDrops: 0,
-    recordedExcess: 0,
-    overlapDeducted: 0,
-    completedNow: false,
-    duplicate: false,
-    ineligible: false,
-  };
+/**
+ * Records a meaningful studied/recalled ayah engagement today (+1 drop per distinct ayah,
+ * deduplicated per ayah within the same local calendar day).
+ */
+export function recordStudiedAyahProgress(
+  inputState: OasisStateV3,
+  verseKey: string,
+  now = new Date(),
+): RewardApplicationResult {
+  return recordAyahEngagement(inputState, verseKey, "hifz", now);
 }
 
 /**
@@ -504,19 +513,48 @@ export function recordListeningProgress(
   }
 
   if (input.ayahCompleted && input.verseKey) {
-    const ayahRes = applyRewardEvent(
-      state,
-      {
-        eventId: buildListenAyahEventId(state.today.date, input.verseKey),
-        category: "listen_ayah",
-        meaningfulUnits: 1,
-        sourceRef: input.verseKey,
-        summaryLabel: `Listened complete ayah ${input.verseKey}`,
-      },
-      now,
-    );
-    state = ayahRes.state;
-    totalDropsAwarded += ayahRes.awardedDrops;
+    const cleanedKey = input.verseKey.trim();
+    const listenEventId = buildListenAyahEventId(state.today.date, cleanedKey);
+    const canonicalAyahId = buildAyahEngagementEventId(state.today.date, cleanedKey);
+
+    if (!state.processedEventIds[listenEventId]) {
+      if (state.processedEventIds[canonicalAyahId]) {
+        // Ayah already earned its daily drop via memorisation/WBW/revision:
+        // record authentic listening telemetry without awarding a duplicate drop.
+        state = {
+          ...state,
+          processedEventIds: pruneProcessedEvents({
+            ...state.processedEventIds,
+            [listenEventId]: now.toISOString(),
+          }),
+          listeningTotals: {
+            ...state.listeningTotals,
+            completedAyahs: state.listeningTotals.completedAyahs + 1,
+          },
+          updatedAt: now.toISOString(),
+        };
+      } else {
+        const ayahRes = applyRewardEvent(
+          state,
+          {
+            eventId: listenEventId,
+            category: "listen_ayah",
+            meaningfulUnits: 1,
+            sourceRef: cleanedKey,
+            summaryLabel: `Listened complete ayah ${cleanedKey}`,
+          },
+          now,
+        );
+        state = {
+          ...ayahRes.state,
+          processedEventIds: pruneProcessedEvents({
+            ...ayahRes.state.processedEventIds,
+            [canonicalAyahId]: now.toISOString(),
+          }),
+        };
+        totalDropsAwarded += ayahRes.awardedDrops;
+      }
+    }
   }
 
   const completedBlocks = Math.floor(
@@ -610,6 +648,13 @@ export function recordDhikrRepetition(
   const reachedNewCreditedCycle =
     nextCycleTaps === 0 && rawCycleBucket > state.dhikr.highestCreditedCycle;
 
+  const prevCountsByPhrase =
+    state.dhikr.todayDate === todayKey ? (state.dhikr.countsByPhrase ?? {}) : {};
+  const nextCountsByPhrase = {
+    ...prevCountsByPhrase,
+    [phraseId]: (prevCountsByPhrase[phraseId] ?? 0) + 1,
+  };
+
   state = {
     ...state,
     dhikr: {
@@ -622,6 +667,8 @@ export function recordDhikrRepetition(
         : state.dhikr.highestCreditedCycle,
       todayCount: nextTodayCount,
       todayDate: todayKey,
+      countsByPhrase: nextCountsByPhrase,
+      lastTappedPhraseId: phraseId,
       history: nextHistory,
       undoAvailable: true,
       lastTapCycleBucket: rawCycleBucket,
@@ -673,7 +720,13 @@ export function undoLastDhikrRepetition(
   const nextTodayCount =
     state.dhikr.todayDate === todayKey ? Math.max(0, state.dhikr.todayCount - 1) : 0;
 
-  const phraseId = state.dhikr.selectedPhraseId;
+  const phraseId = state.dhikr.lastTappedPhraseId || state.dhikr.selectedPhraseId;
+  const prevPhraseCount =
+    state.dhikr.todayDate === todayKey ? (state.dhikr.countsByPhrase?.[phraseId] ?? 0) : 0;
+  const nextCountsByPhrase = {
+    ...(state.dhikr.todayDate === todayKey ? (state.dhikr.countsByPhrase ?? {}) : {}),
+    [phraseId]: Math.max(0, prevPhraseCount - 1),
+  };
   const nextHistory = state.dhikr.history
     .map((h) => {
       if (h.date === todayKey && h.phraseId === phraseId) {
@@ -695,6 +748,7 @@ export function undoLastDhikrRepetition(
       totalRepetitions: nextTotalReps,
       currentCycleTaps: nextCycleTaps,
       todayCount: nextTodayCount,
+      countsByPhrase: nextCountsByPhrase,
       history: nextHistory,
       undoAvailable: false,
     },

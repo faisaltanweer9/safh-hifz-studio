@@ -21,10 +21,10 @@ export default function TodayOasisPreview({ oasisState, theme }: TodayOasisPrevi
   const pct = Math.min(100, Math.round((todayTree.drops / todayTree.dropsTarget) * 100));
 
   return (
-    <section className={s.sectionPanel} aria-label="Today's Jannah Oasis preview">
+    <section className={s.sectionPanel} aria-label="Today's Jannah Tree preview">
       <div className={s.sectionHeader}>
         <div>
-          <span className={s.sectionEyebrow}>Jannah Oasis · Today&apos;s Tree</span>
+          <span className={s.sectionEyebrow}>Jannah Tree · Today&apos;s Tree</span>
           <h2 className={s.sectionTitle}>
             {todayTree.customName
               ? `${todayTree.customName} · ${todayTree.species.nameEn}`
@@ -68,7 +68,7 @@ export default function TodayOasisPreview({ oasisState, theme }: TodayOasisPrevi
         </span>
 
         <Link href="/oasis" className={s.secondaryBtn}>
-          <span>Open Oasis</span>
+          <span>Open Jannah Tree</span>
           <ArrowRight size={14} />
         </Link>
       </div>

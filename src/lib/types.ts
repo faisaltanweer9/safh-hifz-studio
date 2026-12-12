@@ -40,6 +40,7 @@ export interface FeedItem {
 
 export interface SearchItem {
   arabicText?: string | null;
+  arabicIndopak?: string | null;
   label?: string;
   readerUrl: string | null;
   subtitle?: string | null;
@@ -58,6 +59,7 @@ export interface ContentPreviewItem {
 
 export interface ReaderVerse {
   arabicText: string;
+  textIndopak?: string | null;
   id: string;
   translationText: string | null;
   verseKey: string | null;

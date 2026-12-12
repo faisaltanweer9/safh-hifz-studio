@@ -1,6 +1,6 @@
 import type { StarterRoute } from "@/lib/page-model";
 
-export type NavSectionGroupKey = "learning" | "growth" | "personal";
+export type NavSectionGroupKey = "hifz-tools" | "personal";
 
 export type NavItemKey =
   | "today"
@@ -41,24 +41,20 @@ export const DESKTOP_TODAY_ITEM: NavDestinationItem = {
   matchRoutes: ["today", "home"],
 };
 
+export const PRIMARY_NAV_ITEMS: NavDestinationItem[] = [
+  DESKTOP_TODAY_ITEM,
+  {
+    key: "hifz",
+    href: "/hifz",
+    label: "Hifz",
+    routeKey: "hifz",
+    matchRoutes: ["hifz", "revision", "exam", "reader"],
+  },
+  { key: "oasis", href: "/oasis", label: "Jannah Tree", routeKey: "oasis" },
+  { key: "circles", href: "/circles", label: "Circles", routeKey: "circles" },
+];
+
 export const DESKTOP_NAV_SECTIONS: DesktopNavSection[] = [
-  {
-    id: "learning",
-    label: "Learning",
-    items: [
-      { key: "hifz", href: "/hifz", label: "Hifz Studio", routeKey: "hifz" },
-      { key: "revision", href: "/revision", label: "Revision Studio", routeKey: "revision" },
-      { key: "exam", href: "/exam", label: "Memory Lab", routeKey: "exam" },
-    ],
-  },
-  {
-    id: "growth",
-    label: "Growth",
-    items: [
-      { key: "oasis", href: "/oasis", label: "Jannah Oasis", routeKey: "oasis" },
-      { key: "circles", href: "/circles", label: "Circles", routeKey: "circles" },
-    ],
-  },
   {
     id: "personal",
     label: "Personal",
@@ -97,32 +93,30 @@ export const MOBILE_PRIMARY_TABS: Array<{
   {
     key: "hifz",
     href: "/hifz",
-    label: "Learn in Hifz Studio",
-    mobileLabel: "Learn",
-    matchRoutes: ["hifz", "reader"],
-  },
-  {
-    key: "revision",
-    href: "/revision",
-    label: "Revision Studio",
-    mobileLabel: "Revise",
-    matchRoutes: ["revision"],
+    label: "Hifz",
+    mobileLabel: "Hifz",
+    matchRoutes: ["hifz", "revision", "exam", "reader"],
   },
   {
     key: "oasis",
     href: "/oasis",
-    label: "Jannah Oasis",
-    mobileLabel: "Oasis",
+    label: "Jannah Tree",
+    mobileLabel: "Jannah Tree",
     matchRoutes: ["oasis"],
+  },
+  {
+    key: "circles",
+    href: "/circles",
+    label: "Circles",
+    mobileLabel: "Circles",
+    matchRoutes: ["circles"],
   },
   {
     key: "more",
     href: null,
-    label: "More tools & account",
+    label: "More tools and account",
     mobileLabel: "More",
     matchRoutes: [
-      "exam",
-      "circles",
       "progress",
       "library",
       "goals",

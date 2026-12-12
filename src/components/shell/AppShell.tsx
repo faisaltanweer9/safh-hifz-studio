@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { MotionConfig } from "framer-motion";
 import { Minimize2 } from "lucide-react";
@@ -215,7 +216,45 @@ export default function AppShell({
               ) : null}
 
               {noticeBanner}
-              {children}
+              {!focusMode &&
+              (route === "hifz" || route === "revision" || route === "exam" || route === "reader") ? (
+                <nav className={shellStyles.hifzSubNav} aria-label="Hifz workspace views">
+                  <Link
+                    href="/hifz"
+                    aria-current={route === "hifz" || route === "reader" ? "page" : undefined}
+                    className={`${shellStyles.hifzSubTab} ${
+                      route === "hifz" || route === "reader" ? shellStyles.hifzSubTabActive : ""
+                    }`}
+                  >
+                    Memorise
+                  </Link>
+                  <Link
+                    href="/revision"
+                    aria-current={route === "revision" ? "page" : undefined}
+                    className={`${shellStyles.hifzSubTab} ${
+                      route === "revision" ? shellStyles.hifzSubTabActive : ""
+                    }`}
+                  >
+                    Revise
+                  </Link>
+                  <Link
+                    href="/exam"
+                    aria-current={route === "exam" ? "page" : undefined}
+                    className={`${shellStyles.hifzSubTab} ${shellStyles.hifzSubTabSecondary} ${
+                      route === "exam" ? shellStyles.hifzSubTabActive : ""
+                    }`}
+                  >
+                    Practice
+                  </Link>
+                </nav>
+              ) : null}
+              {route === "hifz" || route === "reader" ? (
+                children
+              ) : (
+                <div key={route} className={shellStyles.routeEnter}>
+                  {children}
+                </div>
+              )}
 
               {!focusMode ? (
                 <footer className={shellStyles.shellFooter}>

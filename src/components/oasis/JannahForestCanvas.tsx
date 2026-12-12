@@ -18,6 +18,7 @@ import {
   sampleMeadowGroundY,
 } from "@/lib/oasis/terrain";
 import {
+  computeSafeTreeScale,
   paintPositionedForestTree,
   paintWaterDropletSplash,
 } from "@/lib/oasis/tree-painter";
@@ -34,6 +35,7 @@ interface JannahForestCanvasProps {
   viewMode?: "today" | "forest";
   waterSignal?: { key: number; slotIndex: number; growMorph: boolean } | null;
   focusRequest?: { key: number; slotIndex: number } | null;
+  hasTopHud?: boolean;
   onSelectTree: (slotIndex: number) => void;
   onTelemetrySample?: (sample: CanvasPerfTelemetry) => void;
   ariaLabel: string;
@@ -47,6 +49,7 @@ export default function JannahForestCanvas({
   viewMode = "forest",
   waterSignal = null,
   focusRequest = null,
+  hasTopHud = false,
   onSelectTree,
   onTelemetrySample,
   ariaLabel,
@@ -66,6 +69,7 @@ export default function JannahForestCanvas({
     selectedSlotIndex,
     environment,
     viewMode,
+    hasTopHud,
     onSelectTree,
     onTelemetrySample,
   });
@@ -76,10 +80,11 @@ export default function JannahForestCanvas({
       selectedSlotIndex,
       environment,
       viewMode,
+      hasTopHud,
       onSelectTree,
       onTelemetrySample,
     };
-  }, [slots, selectedSlotIndex, environment, viewMode, onSelectTree, onTelemetrySample]);
+  }, [slots, selectedSlotIndex, environment, viewMode, hasTopHud, onSelectTree, onTelemetrySample]);
 
   // Focus selected tree smoothly when requested externally
   useEffect(() => {
@@ -146,16 +151,30 @@ export default function JannahForestCanvas({
 
     syncCanvasDimensions();
 
+    let resizeRafId: number | null = null;
     const resizeObserver = new ResizeObserver(() => {
-      syncCanvasDimensions();
+      if (resizeRafId !== null) {
+        window.cancelAnimationFrame(resizeRafId);
+      }
+      resizeRafId = window.requestAnimationFrame(() => {
+        resizeRafId = null;
+        syncCanvasDimensions();
+      });
     });
     resizeObserver.observe(container);
+    window.addEventListener("orientationchange", syncCanvasDimensions);
+    window.addEventListener("resize", syncCanvasDimensions);
 
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     const drawScene = (nowMs: number) => {
-      const { slots: curSlots, selectedSlotIndex: curSelected, environment: curEnv, onTelemetrySample: emitTelemetry } =
-        propsRef.current;
+      const {
+        slots: curSlots,
+        selectedSlotIndex: curSelected,
+        environment: curEnv,
+        hasTopHud: curHasTopHud,
+        onTelemetrySample: emitTelemetry,
+      } = propsRef.current;
       const { width, height, dpr } = sizeRef.current;
       const palette = ENVIRONMENT_PALETTES[curEnv];
       const bounds = computeCameraBounds(curSlots, width);
@@ -200,6 +219,9 @@ export default function JannahForestCanvas({
       for (const slot of sortedVisible) {
         const sx = slot.worldX - ctrl.cameraX;
         const gy = sampleMeadowGroundY(slot.worldX, height, slot.groundYRatio);
+        const safeScale = computeSafeTreeScale(slot.scale, gy, height, width, {
+          topMarginPx: curHasTopHud ? 62 : 12,
+        });
         const swayOffset = reducedMotion
           ? 0
           : Math.sin(riverPhase * Math.PI * 2 + slot.seed) * 1.45;
@@ -211,7 +233,7 @@ export default function JannahForestCanvas({
           ctx,
           sx,
           gy,
-          slot.scale,
+          safeScale,
           slot.status,
           slot.stage,
           slot.species.id,
@@ -297,6 +319,11 @@ export default function JannahForestCanvas({
     motionQuery.addEventListener("change", handleMotionChange);
 
     return () => {
+      if (resizeRafId !== null) {
+        window.cancelAnimationFrame(resizeRafId);
+      }
+      window.removeEventListener("orientationchange", syncCanvasDimensions);
+      window.removeEventListener("resize", syncCanvasDimensions);
       resizeObserver.disconnect();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       motionQuery.removeEventListener("change", handleMotionChange);
@@ -324,7 +351,10 @@ export default function JannahForestCanvas({
     for (const slot of [...visibleSlots].sort((a, b) => a.groundYRatio - b.groundYRatio)) {
       const sx = slot.worldX - ctrl.cameraX;
       const gy = sampleMeadowGroundY(slot.worldX, height, slot.groundYRatio);
-      paintPositionedForestTree(ctx, sx, gy, slot.scale, slot.status, slot.stage, slot.species.id, {
+      const safeScale = computeSafeTreeScale(slot.scale, gy, height, width, {
+        topMarginPx: hasTopHud ? 62 : 12,
+      });
+      paintPositionedForestTree(ctx, sx, gy, safeScale, slot.status, slot.stage, slot.species.id, {
         environment: palette,
         riverPhase: 0.15,
         swayOffset: 0,
@@ -333,7 +363,7 @@ export default function JannahForestCanvas({
         variationSeed: slot.variationSeed,
       });
     }
-  }, [slots, selectedSlotIndex, environment]);
+  }, [slots, selectedSlotIndex, environment, hasTopHud]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (viewMode === "today") return;

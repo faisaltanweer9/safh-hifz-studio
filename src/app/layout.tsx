@@ -1,27 +1,21 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { GeistSans } from "geist/font/sans";
-import {
-  Instrument_Serif,
-  Noto_Naskh_Arabic,
-  Plus_Jakarta_Sans,
-  Space_Mono,
-} from "next/font/google";
+import { Noto_Naskh_Arabic } from "next/font/google";
 
 import { starterConfig } from "../../starter.config";
 import StarterShell from "@/components/starter-shell";
 import "./globals.css";
 
-const instrumentSerifFont = Instrument_Serif({
-  subsets: ["latin"],
-  variable: "--font-instrument-serif",
-  weight: ["400"],
-});
-
-const fallbackSansFont = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-plus-jakarta",
-  weight: ["400", "500", "600", "700"],
+const overusedGroteskFont = localFont({
+  src: [
+    {
+      path: "./fonts/OverusedGrotesk-VF.woff2",
+      weight: "300 900",
+      style: "normal",
+    },
+  ],
+  variable: "--font-overused-grotesk",
+  display: "swap",
 });
 
 const arabicFont = Noto_Naskh_Arabic({
@@ -40,12 +34,6 @@ const indopakFont = localFont({
   src: "./fonts/indopak-nastaleeq-waqf-lazim-v4.2.1.woff2",
   variable: "--font-indopak",
   display: "swap",
-});
-
-const monoFont = Space_Mono({
-  subsets: ["latin"],
-  variable: "--font-space-mono",
-  weight: ["400", "700"],
 });
 
 export const metadata: Metadata = {
@@ -69,7 +57,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning>
+    <html
+      lang="en"
+      data-theme="dark"
+      suppressHydrationWarning
+      className={`${overusedGroteskFont.variable} ${arabicFont.variable} ${uthmanicHafsFont.variable} ${indopakFont.variable}`}
+    >
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -77,9 +70,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body
-        className={`${GeistSans.variable} ${instrumentSerifFont.variable} ${fallbackSansFont.variable} ${arabicFont.variable} ${uthmanicHafsFont.variable} ${indopakFont.variable} ${monoFont.variable}`}
-      >
+      <body>
         <StarterShell />
         {children}
       </body>

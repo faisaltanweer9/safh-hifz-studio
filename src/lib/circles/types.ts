@@ -37,10 +37,16 @@ export const LEARNING_OBJECTIVE_LABELS: Record<LearningObjective, string> = {
   revision: "Consistent Quran revision",
 };
 
+export interface SharedDayPresence {
+  dateKey: string;
+  active: boolean;
+}
+
 export interface SharedProgressSnapshot {
   dateKey: string;
   qualifiedToday: boolean;
   completedDaysThisWeek: number;
+  trailing7Days?: SharedDayPresence[];
   focusAreaLabel: string;
   updatedAt: string;
 }

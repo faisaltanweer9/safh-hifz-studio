@@ -2,13 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Award,
   BarChart3,
   BookOpen,
   Bookmark,
+  ChevronDown,
   Menu,
   MessageSquarePlus,
   MoreHorizontal,
@@ -30,12 +31,25 @@ import AccountMenu from "./AccountMenu";
 import {
   BETA_FEEDBACK_NAV_ITEM,
   DESKTOP_NAV_SECTIONS,
-  DESKTOP_TODAY_ITEM,
+  PRIMARY_NAV_ITEMS,
   isNavItemActive,
   type AccountPanelState,
   type NavItemKey,
 } from "./nav-types";
 import shellStyles from "./shell.module.css";
+
+const MORE_DRAWER_ROUTES = new Set<StarterRoute>([
+  "progress",
+  "library",
+  "goals",
+  "reflect",
+  "settings",
+  "feedback",
+  "feedback-research",
+  "feedback-thanks",
+  "beta",
+  "search",
+]);
 
 interface DesktopSidebarProps {
   route: StarterRoute;
@@ -89,8 +103,14 @@ export default function DesktopSidebar({
   onSyncProgress,
   onRefreshSession,
 }: DesktopSidebarProps) {
-  const isTodayActive = isNavItemActive(DESKTOP_TODAY_ITEM, route);
   const isFeedbackActive = isNavItemActive(BETA_FEEDBACK_NAV_ITEM, route);
+  const [moreOpen, setMoreOpen] = useState(() => MORE_DRAWER_ROUTES.has(route));
+
+  useEffect(() => {
+    if (MORE_DRAWER_ROUTES.has(route)) {
+      setMoreOpen(true);
+    }
+  }, [route]);
 
   return (
     <motion.aside
@@ -141,64 +161,81 @@ export default function DesktopSidebar({
         </button>
       </div>
 
-      {/* Primary Entry: Today */}
-      <nav className={shellStyles.navList} aria-label="Daily overview">
-        <Link
-          href={DESKTOP_TODAY_ITEM.href}
-          aria-current={isTodayActive ? "page" : undefined}
-          aria-label={DESKTOP_TODAY_ITEM.label}
-          data-tooltip={DESKTOP_TODAY_ITEM.label}
-          title={DESKTOP_TODAY_ITEM.label}
-          className={`${shellStyles.railItem} ${collapsed ? shellStyles.railItemCompact : ""} ${
-            isTodayActive ? shellStyles.railItemActive : ""
-          }`}
-        >
-          <span className={shellStyles.railItemIcon}>{renderNavIcon("today", 18)}</span>
-          {!collapsed ? (
-            <span className={shellStyles.railItemLabel}>{DESKTOP_TODAY_ITEM.label}</span>
-          ) : null}
-        </Link>
+      {/* Primary Navigation: Today / Hifz / Oasis / Circles */}
+      <nav className={shellStyles.navList} aria-label="Primary destinations">
+        {PRIMARY_NAV_ITEMS.map((item) => {
+          const isCurrent = isNavItemActive(item, route);
+          return (
+            <Link
+              key={item.key}
+              href={item.href}
+              aria-current={isCurrent ? "page" : undefined}
+              aria-label={item.label}
+              data-tooltip={item.label}
+              title={item.label}
+              className={`${shellStyles.railItem} ${collapsed ? shellStyles.railItemCompact : ""} ${
+                isCurrent ? shellStyles.railItemActive : ""
+              }`}
+            >
+              <span className={shellStyles.railItemIcon}>{renderNavIcon(item.key, 18)}</span>
+              {!collapsed ? <span className={shellStyles.railItemLabel}>{item.label}</span> : null}
+            </Link>
+          );
+        })}
       </nav>
 
-      {/* Grouped Workspace Sections: Learning, Growth, Personal */}
-      {DESKTOP_NAV_SECTIONS.map((section) => (
-        <div key={section.id} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          {!collapsed ? (
-            <p className={shellStyles.navGroupLabel} style={{ marginTop: 4 }}>
-              {section.label}
-            </p>
-          ) : (
-            <div className={shellStyles.sidebarDivider} role="separator" />
-          )}
+      {/* Expandable More Section on Expanded Rail */}
+      {!collapsed ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <div className={shellStyles.sidebarDivider} role="separator" />
+          <button
+            type="button"
+            onClick={() => setMoreOpen((prev) => !prev)}
+            aria-expanded={moreOpen}
+            className={shellStyles.toolsDisclosureBtn}
+          >
+            <span>More</span>
+            <ChevronDown
+              size={14}
+              className={`${shellStyles.disclosureChevron} ${
+                moreOpen ? shellStyles.disclosureChevronOpen : ""
+              }`}
+            />
+          </button>
 
-          <nav className={shellStyles.navList} aria-label={section.label}>
-            {section.items.map((item) => {
-              const isCurrent = isNavItemActive(item, route);
-              const labelWithAuth =
-                item.requiresLogin && !account.isLoggedIn ? `${item.label} (Quran ID)` : item.label;
+          {moreOpen ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              {DESKTOP_NAV_SECTIONS.map((section) => (
+                <nav key={section.id} className={shellStyles.navList} aria-label={section.label}>
+                  {section.items.map((item) => {
+                    const isCurrent = isNavItemActive(item, route);
+                    const labelWithAuth =
+                      item.requiresLogin && !account.isLoggedIn
+                        ? `${item.label} (Quran ID)`
+                        : item.label;
 
-              return (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  aria-current={isCurrent ? "page" : undefined}
-                  aria-label={labelWithAuth}
-                  data-tooltip={labelWithAuth}
-                  title={labelWithAuth}
-                  className={`${shellStyles.railItem} ${collapsed ? shellStyles.railItemCompact : ""} ${
-                    section.id === "personal" ? shellStyles.railItemSubtle : ""
-                  } ${isCurrent ? shellStyles.railItemActive : ""}`}
-                >
-                  <span className={shellStyles.railItemIcon}>
-                    {renderNavIcon(item.key, section.id === "personal" ? 16 : 18)}
-                  </span>
-                  {!collapsed ? <span className={shellStyles.railItemLabel}>{item.label}</span> : null}
-                </Link>
-              );
-            })}
-          </nav>
+                    return (
+                      <Link
+                        key={item.key}
+                        href={item.href}
+                        aria-current={isCurrent ? "page" : undefined}
+                        aria-label={labelWithAuth}
+                        title={labelWithAuth}
+                        className={`${shellStyles.railItem} ${shellStyles.railItemSubtle} ${
+                          isCurrent ? shellStyles.railItemActive : ""
+                        }`}
+                      >
+                        <span className={shellStyles.railItemIcon}>{renderNavIcon(item.key, 16)}</span>
+                        <span className={shellStyles.railItemLabel}>{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </nav>
+              ))}
+            </div>
+          ) : null}
         </div>
-      ))}
+      ) : null}
 
       {/* Tablet collapsed trigger for full navigation drawer */}
       <button

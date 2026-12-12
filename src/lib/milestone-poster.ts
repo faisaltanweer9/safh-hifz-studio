@@ -60,7 +60,7 @@ export async function renderMilestonePosterPng(
   ctx.textAlign = "center";
   ctx.fillStyle = "#A7B5F5";
   ctx.font = "600 22px system-ui, -apple-system, sans-serif";
-  ctx.fillText("SAFH · JANNAH OASIS CONSISTENCY MILESTONE", width / 2, 118);
+  ctx.fillText("SAFH · JANNAH TREE CONSISTENCY MILESTONE", width / 2, 118);
 
   ctx.fillStyle = "#E5E7F0";
   ctx.font = "700 62px serif";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Lock, Send, Sparkles } from "lucide-react";
 
 import {
@@ -29,11 +29,13 @@ interface FeedbackViewProps {
 export default function FeedbackView({ theme, onNotice }: FeedbackViewProps) {
   const router = useRouter();
   const [learnerType, setLearnerType] = useState<string>(LEARNER_TYPES[2]);
-  const [deviceCategory, setDeviceCategory] = useState<string>(() =>
-    typeof window !== "undefined" && window.innerWidth < 768
-      ? DEVICE_CATEGORIES[2]
-      : DEVICE_CATEGORIES[0],
-  );
+  const [deviceCategory, setDeviceCategory] = useState<string>(DEVICE_CATEGORIES[0]);
+
+  useEffect(() => {
+    if (window.innerWidth < 768) {
+      setDeviceCategory(DEVICE_CATEGORIES[2]);
+    }
+  }, []);
   const [overallSatisfaction, setOverallSatisfaction] = useState<number>(5);
   const [exploredFeatures, setExploredFeatures] = useState<string[]>([]);
   const [mostValuableFeature, setMostValuableFeature] = useState<string>("");

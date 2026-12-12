@@ -152,6 +152,10 @@ html[data-theme="light"] {
   --radius-dialog: 16px;
   --radius-pill: 999px;
 
+  /* Typography */
+  --font-sans: var(--font-overused-grotesk), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-arabic-ui: var(--font-uthmanic-hafs), var(--font-noto-arabic), var(--font-sans);
+
   /* Adaptive Shell Metrics */
   --sidebar-width-expanded: 232px;
   --sidebar-width-collapsed: 64px;

@@ -90,12 +90,12 @@ export function SessionCompleteView({
             ) : summary.attemptedCount < 3 ? (
               <>
                 <Sprout size={16} />
-                Complete 3+ exercises for Oasis (+2)
+                Complete 3+ exercises for Jannah Tree (+2)
               </>
             ) : (
               <>
                 <Sprout size={16} />
-                Log practice consistency (+2)
+                Log practice to Jannah Tree (+2)
               </>
             )}
           </button>

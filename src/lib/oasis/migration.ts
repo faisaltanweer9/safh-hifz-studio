@@ -122,6 +122,7 @@ export function migrateLegacyOasisToV3(input: LegacyOasisMigrationInput): OasisS
       highestCreditedCycle: 0,
       todayCount: 0,
       todayDate: todayKey,
+      countsByPhrase: {},
       history: [],
       undoAvailable: false,
       lastTapCycleBucket: 0,
@@ -254,6 +255,8 @@ export function upgradeV2ToV3(rawV2: Record<string, unknown>, now = new Date()):
       highestCreditedCycle: Number(oldDhikr.highestCreditedCycle ?? 0),
       todayCount: Number(oldDhikr.todayCount ?? 0),
       todayDate: typeof oldDhikr.todayDate === "string" ? oldDhikr.todayDate : todayDate,
+      countsByPhrase:
+        (oldDhikr.countsByPhrase as Record<string, number> | undefined) ?? {},
       history: Array.isArray(oldDhikr.history)
         ? (oldDhikr.history as OasisStateV3["dhikr"]["history"])
         : [],

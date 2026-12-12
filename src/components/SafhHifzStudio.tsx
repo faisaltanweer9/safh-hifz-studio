@@ -26,10 +26,8 @@ import useSWR from "swr";
 
 import {
   buildGuidedPortionKey,
-  computeGuidedSessionOutcome,
   didModeProvideAssistance,
   getGuidedStageIndex,
-  getPausedGuidedSessions,
   GUIDED_STAGES,
   HIFZ_SESSION_TRACKS,
   isVerseDueForReview,
@@ -38,13 +36,11 @@ import {
   normalizeGuidedStageId,
   RAMADAN_HIFZ_PRESETS,
   RECITER_OPTIONS,
-  removeGuidedSessionFromMap,
   saveActorGuidedSessionsMap,
   selectBestGuidedSessionForChapter,
   TRANSLATION_OPTIONS,
   upsertGuidedSessionInMap,
   type GuidedPracticeLog,
-  type GuidedSessionStageId,
   type HifzSessionTrack,
   type PersistedGuidedSession,
   type PracticeAssessmentState,
@@ -59,12 +55,9 @@ import {
   emitLocalStateChangedEvent,
   SAFH_BACKUP_RESTORED_EVENT,
 } from "@/lib/account-backup";
-import {
-  appendExerciseAttempt,
-  enqueueTargetedPracticeTask,
-  type ExerciseAttemptRecord,
-  type ExerciseType,
-  type TargetedPracticeTask,
+import type {
+  ExerciseAttemptRecord,
+  TargetedPracticeTask,
 } from "@/lib/hifz-exam";
 import type {
   ChapterSummary,
@@ -182,7 +175,6 @@ export default function SafhHifzStudio({
   remoteNotes = [],
   isQuietCanvas = false,
   onToggleQuietCanvas,
-  onRecordSessionConsistency,
   readHadithKeys = [],
   onMarkHadithRead,
   onRecordListeningProgress,
@@ -252,12 +244,9 @@ export default function SafhHifzStudio({
   const [guidedCurrentAyah, setGuidedCurrentAyah] = useState(1);
   const [repetitionsCompleted, setRepetitionsCompleted] = useState(0);
   const [connectedUpToAyah, setConnectedUpToAyah] = useState(1);
-  const [guidedSessionsMap, setGuidedSessionsMap] = useState<
-    Record<string, PersistedGuidedSession>
-  >({});
   const [practiceLog, setPracticeLog] = useState<GuidedPracticeLog>(createEmptyPracticeLog);
   const [consistencyLogged, setConsistencyLogged] = useState(false);
-  const [targetedPracticeTasks, setTargetedPracticeTasks] = useState<TargetedPracticeTask[]>([]);
+  const [, setTargetedPracticeTasks] = useState<TargetedPracticeTask[]>([]);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const wbwAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -406,7 +395,6 @@ export default function SafhHifzStudio({
       }
 
       const loadedMap = loadActorGuidedSessionsMap(actorKey, localStorage);
-      setGuidedSessionsMap(loadedMap);
 
       const bestForChapter = selectBestGuidedSessionForChapter(loadedMap, activeChapterId);
       if (bestForChapter) {
@@ -471,8 +459,7 @@ export default function SafhHifzStudio({
           const parsedTargeted = JSON.parse(savedTargeted) as TargetedPracticeTask[];
           if (Array.isArray(parsedTargeted)) setTargetedPracticeTasks(parsedTargeted);
         }
-        const loadedMap = loadActorGuidedSessionsMap(actorKey, localStorage);
-        setGuidedSessionsMap(loadedMap);
+        loadActorGuidedSessionsMap(actorKey, localStorage);
       } catch {
         // Ignore reload errors cleanly
       }
@@ -518,7 +505,6 @@ export default function SafhHifzStudio({
     try {
       const existingMap = loadActorGuidedSessionsMap(actorKey, localStorage);
       const nextMap = upsertGuidedSessionInMap(existingMap, entry);
-      setGuidedSessionsMap(nextMap);
       saveActorGuidedSessionsMap(actorKey, nextMap, localStorage);
       emitLocalStateChangedEvent();
     } catch {
@@ -761,30 +747,6 @@ export default function SafhHifzStudio({
       });
     },
     [persistLastViewedAt, verses.length],
-  );
-
-  // Sync guided stages cleanly to learning state (pauses answer-revealing audio on Recall)
-  const applyGuidedStagePreset = useCallback(
-    (stageId: GuidedSessionStageId, recallOverride?: RecallLevel) => {
-      if (stageId === "listen" || stageId === "repeat") {
-        setRecallLevel("visible");
-        setRevealedKeys({});
-      } else if (stageId === "recall") {
-        if (audioRef.current) {
-          audioRef.current.pause();
-        }
-        if (wbwAudioRef.current) {
-          wbwAudioRef.current.pause();
-        }
-        setAudioStatus("idle");
-        setRecallLevel(recallOverride ?? guidedRecallMethod);
-        setRevealedKeys({});
-      } else if (stageId === "connect") {
-        setRecallLevel("visible");
-        setRevealedKeys({});
-      }
-    },
-    [guidedRecallMethod],
   );
 
   const displayedVerses = useMemo(() => {
@@ -1223,285 +1185,6 @@ export default function SafhHifzStudio({
       });
       onNotice(`Saved local Hifz note for ${verseKey}.`, "success");
     }
-  };
-
-  const rangeVerseKeys = useMemo(() => {
-    const minN = Math.min(rangeStart, rangeEnd);
-    const maxN = Math.max(rangeStart, rangeEnd);
-    return verses
-      .filter((v) => v.verseNumber >= minN && v.verseNumber <= maxN)
-      .map((v) => v.verseKey);
-  }, [verses, rangeStart, rangeEnd]);
-
-  const guidedOutcome = useMemo(
-    () => computeGuidedSessionOutcome(practiceLog, reviews, rangeVerseKeys),
-    [practiceLog, reviews, rangeVerseKeys],
-  );
-
-  const handleSelectGuidedTrack = (track: HifzSessionTrack) => {
-    const meta = HIFZ_SESSION_TRACKS.find((t) => t.id === track) ?? HIFZ_SESSION_TRACKS[0];
-    setSessionTrack(track);
-    setRangeStart(1);
-    setRangeEnd(Math.min(meta.suggestedAyahs, verses.length || meta.suggestedAyahs));
-    setLoopTarget(meta.suggestedRepetitions);
-    setGuidedRecallMethod(meta.suggestedRecall);
-    setPracticeLog((prev) => ({
-      ...prev,
-      track,
-    }));
-  };
-
-  const handleChangeGuidedRecallMethod = (method: RecallLevel) => {
-    setGuidedRecallMethod(method);
-    const activeStageId = GUIDED_STAGES[guidedStageIdx]?.id;
-    if (guidedRunning && activeStageId === "recall") {
-      setRecallLevel(method);
-      setRevealedKeys({});
-    }
-  };
-
-  const handlePlayExerciseAudio = useCallback(
-    (audioUrl: string | null) => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
-      setAudioStatus((prev) => (prev === "playing" ? "ready" : prev));
-      if (!audioUrl) {
-        onNotice("Audio clip unavailable for this exercise item.", "error");
-        return;
-      }
-      if (!wbwAudioRef.current) return;
-      wbwAudioRef.current.pause();
-      wbwAudioRef.current.src = audioUrl;
-      wbwAudioRef.current.playbackRate = playbackSpeed;
-      wbwAudioRef.current.play().catch(() => {
-        onNotice("Audio playback paused by browser policy. Tap again to listen.", "error");
-      });
-    },
-    [onNotice, playbackSpeed],
-  );
-
-  const handleRecordExerciseAttempt = useCallback((attempt: ExerciseAttemptRecord) => {
-    const nextAttempts = appendExerciseAttempt(exerciseAttemptsRef.current, attempt);
-    exerciseAttemptsRef.current = nextAttempts;
-    try {
-      localStorage.setItem(EXERCISE_ATTEMPTS_KEY, JSON.stringify(nextAttempts));
-      emitLocalStateChangedEvent();
-    } catch {
-      // Ignore storage error
-    }
-
-    setPracticeLog((prev) => {
-      const mergeKeys = (base: string[], additions: string[]) => {
-        const next = [...base];
-        for (const key of additions) {
-          if (!next.includes(key)) next.push(key);
-        }
-        return next;
-      };
-
-      const studiedKeys = mergeKeys(prev.studiedKeys, attempt.verseKeys);
-
-      if (attempt.outcome === "incorrect") {
-        return {
-          ...prev,
-          studiedKeys,
-          revisionKeys: mergeKeys(prev.revisionKeys, attempt.verseKeys),
-        };
-      }
-
-      if (attempt.outcome === "correct" && attempt.evidenceType === "assisted-reconstruction") {
-        return {
-          ...prev,
-          studiedKeys,
-          assistedKeys: mergeKeys(prev.assistedKeys, attempt.verseKeys),
-        };
-      }
-
-      // Recognition & partial checks record study engagement without falsely promoting SM-2 Mastery
-      return {
-        ...prev,
-        studiedKeys,
-      };
-    });
-  }, []);
-
-  const handleCreateTargetedPractice = useCallback(
-    (input: { verseKey: string; exerciseType: ExerciseType; reason: string }) => {
-      setTargetedPracticeTasks((prev) => {
-        const next = enqueueTargetedPracticeTask(prev, input);
-        try {
-          localStorage.setItem(TARGETED_PRACTICE_KEY, JSON.stringify(next));
-          emitLocalStateChangedEvent();
-        } catch {
-          // Ignore storage error
-        }
-        return next;
-      });
-    },
-    [],
-  );
-
-  const targetedCountForChapter = useMemo(() => {
-    const prefix = `${activeChapterId}:`;
-    return targetedPracticeTasks.filter(
-      (task) => !task.resolved && task.verseKey.startsWith(prefix),
-    ).length;
-  }, [activeChapterId, targetedPracticeTasks]);
-
-  const startGuidedSession = () => {
-    const minN = Math.max(1, Math.min(rangeStart, rangeEnd));
-    const maxN = Math.max(minN, Math.max(rangeStart, rangeEnd));
-    const startIdx = Math.max(
-      0,
-      verses.findIndex((v) => v.verseNumber >= minN),
-    );
-    const nextId = `guided-${activeChapterId}-${Date.now()}`;
-    setGuidedSessionId(nextId);
-    setActiveVerseIndex(startIdx);
-    setGuidedCurrentAyah(minN);
-    setRepetitionsCompleted(0);
-    setConnectedUpToAyah(minN);
-    setRangeStart(minN);
-    setRangeEnd(maxN);
-    persistLastStudiedAt(startIdx);
-    setPracticeLog({
-      ...createEmptyPracticeLog(),
-      track: sessionTrack,
-    });
-    setGuidedStageIdx(0);
-    setGuidedCompleted(false);
-    setGuidedRunning(true);
-    setConsistencyLogged(false);
-    applyGuidedStagePreset("listen");
-  };
-
-  const stepToGuidedStage = (idx: number) => {
-    const clamped = Math.max(0, Math.min(GUIDED_STAGES.length - 1, idx));
-    setGuidedStageIdx(clamped);
-    applyGuidedStagePreset(GUIDED_STAGES[clamped].id);
-  };
-
-  const handleJumpToGuidedAyah = (ayahNumber: number) => {
-    const minN = Math.max(1, Math.min(rangeStart, rangeEnd));
-    const maxN = Math.max(minN, Math.max(rangeStart, rangeEnd));
-    const clampedAyah = Math.max(minN, Math.min(maxN, ayahNumber));
-    const idx = verses.findIndex((v) => v.verseNumber === clampedAyah);
-    if (idx >= 0) {
-      setActiveVerseIndex(idx);
-      persistLastStudiedAt(idx);
-    }
-    setGuidedCurrentAyah(clampedAyah);
-    setRepetitionsCompleted(0);
-    setConnectedUpToAyah((prev) => Math.max(prev, clampedAyah));
-  };
-
-  const handleAdvanceNextGuidedAyah = () => {
-    const minN = Math.max(1, Math.min(rangeStart, rangeEnd));
-    const maxN = Math.max(minN, Math.max(rangeStart, rangeEnd));
-    const nextAyah = Math.min(maxN, guidedCurrentAyah + 1);
-    const idx = verses.findIndex((v) => v.verseNumber === nextAyah);
-    if (idx >= 0) {
-      setActiveVerseIndex(idx);
-      persistLastStudiedAt(idx);
-    }
-    setConnectedUpToAyah((prev) => Math.max(prev, nextAyah));
-    setGuidedCurrentAyah(nextAyah);
-    setRepetitionsCompleted(0);
-    setGuidedStageIdx(0);
-    applyGuidedStagePreset("listen");
-  };
-
-  const handlePlayConnectedPassage = (fromAyah: number, toAyah: number) => {
-    const idx = verses.findIndex((v) => v.verseNumber === fromAyah);
-    if (idx >= 0) {
-      setRangeStart((prev) => Math.min(prev, fromAyah));
-      setRangeEnd((prev) => Math.max(prev, toAyah));
-      setRangeLoopEnabled(true);
-      playVerseAtIndex(idx, true);
-    }
-  };
-
-  const handlePauseGuidedSession = () => {
-    // Leaves guidedRunning = true in safh_guided_sessions_v2 so the user can leave & resume anytime
-    setStudioMode("adaptive");
-    setRecallLevel("visible");
-  };
-
-  const handleResumeSavedSession = (saved: PersistedGuidedSession) => {
-    if (saved.chapterId !== activeChapterId) {
-      pendingResumeVerseRef.current = saved.currentAyahNumber;
-      onSelectChapter(saved.chapterId);
-      setStudioMode("guided");
-      return;
-    }
-    const clampedStage = getGuidedStageIndex(normalizeGuidedStageId(saved.stageId));
-    setSessionTrack(saved.sessionTrack);
-    setGuidedRecallMethod(saved.guidedRecallMethod);
-    setGuidedSessionId(saved.sessionId);
-    setRangeStart(saved.rangeStart);
-    setRangeEnd(saved.rangeEnd);
-    setLoopTarget(saved.loopTarget);
-    setGuidedCurrentAyah(saved.currentAyahNumber);
-    setRepetitionsCompleted(saved.repetitionsCompleted ?? 0);
-    setConnectedUpToAyah(saved.connectedUpToAyah ?? saved.rangeStart);
-    setGuidedStageIdx(clampedStage);
-    setPracticeLog({
-      ...createEmptyPracticeLog(),
-      ...saved.practiceLog,
-    });
-    setConsistencyLogged(saved.consistencyLogged);
-    setGuidedRunning(true);
-    setGuidedCompleted(false);
-    setStudioMode("guided");
-    const idx = verses.findIndex((v) => v.verseNumber === saved.currentAyahNumber);
-    if (idx >= 0) {
-      setActiveVerseIndex(idx);
-    }
-    applyGuidedStagePreset(GUIDED_STAGES[clampedStage].id, saved.guidedRecallMethod);
-  };
-
-  const handleDismissSavedSession = (portionKey: string) => {
-    try {
-      const nextMap = removeGuidedSessionFromMap(guidedSessionsMap, portionKey);
-      setGuidedSessionsMap(nextMap);
-      saveActorGuidedSessionsMap(actorKey, nextMap, localStorage);
-    } catch {
-      // Ignore storage error
-    }
-  };
-
-  const handleSkipGuidedStage = () => {
-    const current = GUIDED_STAGES[guidedStageIdx];
-    if (current) {
-      setPracticeLog((prev) => ({
-        ...prev,
-        skippedStages: prev.skippedStages.includes(current.id)
-          ? prev.skippedStages
-          : [...prev.skippedStages, current.id],
-      }));
-    }
-    if (guidedStageIdx >= GUIDED_STAGES.length - 1) {
-      setGuidedRunning(false);
-      setGuidedCompleted(true);
-    } else {
-      stepToGuidedStage(guidedStageIdx + 1);
-    }
-  };
-
-  const handleFinishGuidedSession = () => {
-    setGuidedRunning(false);
-    setGuidedCompleted(true);
-  };
-
-  const handleRecordConsistencyOnce = () => {
-    if (consistencyLogged || guidedOutcome.ayahsStudied < 5) return;
-    setConsistencyLogged(true);
-    onRecordSessionConsistency?.(
-      `Guided Hifz session logged (${guidedOutcome.ayahsStudied} ayahs studied · Jannah Tree).`,
-      guidedOutcome.ayahsStudied,
-      guidedSessionId || `${activeChapterId}-${rangeStart}-${rangeEnd}`,
-    );
   };
 
   const activeIsMaskedAndHidden = Boolean(

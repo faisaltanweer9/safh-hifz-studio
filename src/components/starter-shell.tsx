@@ -503,26 +503,6 @@ export default function StarterShell() {
         });
       }
 
-      const actorSessions = loadActorGuidedSessionsMap(actorKey, localStorage);
-      const activeEntry = Object.values(actorSessions)
-        .filter((item) => item && item.guidedRunning && !item.guidedCompleted)
-        .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0];
-      if (activeEntry && activeEntry.chapterId >= 1 && activeEntry.chapterId <= 114) {
-        const chMeta = QURAN_SURAH_META[activeEntry.chapterId - 1];
-        const stageMeta =
-          GUIDED_STAGES[getGuidedStageIndex(normalizeGuidedStageId(activeEntry.stageId))] ??
-          GUIDED_STAGES[0];
-        setUnfinishedSession({
-          chapterId: activeEntry.chapterId,
-          chapterName: chMeta?.nameSimple ?? `Surah ${activeEntry.chapterId}`,
-          rangeStart: Math.max(1, activeEntry.rangeStart ?? 1),
-          rangeEnd: Math.max(Math.max(1, activeEntry.rangeStart ?? 1), activeEntry.rangeEnd ?? 3),
-          stageLabel: stageMeta.label,
-        });
-      } else {
-        setUnfinishedSession(null);
-      }
-
       const savedPlanOptIn = localStorage.getItem("safh_daily_plan_optin_v1");
       setDailyPlanOptIn(savedPlanOptIn === "true");
 
@@ -579,9 +559,7 @@ export default function StarterShell() {
       }
 
       const searchParams = new URLSearchParams(window.location.search);
-      if (window.location.pathname === "/oasis" && searchParams.get("tab") === "analytics") {
-        router.replace("/progress#quran-coverage");
-      } else if (window.location.pathname === "/oasis") {
+      if (window.location.pathname === "/oasis") {
         const oasisTab = searchParams.get("tab");
         const isExample = searchParams.get("preview") === "example";
         setOasisPreviewExample(isExample);
@@ -617,11 +595,9 @@ export default function StarterShell() {
           if (deepVerse >= 1) {
             setResumeTargetVerse(deepVerse);
           }
-          if (window.location.pathname === "/") {
-            router.replace(`/hifz${window.location.search}`);
-          }
         }
       }
+
       const urlInvite = searchParams.get("invite")?.trim();
       const urlCircleId = searchParams.get("circle")?.trim();
       const urlRoomId = searchParams.get("room")?.trim();
@@ -636,6 +612,55 @@ export default function StarterShell() {
       // Ignore storage parsing errors
     }
   }, []);
+
+  useEffect(() => {
+    try {
+      const actorSessions = loadActorGuidedSessionsMap(actorKey, localStorage);
+      const activeEntry = Object.values(actorSessions)
+        .filter((item) => item && item.guidedRunning && !item.guidedCompleted)
+        .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0];
+      if (activeEntry && activeEntry.chapterId >= 1 && activeEntry.chapterId <= 114) {
+        const chMeta = QURAN_SURAH_META[activeEntry.chapterId - 1];
+        const stageMeta =
+          GUIDED_STAGES[getGuidedStageIndex(normalizeGuidedStageId(activeEntry.stageId))] ??
+          GUIDED_STAGES[0];
+        setUnfinishedSession({
+          chapterId: activeEntry.chapterId,
+          chapterName: chMeta?.nameSimple ?? `Surah ${activeEntry.chapterId}`,
+          rangeStart: Math.max(1, activeEntry.rangeStart ?? 1),
+          rangeEnd: Math.max(Math.max(1, activeEntry.rangeStart ?? 1), activeEntry.rangeEnd ?? 3),
+          stageLabel: stageMeta.label,
+        });
+      } else {
+        setUnfinishedSession(null);
+      }
+    } catch {
+      // Ignore storage parsing errors
+    }
+  }, [actorKey]);
+
+  useEffect(() => {
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      if (window.location.pathname === "/oasis" && searchParams.get("tab") === "analytics") {
+        router.replace("/progress#quran-coverage");
+      } else if (window.location.pathname === "/" || window.location.pathname === "/hifz") {
+        const deepChapter = Number(searchParams.get("chapter") ?? searchParams.get("surah"));
+        const deepJuz = Number(searchParams.get("juz"));
+        const viewParam = searchParams.get("view");
+        if (
+          ((deepChapter >= 1 && deepChapter <= 114) ||
+            viewParam === "hifz" ||
+            (deepJuz >= 1 && deepJuz <= 30)) &&
+          window.location.pathname === "/"
+        ) {
+          router.replace(`/hifz${window.location.search}`);
+        }
+      }
+    } catch {
+      // Ignore URL parsing errors
+    }
+  }, [router]);
 
   useEffect(() => {
     const syncScriptPref = () => setScriptVariant(readStoredScriptVariant());
@@ -2077,13 +2102,13 @@ export default function StarterShell() {
     if (data?.flashNotice?.message) {
       pushNotice(data.flashNotice.message, data.flashNotice.type);
     }
-  }, [data?.flashNotice?.message, data?.flashNotice?.type]);
+  }, [data?.flashNotice?.message, data?.flashNotice?.type, pushNotice]);
 
   useEffect(() => {
     if (data?.authError) {
       pushNotice(data.authError, "error", true);
     }
-  }, [data?.authError]);
+  }, [data?.authError, pushNotice]);
 
   const requireSession = (): boolean => {
     if (data?.isLoggedIn) return true;
@@ -2731,7 +2756,7 @@ export default function StarterShell() {
         new Promise((resolve) => setTimeout(resolve, 1400)),
       ]);
     }
-    window.location.assign("/api/auth/logout");
+    window.location.href = "/api/auth/logout";
   }, [actorKey, uploadAccountBackup]);
 
   const handleSyncToQuranId = async () => {

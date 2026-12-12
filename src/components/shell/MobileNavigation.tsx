@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 
@@ -52,6 +52,16 @@ export default function MobileNavigation({
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    const syncViewport = () => {
+      setIsMobileViewport(window.innerWidth < 768);
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
+  }, []);
 
   // Focus trap, Escape dismissal, and focus restoration
   useEffect(() => {
@@ -171,12 +181,13 @@ export default function MobileNavigation({
               aria-modal="true"
               aria-label="Safh navigation, personal tools, and Quran ID account"
               className={shellStyles.drawerPanel}
-              initial={{ x: "-100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "-100%" }}
-              transition={{ duration: MOTION_DURATION.overlay, ease: MOTION_EASE.standard }}
+              initial={isMobileViewport ? { y: "100%", x: 0 } : { x: "-100%", y: 0 }}
+              animate={{ x: 0, y: 0 }}
+              exit={isMobileViewport ? { y: "100%", x: 0 } : { x: "-100%", y: 0 }}
+              transition={{ duration: MOTION_DURATION.standard, ease: MOTION_EASE.standard }}
               onClick={(event) => event.stopPropagation()}
             >
+              <span className={shellStyles.sheetHandle} aria-hidden="true" />
               <div className={shellStyles.drawerHeader}>
                 <Link href="/" onClick={onCloseDrawer} className={shellStyles.sidebarBrandLink}>
                   <span className={shellStyles.brandMark}>

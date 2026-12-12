@@ -602,7 +602,7 @@ export default function SettingsWorkspace({
             Privacy &amp; Device Data
           </h2>
           <p className={s.sectionCopy}>
-            Private Oasis intentions, practice scores, and voice checks never leave your browser.
+            Private Jannah Tree intentions, practice scores, and voice checks never leave your browser.
             Circles only share opt-in group progress you choose to post.
           </p>
         </div>
@@ -611,7 +611,7 @@ export default function SettingsWorkspace({
           <div className={s.rowText}>
             <span className={s.rowLabel}>Clear Local Learning Data</span>
             <span className={s.rowHint}>
-              Resets device-only verse reviews, practice history, daily plan, and Oasis state. Does
+              Resets device-only verse reviews, practice history, daily plan, and Jannah Tree state. Does
               not alter Quran Foundation cloud bookmarks or notes.
             </span>
           </div>

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, BookOpen, X } from "lucide-react";
+import useSWR from "swr";
 
 import { QURAN_SURAH_META } from "@/lib/hifz-analytics";
 import { JUZ_SUMMARY_RANGES } from "@/lib/hifz-engine";
@@ -22,6 +23,16 @@ interface QuranPortionPickerProps {
   triggerAriaLabel?: string;
 }
 
+interface ChaptersLookupPayload {
+  chapters?: Array<{ id: number; nameSimple: string; nameArabic?: string; versesCount: number }>;
+}
+
+const fetchChaptersLookup = async (url: string): Promise<ChaptersLookupPayload> => {
+  const res = await fetch(url, { credentials: "include" });
+  if (!res.ok) return {};
+  return (await res.json()) as ChaptersLookupPayload;
+};
+
 export default function QuranPortionPicker({
   portion,
   onChange,
@@ -39,6 +50,21 @@ export default function QuranPortionPicker({
   const [showAdvancedRange, setShowAdvancedRange] = useState(false);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const { data: chaptersPayload } = useSWR<ChaptersLookupPayload>(
+    "/api/chapters",
+    fetchChaptersLookup,
+    { revalidateOnFocus: false, dedupingInterval: 60_000 },
+  );
+
+  const arabicNamesById = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const ch of chaptersPayload?.chapters ?? []) {
+      if (ch.nameArabic) map.set(ch.id, ch.nameArabic);
+    }
+    return map;
+  }, [chaptersPayload?.chapters]);
 
   useEffect(() => {
     setKind(portion.kind);
@@ -73,13 +99,16 @@ export default function QuranPortionPicker({
   const filteredSurahs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return QURAN_SURAH_META;
-    return QURAN_SURAH_META.filter(
-      (s) =>
+    return QURAN_SURAH_META.filter((s) => {
+      const arabicName = arabicNamesById.get(s.id) ?? "";
+      return (
         String(s.id) === q ||
         s.nameSimple.toLowerCase().includes(q) ||
-        s.id === draftChapterId,
-    );
-  }, [searchQuery, draftChapterId]);
+        arabicName.includes(searchQuery.trim()) ||
+        s.id === draftChapterId
+      );
+    });
+  }, [searchQuery, draftChapterId, arabicNamesById]);
 
   const activeSurahMeta = QURAN_SURAH_META[draftChapterId - 1] ?? QURAN_SURAH_META[0]!;
   const juzSegments = useMemo(() => getJuzVerseSegments(draftJuz), [draftJuz]);
@@ -128,210 +157,263 @@ export default function QuranPortionPicker({
       </button>
 
       {open ? (
-        <div
-          className={`${styles.pickerPopover} ${
-            align === "right" ? styles.pickerPopoverRight : ""
-          }`}
-          role="dialog"
-          aria-label="Select Quran portion"
-        >
-          <div className={styles.kindTabs} role="tablist" aria-label="Portion selection mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={kind === "surah"}
-              onClick={() => setKind("surah")}
-              className={`${styles.kindTabBtn} ${
-                kind === "surah" ? styles.kindTabBtnActive : ""
-              }`}
-            >
-              Surah (1–114)
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={kind === "juz"}
-              onClick={() => setKind("juz")}
-              className={`${styles.kindTabBtn} ${
-                kind === "juz" ? styles.kindTabBtnActive : ""
-              }`}
-            >
-              Juz (1–30)
-            </button>
-          </div>
-
-          {kind === "surah" ? (
-            <>
-              <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel} htmlFor="safh-portion-filter">
-                  Filter Surah by name or number
-                </label>
-                <input
-                  id="safh-portion-filter"
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="e.g. Al-Mulk or 67"
-                  className={styles.inputControl}
-                />
-              </div>
-
-              <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel} htmlFor="safh-portion-surah">
-                  Surah
-                </label>
-                <select
-                  id="safh-portion-surah"
-                  aria-label="Choose Surah (1 to 114)"
-                  value={draftChapterId}
-                  onChange={(e) => handleSelectSurahImmediate(Number(e.target.value))}
-                  className={styles.inputControl}
+        <>
+          <div
+            className={styles.mobileBackdrop}
+            onClick={() => setOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            className={`${styles.pickerPopover} ${
+              align === "right" ? styles.pickerPopoverRight : ""
+            }`}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Select Quran portion"
+          >
+            <div className={styles.sheetTopBar}>
+              <span className={styles.sheetDragPill} aria-hidden="true" />
+              <div className={styles.sheetHeaderRow}>
+                <span className={styles.sheetTitle}>Choose Quran Portion</span>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className={styles.sheetCloseBtn}
+                  aria-label="Close portion selector"
                 >
-                  {filteredSurahs.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.id}. {s.nameSimple} ({s.versesCount} ayahs)
-                    </option>
-                  ))}
-                </select>
+                  <X size={18} strokeWidth={1.75} />
+                </button>
               </div>
+            </div>
 
-              {allowRange ? (
-                <div>
-                  <button
-                    type="button"
-                    aria-expanded={showAdvancedRange}
-                    onClick={() => setShowAdvancedRange((prev) => !prev)}
-                    className={styles.rangeToggleBtn}
-                  >
-                    <span>Optional ayah range</span>
-                    <ChevronDown
-                      size={14}
-                      style={{
-                        transform: showAdvancedRange ? "rotate(180deg)" : "none",
-                        transition: "transform 150ms ease",
-                      }}
-                    />
-                  </button>
+            <div className={styles.kindTabs} role="tablist" aria-label="Portion selection mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={kind === "surah"}
+                onClick={() => setKind("surah")}
+                className={`${styles.kindTabBtn} ${
+                  kind === "surah" ? styles.kindTabBtnActive : ""
+                }`}
+              >
+                Surah (1–114)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={kind === "juz"}
+                onClick={() => setKind("juz")}
+                className={`${styles.kindTabBtn} ${
+                  kind === "juz" ? styles.kindTabBtnActive : ""
+                }`}
+              >
+                Juz (1–30)
+              </button>
+            </div>
 
-                  {showAdvancedRange ? (
-                    <div className={styles.rangeGrid}>
-                      <label className={styles.fieldGroup}>
-                        <span className={styles.fieldLabel}>From ayah</span>
-                        <input
-                          type="number"
-                          min={1}
-                          max={activeSurahMeta.versesCount}
-                          value={draftStartVerse}
-                          onChange={(e) => {
-                            const val = Math.max(
-                              1,
-                              Math.min(activeSurahMeta.versesCount, Number(e.target.value) || 1),
-                            );
-                            setDraftStartVerse(val);
-                            if (val > draftEndVerse) setDraftEndVerse(val);
-                          }}
-                          className={styles.inputControl}
-                        />
-                      </label>
-                      <label className={styles.fieldGroup}>
-                        <span className={styles.fieldLabel}>To ayah</span>
-                        <input
-                          type="number"
-                          min={1}
-                          max={activeSurahMeta.versesCount}
-                          value={draftEndVerse}
-                          onChange={(e) => {
-                            const val = Math.max(
-                              draftStartVerse,
-                              Math.min(
-                                activeSurahMeta.versesCount,
-                                Number(e.target.value) || activeSurahMeta.versesCount,
-                              ),
-                            );
-                            setDraftEndVerse(val);
-                          }}
-                          className={styles.inputControl}
-                        />
-                      </label>
-                    </div>
-                  ) : null}
+            {kind === "surah" ? (
+              <>
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel} htmlFor="safh-portion-filter">
+                    Search Surah by name or number
+                  </label>
+                  <input
+                    ref={searchInputRef}
+                    id="safh-portion-filter"
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="e.g. Al-Mulk, 67, or الملك"
+                    className={styles.inputControl}
+                  />
                 </div>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel} htmlFor="safh-portion-juz">
-                  Juz
-                </label>
-                <select
-                  id="safh-portion-juz"
-                  aria-label="Choose Juz (1 to 30)"
-                  value={draftJuz}
-                  onChange={(e) => handleSelectJuzImmediate(Number(e.target.value))}
-                  className={styles.inputControl}
-                >
-                  {JUZ_SUMMARY_RANGES.map(([range, title], idx) => (
-                    <option key={idx + 1} value={idx + 1}>
-                      Juz {idx + 1} · {title} ({range})
-                    </option>
-                  ))}
-                </select>
-              </div>
 
-              <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel} htmlFor="safh-portion-juz-surah">
-                  Surah within Juz {draftJuz}
-                </label>
-                <select
-                  id="safh-portion-juz-surah"
-                  aria-label={`Choose Surah inside Juz ${draftJuz}`}
-                  value={draftChapterId}
-                  onChange={(e) => {
-                    const ch = Number(e.target.value);
-                    const next = buildPortionFromJuz(draftJuz, ch);
-                    setDraftChapterId(next.chapterId);
-                    setDraftStartVerse(next.startVerse);
-                    setDraftEndVerse(next.endVerse);
-                    onChange(next);
-                  }}
-                  className={styles.inputControl}
+                <div
+                  className={styles.surahListBox}
+                  role="listbox"
+                  aria-label="Choose Surah (1 to 114)"
                 >
-                  {juzSegments.map((seg) => {
-                    const meta = QURAN_SURAH_META[seg.chapterId - 1];
+                  {filteredSurahs.length === 0 ? (
+                    <p className={styles.fieldLabel} style={{ padding: "8px 10px" }}>
+                      No Surahs match &ldquo;{searchQuery.trim()}&rdquo;.
+                    </p>
+                  ) : null}
+                  {filteredSurahs.map((s) => {
+                    const selected = s.id === draftChapterId;
+                    const arabicName = arabicNamesById.get(s.id);
                     return (
-                      <option key={seg.chapterId} value={seg.chapterId}>
-                        {seg.chapterId}. {meta?.nameSimple} ({seg.startVerse}–{seg.endVerse})
-                      </option>
+                      <button
+                        key={s.id}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => handleSelectSurahImmediate(s.id)}
+                        className={`${styles.surahListItem} ${
+                          selected ? styles.surahListItemSelected : ""
+                        }`}
+                      >
+                        <span className={styles.surahListLeft}>
+                          <span className={styles.surahNumBadge}>{s.id}</span>
+                          <span className={styles.surahNamesStack}>
+                            <span className={styles.surahEnName}>{s.nameSimple}</span>
+                            <span className={styles.surahMetaSub}>{s.versesCount} ayahs</span>
+                          </span>
+                        </span>
+                        <span className={styles.surahListRight}>
+                          {arabicName ? (
+                            <span className={styles.surahArName} lang="ar" dir="rtl">
+                              {arabicName}
+                            </span>
+                          ) : null}
+                          {selected ? (
+                            <Check size={15} className={styles.surahCheckIcon} aria-hidden="true" />
+                          ) : null}
+                        </span>
+                      </button>
                     );
                   })}
-                </select>
-              </div>
-            </>
-          )}
+                </div>
 
-          <div className={styles.popoverFooter}>
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                const chMeta = QURAN_SURAH_META[draftChapterId - 1] ?? QURAN_SURAH_META[0]!;
-                setDraftStartVerse(1);
-                setDraftEndVerse(chMeta.versesCount);
-                if (kind === "surah") {
-                  onChange(buildPortionFromSurah(draftChapterId, 1, chMeta.versesCount));
-                }
-                setOpen(false);
-              }}
-              className={styles.resetBtn}
-            >
-              Close
-            </button>
-            <button type="button" onClick={handleApply} className={styles.applyBtn}>
-              Apply portion
-            </button>
+                {allowRange ? (
+                  <div>
+                    <button
+                      type="button"
+                      aria-expanded={showAdvancedRange}
+                      onClick={() => setShowAdvancedRange((prev) => !prev)}
+                      className={styles.rangeToggleBtn}
+                    >
+                      <span>Optional ayah range (1–{activeSurahMeta.versesCount})</span>
+                      <ChevronDown
+                        size={14}
+                        style={{
+                          transform: showAdvancedRange ? "rotate(180deg)" : "none",
+                          transition: "transform 150ms ease",
+                        }}
+                      />
+                    </button>
+
+                    {showAdvancedRange ? (
+                      <div className={styles.rangeGrid}>
+                        <label className={styles.fieldGroup}>
+                          <span className={styles.fieldLabel}>From ayah</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={activeSurahMeta.versesCount}
+                            value={draftStartVerse}
+                            onChange={(e) => {
+                              const val = Math.max(
+                                1,
+                                Math.min(activeSurahMeta.versesCount, Number(e.target.value) || 1),
+                              );
+                              setDraftStartVerse(val);
+                              if (val > draftEndVerse) setDraftEndVerse(val);
+                            }}
+                            className={styles.inputControl}
+                          />
+                        </label>
+                        <label className={styles.fieldGroup}>
+                          <span className={styles.fieldLabel}>To ayah</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={activeSurahMeta.versesCount}
+                            value={draftEndVerse}
+                            onChange={(e) => {
+                              const val = Math.max(
+                                draftStartVerse,
+                                Math.min(
+                                  activeSurahMeta.versesCount,
+                                  Number(e.target.value) || activeSurahMeta.versesCount,
+                                ),
+                              );
+                              setDraftEndVerse(val);
+                            }}
+                            className={styles.inputControl}
+                          />
+                        </label>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel} htmlFor="safh-portion-juz">
+                    Choose Juz (1–30)
+                  </label>
+                  <select
+                    id="safh-portion-juz"
+                    aria-label="Choose Juz (1 to 30)"
+                    value={draftJuz}
+                    onChange={(e) => handleSelectJuzImmediate(Number(e.target.value))}
+                    className={styles.inputControl}
+                  >
+                    {JUZ_SUMMARY_RANGES.map(([range, title], idx) => (
+                      <option key={idx + 1} value={idx + 1}>
+                        Juz {idx + 1} · {title} ({range})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel} htmlFor="safh-portion-juz-surah">
+                    Surah within Juz {draftJuz}
+                  </label>
+                  <select
+                    id="safh-portion-juz-surah"
+                    aria-label={`Choose Surah inside Juz ${draftJuz}`}
+                    value={draftChapterId}
+                    onChange={(e) => {
+                      const ch = Number(e.target.value);
+                      const next = buildPortionFromJuz(draftJuz, ch);
+                      setDraftChapterId(next.chapterId);
+                      setDraftStartVerse(next.startVerse);
+                      setDraftEndVerse(next.endVerse);
+                      onChange(next);
+                    }}
+                    className={styles.inputControl}
+                  >
+                    {juzSegments.map((seg) => {
+                      const meta = QURAN_SURAH_META[seg.chapterId - 1];
+                      const arabicName = arabicNamesById.get(seg.chapterId);
+                      return (
+                        <option key={seg.chapterId} value={seg.chapterId}>
+                          {seg.chapterId}. {meta?.nameSimple}
+                          {arabicName ? ` (${arabicName})` : ""} · {seg.startVerse}–{seg.endVerse}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              </>
+            )}
+
+            <div className={styles.popoverFooter}>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  const chMeta = QURAN_SURAH_META[draftChapterId - 1] ?? QURAN_SURAH_META[0]!;
+                  setDraftStartVerse(1);
+                  setDraftEndVerse(chMeta.versesCount);
+                  if (kind === "surah") {
+                    onChange(buildPortionFromSurah(draftChapterId, 1, chMeta.versesCount));
+                  }
+                  setOpen(false);
+                }}
+                className={styles.resetBtn}
+              >
+                Close
+              </button>
+              <button type="button" onClick={handleApply} className={styles.applyBtn}>
+                Apply portion
+              </button>
+            </div>
           </div>
-        </div>
+        </>
       ) : null}
     </div>
   );

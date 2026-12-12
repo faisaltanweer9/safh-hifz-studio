@@ -75,9 +75,10 @@
 
 .surahHeading {
   margin: 0;
-  font-family: var(--font-instrument-serif), Georgia, serif;
-  font-size: clamp(1.5rem, 2.1vw, 1.9rem);
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: clamp(1.5rem, 2.1vw, 1.85rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.1;
   letter-spacing: -0.015em;
   color: var(--text-primary);
@@ -500,7 +501,7 @@
   top: calc(100% + 6px);
   left: 0;
   z-index: 45;
-  min-width: 240px;
+  width: min(260px, calc(100vw - 32px));
   background: var(--bg-surface);
   border: 1px solid var(--border-interactive);
   border-radius: var(--radius-panel);
@@ -509,6 +510,18 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  animation: popFade 180ms var(--ease-standard) both;
+}
+
+@keyframes popFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .assistanceOptionBtn {
@@ -808,9 +821,10 @@
 
 .completionHeading {
   margin: 0;
-  font-family: var(--font-instrument-serif), Georgia, serif;
-  font-size: 1.75rem;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: 1.65rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.15;
   color: var(--text-primary);
 }
@@ -1730,27 +1744,58 @@
 
   .toolbarStrip {
     padding-bottom: 6px;
+    max-width: 100%;
+  }
+
+  .toolbarRow {
+    gap: 6px;
+    max-width: 100%;
   }
 
   .toolbarPrimaryGroup {
-    display: contents;
-  }
-
-  .ayahInlineStepper {
-    order: 1;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    max-width: 100%;
   }
 
   .toolbarActionsGroup {
-    order: 2;
     margin-left: auto;
     gap: 4px;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .optionsPopoverBackdrop {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .optionsPopoverPanel {
+    width: 100%;
+    max-height: min(84dvh, 600px);
+    border-radius: 18px 18px 0 0;
+    border-bottom: none;
+    padding: 14px 16px calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .ayahInlineStepper {
+    flex-shrink: 0;
   }
 
   .modeTabs {
-    order: 3;
     width: 100%;
     gap: 12px;
     padding-top: 2px;
+  }
+
+  .bismillah,
+  .ayahEditorial,
+  .arabicCanvas {
+    max-width: 100%;
+    overflow-wrap: break-word;
   }
 
   .modeTab {

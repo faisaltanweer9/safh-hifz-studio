@@ -830,7 +830,7 @@ export function SafhExamView({
   const handleLogOasisConsistency = useCallback(() => {
     if (!sessionId || recordedSessions.includes(sessionId)) return;
     if (sessionSummary.attemptedCount < 3) {
-      onNotice("Complete at least 3 questions in a session to earn +2 Oasis drops.", "error");
+      onNotice("Complete at least 3 questions in a session to earn +2 Jannah Tree drops.", "error");
       return;
     }
     const nextRecorded = [...recordedSessions, sessionId];

@@ -44,6 +44,11 @@ export default function ConsistencyHeatmap({
         </div>
       </div>
 
+      <div className={p.heatmapDatesHeader}>
+        <span>{cells[0]?.label ?? "84 days ago"}</span>
+        <span>{cells[cells.length - 1]?.label ?? "Today"}</span>
+      </div>
+
       <div className={p.heatmapGrid} role="region" aria-label="Twelve-week daily heatmap">
         {weeks.map((week, wIdx) => (
           <div key={wIdx} className={p.heatmapWeekCol}>

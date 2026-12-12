@@ -330,7 +330,7 @@
 
 .dhikrArabicCompact {
   margin: 0;
-  font-family: var(--font-quran-uthmani), serif;
+  font-family: var(--font-arabic-ui);
   font-size: 1.45rem;
   line-height: 1.9;
   color: var(--text-primary);
@@ -699,8 +699,10 @@
 }
 
 .fullscreenTitle {
-  font-family: var(--font-instrument-serif), Georgia, serif;
-  font-size: 1.3rem;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-size: 1.2rem;
   color: var(--text-primary);
   line-height: 1.15;
 }
@@ -735,9 +737,10 @@
 }
 
 .editorialHeading {
-  font-family: var(--font-instrument-serif), Georgia, serif;
-  font-weight: 400;
-  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-size: clamp(1.7rem, 3vw, 2.25rem);
   line-height: 1.16;
   letter-spacing: -0.01em;
   color: var(--text-primary);
@@ -1393,7 +1396,7 @@
   }
 }
 
-@media (max-width: 345px) {
+@media (max-width: 440px) {
   .tabBadge {
     display: none;
   }

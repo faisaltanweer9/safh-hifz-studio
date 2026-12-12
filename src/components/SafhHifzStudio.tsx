@@ -1464,7 +1464,7 @@ export default function SafhHifzStudio({
     if (consistencyLogged || guidedOutcome.ayahsStudied < 5) return;
     setConsistencyLogged(true);
     onRecordSessionConsistency?.(
-      `Guided Hifz session logged (${guidedOutcome.ayahsStudied} ayahs studied · +2 Oasis drops).`,
+      `Guided Hifz session logged (${guidedOutcome.ayahsStudied} ayahs studied · Jannah Tree).`,
       guidedOutcome.ayahsStudied,
       guidedSessionId || `${activeChapterId}-${rangeStart}-${rangeEnd}`,
     );

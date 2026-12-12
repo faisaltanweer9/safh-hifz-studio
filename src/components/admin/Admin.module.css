@@ -19,8 +19,9 @@
 }
 
 .title {
-  font-family: var(--font-instrument-serif), Georgia, serif;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.02em;
   font-size: clamp(1.85rem, 3.6vw, 2.4rem);
   color: var(--text-primary);
 }

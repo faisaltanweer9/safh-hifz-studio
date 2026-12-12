@@ -256,7 +256,7 @@ export default function DailyPlan({
 
       <p className={s.mutedCopy} style={{ fontSize: "0.78rem" }}>
         Completing matching sessions updates your plan automatically. Toggling checkboxes never
-        fabricates learning records or Oasis drops.
+        fabricates learning records or Jannah Tree drops.
       </p>
     </section>
   );

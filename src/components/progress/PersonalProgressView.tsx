@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import React, { useMemo } from "react";
-import { ArrowRight, Cloud, HardDrive } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { ArrowRight, ChevronDown, Cloud, HardDrive } from "lucide-react";
 
 import type { VerseReviewRecord } from "@/lib/hifz-engine";
 import type { ExerciseAttemptRecord } from "@/lib/hifz-exam";
@@ -27,6 +27,8 @@ interface PersonalProgressViewProps {
   onOpenSurahInStudio: (chapterId: number) => void;
 }
 
+type ProgressTab = "overview" | "consistency" | "coverage";
+
 export default function PersonalProgressView({
   reviews,
   activityLog,
@@ -37,6 +39,20 @@ export default function PersonalProgressView({
   isLoggedIn,
   onOpenSurahInStudio,
 }: PersonalProgressViewProps) {
+  const [activeTab, setActiveTab] = useState<ProgressTab>("overview");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.hash === "#quran-coverage") {
+      setActiveTab("coverage");
+      return;
+    }
+    const tabParam = new URLSearchParams(window.location.search).get("tab");
+    if (tabParam === "consistency" || tabParam === "coverage" || tabParam === "overview") {
+      setActiveTab(tabParam);
+    }
+  }, []);
+
   const snapshot = useMemo(
     () =>
       selectPersonalProgressSnapshot({
@@ -55,8 +71,8 @@ export default function PersonalProgressView({
         <div>
           <h1 className={p.editorialHeading}>Personal Progress</h1>
           <p className={p.subCopy}>
-            Honest Quran retention, Practice accuracy, verified audio listening, and Jannah Tree
-            history.
+            Self-assessed recall strength, verified listening, and Quran coverage — distinct from
+            formal teacher certification.
           </p>
         </div>
 
@@ -64,7 +80,7 @@ export default function PersonalProgressView({
           {isLoggedIn ? (
             <>
               <Cloud size={14} style={{ color: "var(--status-success)" }} />
-              <span>Quran ID Connected · Learning history &amp; Oasis saved on this device</span>
+              <span>Quran ID Connected · Learning history &amp; Jannah Tree saved on this device</span>
             </>
           ) : (
             <>
@@ -75,84 +91,145 @@ export default function PersonalProgressView({
         </span>
       </header>
 
-      <ProgressOverview overview={snapshot.overview} />
-
-      <LearningActivityChart oasisState={oasisState} activityLog={activityLog} />
-
-      <ConsistencyHeatmap oasisState={oasisState} activityLog={activityLog} />
-
-      <QuranCoverageMap
-        coverage={snapshot.coverage}
-        analytics={snapshot.quranAnalytics}
-        activeChapterId={activeChapterId}
-        onOpenSurahInStudio={onOpenSurahInStudio}
-      />
-
-      <MemoryPerformance memoryLab={snapshot.memoryLab} />
-
-      <div className={p.splitRow}>
-        <section className={p.panel} aria-label="Listening summary">
-          <h2 className={p.panelTitle}>Quran Listening</h2>
-          <p className={p.subCopy}>
-            Tracks verified forward playback without play-button inflation, seeking, or
-            overlapping double counting.
-          </p>
-          <div className={p.overviewGrid} style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-            <div className={p.tierCard}>
-              <span className={p.statEyebrow}>Duration</span>
-              <strong className={p.statValue} style={{ fontSize: "1.25rem" }}>
-                {snapshot.listening.totalMinutesLabel}
-              </strong>
-            </div>
-            <div className={p.tierCard}>
-              <span className={p.statEyebrow}>Completed Ayahs</span>
-              <strong className={p.statValue} style={{ fontSize: "1.25rem" }}>
-                {snapshot.listening.completedAyahs}
-              </strong>
-            </div>
-            <div className={p.tierCard}>
-              <span className={p.statEyebrow}>2m Blocks</span>
-              <strong className={p.statValue} style={{ fontSize: "1.25rem" }}>
-                {snapshot.listening.twoMinuteBlocks}
-              </strong>
-            </div>
-          </div>
-        </section>
-
-        <section className={p.panel} aria-label="Jannah Tree milestones summary">
-          <div className={p.panelHeader}>
-            <h2 className={p.panelTitle}>Jannah Tree History</h2>
-            <Link href="/oasis?tab=forest" className={p.actionBtn}>
-              <span>Open My Forest</span>
-              <ArrowRight size={14} />
-            </Link>
-          </div>
-          <p className={p.subCopy}>
-            Symbolic daily trees complete once at 10/10 drops without inflating Quran memorisation
-            progress.
-          </p>
-          <div className={p.overviewGrid} style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-            <div className={p.tierCard}>
-              <span className={p.statEyebrow}>Completed Trees</span>
-              <strong className={p.statValue} style={{ fontSize: "1.25rem" }}>
-                {snapshot.oasisHistory.completedTrees}
-              </strong>
-            </div>
-            <div className={p.tierCard}>
-              <span className={p.statEyebrow}>Today&apos;s Growth</span>
-              <strong className={p.statValue} style={{ fontSize: "1.25rem" }}>
-                {snapshot.oasisHistory.todayDrops}/10
-              </strong>
-            </div>
-            <div className={p.tierCard}>
-              <span className={p.statEyebrow}>Frozen Days</span>
-              <strong className={p.statValue} style={{ fontSize: "1.25rem" }}>
-                {snapshot.oasisHistory.frozenDaysCount}
-              </strong>
-            </div>
-          </div>
-        </section>
+      <div className={p.progressTabs} role="tablist" aria-label="Personal Progress sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "overview"}
+          onClick={() => setActiveTab("overview")}
+          className={`${p.progressTabBtn} ${
+            activeTab === "overview" ? p.progressTabBtnActive : ""
+          }`}
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "consistency"}
+          onClick={() => setActiveTab("consistency")}
+          className={`${p.progressTabBtn} ${
+            activeTab === "consistency" ? p.progressTabBtnActive : ""
+          }`}
+        >
+          Consistency
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "coverage"}
+          onClick={() => setActiveTab("coverage")}
+          className={`${p.progressTabBtn} ${
+            activeTab === "coverage" ? p.progressTabBtnActive : ""
+          }`}
+        >
+          Quran Coverage
+        </button>
       </div>
+
+      {activeTab === "overview" ? (
+        <>
+          <ProgressOverview overview={snapshot.overview} />
+
+          <LearningActivityChart oasisState={oasisState} activityLog={activityLog} />
+
+          <details className={p.disclosurePanel}>
+            <summary className={p.disclosureSummary}>
+              <span>Listening, Practice Accuracy &amp; Jannah Tree Details</span>
+              <ChevronDown size={16} aria-hidden="true" />
+            </summary>
+            <div className={p.disclosureBody}>
+              <MemoryPerformance memoryLab={snapshot.memoryLab} />
+
+              <div className={p.splitRow}>
+                <section className={p.panel} aria-label="Listening summary">
+                  <h2 className={p.panelTitle}>Quran Listening</h2>
+                  <p className={p.statNote}>
+                    Tracks verified forward playback without play-button inflation or overlapping
+                    double counting.
+                  </p>
+                  <div
+                    className={p.overviewGrid}
+                    style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}
+                  >
+                    <div className={p.tierCard}>
+                      <span className={p.statEyebrow}>Duration</span>
+                      <strong className={p.statValue} style={{ fontSize: "1.15rem" }}>
+                        {snapshot.listening.totalMinutesLabel}
+                      </strong>
+                    </div>
+                    <div className={p.tierCard}>
+                      <span className={p.statEyebrow}>Ayahs</span>
+                      <strong className={p.statValue} style={{ fontSize: "1.15rem" }}>
+                        {snapshot.listening.completedAyahs}
+                      </strong>
+                    </div>
+                    <div className={p.tierCard}>
+                      <span className={p.statEyebrow}>2m Blocks</span>
+                      <strong className={p.statValue} style={{ fontSize: "1.15rem" }}>
+                        {snapshot.listening.twoMinuteBlocks}
+                      </strong>
+                    </div>
+                  </div>
+                </section>
+
+                <section className={p.panel} aria-label="Jannah Tree milestones summary">
+                  <div className={p.panelHeader}>
+                    <h2 className={p.panelTitle}>Jannah Tree History</h2>
+                    <Link href="/oasis?tab=forest" className={p.actionBtn}>
+                      <span>Open My Forest</span>
+                      <ArrowRight size={14} />
+                    </Link>
+                  </div>
+                  <p className={p.statNote}>
+                    Daily trees complete once at 10/10 drops without inflating Quran memorisation
+                    metrics.
+                  </p>
+                  <div
+                    className={p.overviewGrid}
+                    style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}
+                  >
+                    <div className={p.tierCard}>
+                      <span className={p.statEyebrow}>Trees</span>
+                      <strong className={p.statValue} style={{ fontSize: "1.15rem" }}>
+                        {snapshot.oasisHistory.completedTrees}
+                      </strong>
+                    </div>
+                    <div className={p.tierCard}>
+                      <span className={p.statEyebrow}>Today</span>
+                      <strong className={p.statValue} style={{ fontSize: "1.15rem" }}>
+                        {snapshot.oasisHistory.todayDrops}/10
+                      </strong>
+                    </div>
+                    <div className={p.tierCard}>
+                      <span className={p.statEyebrow}>Freezes Used</span>
+                      <strong className={p.statValue} style={{ fontSize: "1.15rem" }}>
+                        {snapshot.oasisHistory.frozenDaysCount}
+                      </strong>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </details>
+        </>
+      ) : null}
+
+      {activeTab === "consistency" ? (
+        <>
+          <ConsistencyHeatmap oasisState={oasisState} activityLog={activityLog} />
+          <LearningActivityChart oasisState={oasisState} activityLog={activityLog} />
+        </>
+      ) : null}
+
+      {activeTab === "coverage" ? (
+        <QuranCoverageMap
+          coverage={snapshot.coverage}
+          analytics={snapshot.quranAnalytics}
+          activeChapterId={activeChapterId}
+          onOpenSurahInStudio={onOpenSurahInStudio}
+        />
+      ) : null}
     </div>
   );
 }

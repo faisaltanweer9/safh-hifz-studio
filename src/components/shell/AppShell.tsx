@@ -248,7 +248,13 @@ export default function AppShell({
                   </Link>
                 </nav>
               ) : null}
-              {children}
+              {route === "hifz" || route === "reader" ? (
+                children
+              ) : (
+                <div key={route} className={shellStyles.routeEnter}>
+                  {children}
+                </div>
+              )}
 
               {!focusMode ? (
                 <footer className={shellStyles.shellFooter}>

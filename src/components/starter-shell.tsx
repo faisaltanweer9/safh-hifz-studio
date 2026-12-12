@@ -813,16 +813,21 @@ export default function StarterShell() {
     }
   }, [route, actorKey, activeHifzChapterId]);
 
-  // Isolate user-scoped progress if a user explicitly switches to a different signed-in Quran ID
+  // Isolate user-scoped progress cleanly on account switches OR sign-out from a signed-in account
   useEffect(() => {
-    if (!data?.isLoggedIn || typeof window === "undefined") return;
-    const nextOwner = data.accountIsolationKey ?? null;
-    if (!nextOwner) return;
+    if (typeof window === "undefined" || isLoading) return;
+    const nextOwner = data?.isLoggedIn && data.accountIsolationKey ? data.accountIsolationKey : "guest";
     try {
       const prevOwner = localStorage.getItem(STORAGE_KEYS.accountOwner);
-      if (prevOwner && prevOwner !== nextOwner) {
+      const switchingAwayFromSignedInUser = Boolean(
+        prevOwner && prevOwner !== "guest" && prevOwner !== nextOwner,
+      );
+      if (switchingAwayFromSignedInUser) {
         localStorage.removeItem(STORAGE_KEYS.reviews);
         localStorage.removeItem(STORAGE_KEYS.lastStudied);
+        localStorage.removeItem(STORAGE_KEYS.lastViewed);
+        localStorage.removeItem(STORAGE_KEYS.selectedPortion);
+        localStorage.removeItem(STORAGE_KEYS.dailyVerseActivity);
         localStorage.removeItem(STORAGE_KEYS.exerciseAttempts);
         localStorage.removeItem(STORAGE_KEYS.activityLog);
         localStorage.removeItem(STORAGE_KEYS.streak);
@@ -838,16 +843,23 @@ export default function StarterShell() {
         setActivityLog({});
         setStreakDays(0);
         setLastStudied(null);
+        setUnfinishedSession(null);
         setExerciseAttempts([]);
         setTargetedTasks([]);
         setMemorisationInventory(createEmptyInventoryState(new Date()));
         setOasisState(createFreshDailyState(new Date()));
+        setDailyVerseActivity({
+          date: getLocalDateKey(),
+          studiedKeys: [],
+          revisedKeys: [],
+          examKeys: [],
+        });
       }
       localStorage.setItem(STORAGE_KEYS.accountOwner, nextOwner);
     } catch {
       // Ignore storage access failure
     }
-  }, [data?.isLoggedIn, data?.accountIsolationKey]);
+  }, [isLoading, data?.isLoggedIn, data?.accountIsolationKey]);
 
   const persistDailyPlan = (next: DailyPlanState) => {
     setDailyPlan(next);
@@ -1056,7 +1068,7 @@ export default function StarterShell() {
       setTargetedTasks([]);
       setMemorisationInventory(createEmptyInventoryState(new Date()));
       setOasisState(createFreshDailyState(new Date()));
-      pushNotice("Local learning history and Oasis progress cleared on this device.", "success");
+      pushNotice("Local learning history and Jannah Tree progress cleared on this device.", "success");
     } catch {
       pushNotice("Could not clear local storage in this browser.", "error");
     }
@@ -1134,7 +1146,7 @@ export default function StarterShell() {
         setWaterPulseKey((k) => k + 1);
       }
       if (!meta.duplicate && meta.ineligible) {
-        pushNotice("Complete the minimum activity requirement before logging Oasis progress.", "error");
+        pushNotice("Complete the minimum activity requirement before logging Jannah Tree progress.", "error");
         return;
       }
       if (!meta.duplicate && successNotice) {

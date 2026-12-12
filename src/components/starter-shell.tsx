@@ -94,10 +94,11 @@ import {
   getJuzStartChapterId,
   GUIDED_SESSIONS_V2_KEY,
   GUIDED_STAGES,
+  loadActorGuidedSessionsMap,
   normalizeGuidedStageId,
   RAMADAN_HIFZ_PRESETS,
+  resolveGuidedStorageKey,
   selectBestGuidedSessionForChapter,
-  type PersistedGuidedSession,
   type ReviewRating,
   type ScriptVariant,
   type Sm2ReviewOptions,
@@ -252,6 +253,9 @@ export default function StarterShell() {
   } = useSWR<BootstrapPayload>("/api/bootstrap", fetchJson, {
     revalidateOnFocus: false,
   });
+
+  const actorKey =
+    data?.isLoggedIn && data.accountIsolationKey ? data.accountIsolationKey : "guest";
 
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [scriptVariant, setScriptVariant] = useState<ScriptVariant>("uthmani");
@@ -443,61 +447,24 @@ export default function StarterShell() {
         });
       }
 
-      const savedV2Raw = localStorage.getItem(GUIDED_SESSIONS_V2_KEY);
-      if (savedV2Raw) {
-        const parsedMap = JSON.parse(savedV2Raw) as Record<string, PersistedGuidedSession>;
-        const activeEntry = Object.values(parsedMap || {})
-          .filter((item) => item && item.guidedRunning && !item.guidedCompleted)
-          .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0];
-        if (activeEntry && activeEntry.chapterId >= 1 && activeEntry.chapterId <= 114) {
-          const chMeta = QURAN_SURAH_META[activeEntry.chapterId - 1];
-          const stageMeta =
-            GUIDED_STAGES[getGuidedStageIndex(normalizeGuidedStageId(activeEntry.stageId))] ??
-            GUIDED_STAGES[0];
-          setUnfinishedSession({
-            chapterId: activeEntry.chapterId,
-            chapterName: chMeta?.nameSimple ?? `Surah ${activeEntry.chapterId}`,
-            rangeStart: Math.max(1, activeEntry.rangeStart ?? 1),
-            rangeEnd: Math.max(Math.max(1, activeEntry.rangeStart ?? 1), activeEntry.rangeEnd ?? 3),
-            stageLabel: stageMeta.label,
-          });
-        }
+      const actorSessions = loadActorGuidedSessionsMap(actorKey, localStorage);
+      const activeEntry = Object.values(actorSessions)
+        .filter((item) => item && item.guidedRunning && !item.guidedCompleted)
+        .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0];
+      if (activeEntry && activeEntry.chapterId >= 1 && activeEntry.chapterId <= 114) {
+        const chMeta = QURAN_SURAH_META[activeEntry.chapterId - 1];
+        const stageMeta =
+          GUIDED_STAGES[getGuidedStageIndex(normalizeGuidedStageId(activeEntry.stageId))] ??
+          GUIDED_STAGES[0];
+        setUnfinishedSession({
+          chapterId: activeEntry.chapterId,
+          chapterName: chMeta?.nameSimple ?? `Surah ${activeEntry.chapterId}`,
+          rangeStart: Math.max(1, activeEntry.rangeStart ?? 1),
+          rangeEnd: Math.max(Math.max(1, activeEntry.rangeStart ?? 1), activeEntry.rangeEnd ?? 3),
+          stageLabel: stageMeta.label,
+        });
       } else {
-        const savedGuidedRaw = localStorage.getItem("safh_guided_session_v1");
-        if (savedGuidedRaw) {
-          const parsedGuided = JSON.parse(savedGuidedRaw) as {
-            chapterId?: number;
-            guidedRunning?: boolean;
-            guidedCompleted?: boolean;
-            stageId?: string;
-            guidedStageIdx?: number;
-            rangeStart?: number;
-            rangeEnd?: number;
-          };
-          if (
-            parsedGuided.guidedRunning &&
-            !parsedGuided.guidedCompleted &&
-            parsedGuided.chapterId &&
-            parsedGuided.chapterId >= 1 &&
-            parsedGuided.chapterId <= 114
-          ) {
-            const chMeta = QURAN_SURAH_META[parsedGuided.chapterId - 1];
-            const stageMeta =
-              GUIDED_STAGES[
-                getGuidedStageIndex(normalizeGuidedStageId(parsedGuided.stageId))
-              ] ?? GUIDED_STAGES[0];
-            setUnfinishedSession({
-              chapterId: parsedGuided.chapterId,
-              chapterName: chMeta?.nameSimple ?? `Surah ${parsedGuided.chapterId}`,
-              rangeStart: Math.max(1, parsedGuided.rangeStart ?? 1),
-              rangeEnd: Math.max(
-                Math.max(1, parsedGuided.rangeStart ?? 1),
-                parsedGuided.rangeEnd ?? 3,
-              ),
-              stageLabel: stageMeta.label,
-            });
-          }
-        }
+        setUnfinishedSession(null);
       }
 
       const savedPlanOptIn = localStorage.getItem("safh_daily_plan_optin_v1");
@@ -805,76 +772,35 @@ export default function StarterShell() {
             });
           }
         }
-        const rawV2 = localStorage.getItem(GUIDED_SESSIONS_V2_KEY);
-        if (rawV2) {
-          const parsedMap = JSON.parse(rawV2) as Record<string, PersistedGuidedSession>;
-          const activeEntry =
-            selectBestGuidedSessionForChapter(parsedMap || {}, activeHifzChapterId) ??
-            Object.values(parsedMap || {})
-              .filter((item) => item && item.guidedRunning && !item.guidedCompleted)
-              .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0];
-          if (
-            activeEntry &&
-            activeEntry.guidedRunning &&
-            !activeEntry.guidedCompleted &&
-            activeEntry.chapterId >= 1 &&
-            activeEntry.chapterId <= 114
-          ) {
-            const chMeta = QURAN_SURAH_META[activeEntry.chapterId - 1];
-            const stageMeta =
-              GUIDED_STAGES[getGuidedStageIndex(normalizeGuidedStageId(activeEntry.stageId))] ??
-              GUIDED_STAGES[0];
-            setUnfinishedSession({
-              chapterId: activeEntry.chapterId,
-              chapterName: chMeta?.nameSimple ?? `Surah ${activeEntry.chapterId}`,
-              rangeStart: Math.max(1, activeEntry.rangeStart ?? 1),
-              rangeEnd: Math.max(
-                Math.max(1, activeEntry.rangeStart ?? 1),
-                activeEntry.rangeEnd ?? 3,
-              ),
-              stageLabel: stageMeta.label,
-            });
-          } else {
-            setUnfinishedSession(null);
-          }
+        const actorMap = loadActorGuidedSessionsMap(actorKey, localStorage);
+        const activeEntry =
+          selectBestGuidedSessionForChapter(actorMap, activeHifzChapterId) ??
+          Object.values(actorMap)
+            .filter((item) => item && item.guidedRunning && !item.guidedCompleted)
+            .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0];
+        if (
+          activeEntry &&
+          activeEntry.guidedRunning &&
+          !activeEntry.guidedCompleted &&
+          activeEntry.chapterId >= 1 &&
+          activeEntry.chapterId <= 114
+        ) {
+          const chMeta = QURAN_SURAH_META[activeEntry.chapterId - 1];
+          const stageMeta =
+            GUIDED_STAGES[getGuidedStageIndex(normalizeGuidedStageId(activeEntry.stageId))] ??
+            GUIDED_STAGES[0];
+          setUnfinishedSession({
+            chapterId: activeEntry.chapterId,
+            chapterName: chMeta?.nameSimple ?? `Surah ${activeEntry.chapterId}`,
+            rangeStart: Math.max(1, activeEntry.rangeStart ?? 1),
+            rangeEnd: Math.max(
+              Math.max(1, activeEntry.rangeStart ?? 1),
+              activeEntry.rangeEnd ?? 3,
+            ),
+            stageLabel: stageMeta.label,
+          });
         } else {
-          const rawGuided = localStorage.getItem("safh_guided_session_v1");
-          if (rawGuided) {
-            const parsedGuided = JSON.parse(rawGuided) as {
-              chapterId?: number;
-              guidedRunning?: boolean;
-              guidedCompleted?: boolean;
-              stageId?: string;
-              guidedStageIdx?: number;
-              rangeStart?: number;
-              rangeEnd?: number;
-            };
-            if (
-              parsedGuided.guidedRunning &&
-              !parsedGuided.guidedCompleted &&
-              parsedGuided.chapterId &&
-              parsedGuided.chapterId >= 1 &&
-              parsedGuided.chapterId <= 114
-            ) {
-              const chMeta = QURAN_SURAH_META[parsedGuided.chapterId - 1];
-              const stageMeta =
-                GUIDED_STAGES[
-                  getGuidedStageIndex(normalizeGuidedStageId(parsedGuided.stageId))
-                ] ?? GUIDED_STAGES[0];
-              setUnfinishedSession({
-                chapterId: parsedGuided.chapterId,
-                chapterName: chMeta?.nameSimple ?? `Surah ${parsedGuided.chapterId}`,
-                rangeStart: Math.max(1, parsedGuided.rangeStart ?? 1),
-                rangeEnd: Math.max(
-                  Math.max(1, parsedGuided.rangeStart ?? 1),
-                  parsedGuided.rangeEnd ?? 3,
-                ),
-                stageLabel: stageMeta.label,
-              });
-            } else {
-              setUnfinishedSession(null);
-            }
-          }
+          setUnfinishedSession(null);
         }
         setScriptVariant(readStoredScriptVariant());
         const rawAtt = localStorage.getItem(STORAGE_KEYS.exerciseAttempts);
@@ -886,7 +812,7 @@ export default function StarterShell() {
         // Ignore storage read errors
       }
     }
-  }, [route]);
+  }, [route, actorKey, activeHifzChapterId]);
 
   // Isolate user-scoped progress if a user explicitly switches to a different signed-in Quran ID
   useEffect(() => {
@@ -1109,6 +1035,7 @@ export default function StarterShell() {
       localStorage.removeItem("safh_targeted_practice_v1");
       localStorage.removeItem("safh_guided_session_v1");
       localStorage.removeItem(GUIDED_SESSIONS_V2_KEY);
+      localStorage.removeItem(resolveGuidedStorageKey(actorKey));
       localStorage.removeItem("safh_daily_plan_optin_v1");
       localStorage.removeItem("safh_oasis_state_v3");
       localStorage.removeItem("safh_oasis_state_v2");
@@ -2524,6 +2451,7 @@ export default function StarterShell() {
     return (
       <SafhHifzStudio
         activeChapterId={activeHifzChapterId}
+        actorKey={actorKey}
         selectedPortion={selectedPortion}
         initialVerseNumber={resumeTargetVerse}
         onSelectChapter={(chId) => handleSelectSharedPortion(buildPortionFromSurah(chId))}
@@ -2572,9 +2500,9 @@ export default function StarterShell() {
           : route === "revision"
             ? "Revision Studio"
             : route === "exam"
-            ? "Memory Lab"
+            ? "Practice"
             : route === "oasis"
-              ? "Jannah Oasis"
+              ? "Jannah Tree"
               : route === "circles"
                 ? "Circles"
                 : route === "beta"

@@ -130,12 +130,12 @@ export default function KnowledgeInspector({
   const panelInner = (
     <>
       <div className={s.inspectorHeader}>
-        <h2 className={s.inspectorTitle}>Context · {verse.verseKey}</h2>
+        <h2 className={s.inspectorTitle}>Verse Insights · {verse.verseKey}</h2>
         <button
           type="button"
           className={s.actionIconOnlyBtn}
           onClick={onClose}
-          aria-label="Close knowledge inspector"
+          aria-label="Close verse insights"
         >
           <X size={16} />
         </button>

@@ -11,6 +11,7 @@ import {
   createSeededKhatamCircle,
   didModeProvideAssistance,
   formatReviewDueDate,
+  GUIDED_SESSION_LEGACY_KEY,
   GUIDED_STAGES,
   HIFZ_SESSION_TRACKS,
   getCircleStats,
@@ -20,11 +21,14 @@ import {
   getPausedGuidedSessions,
   getReviewChoiceLabel,
   isVerseDueForReview,
+  loadActorGuidedSessionsMap,
   maskArabicForRecall,
   normalizeCircleId,
   normalizeGuidedStageId,
   removeGuidedSessionFromMap,
+  resolveGuidedStorageKey,
   REVIEW_CHOICE_META,
+  saveActorGuidedSessionsMap,
   selectBestGuidedSessionForChapter,
   upsertGuidedSessionInMap,
   type PersistedGuidedSession,
@@ -127,6 +131,10 @@ describe("computeNextSm2Review", () => {
     expect(getCumulativeConnectBounds(1, 3, 1)).toEqual({ from: 1, to: 1, isRangeLink: false });
     expect(getCumulativeConnectBounds(1, 3, 2)).toEqual({ from: 1, to: 2, isRangeLink: true });
     expect(getCumulativeConnectBounds(1, 3, 3)).toEqual({ from: 1, to: 3, isRangeLink: true });
+    // Flexible 4-ayah connection grouping for longer Surahs/portions
+    expect(getCumulativeConnectBounds(1, 30, 5)).toEqual({ from: 5, to: 5, isRangeLink: false });
+    expect(getCumulativeConnectBounds(1, 30, 6)).toEqual({ from: 5, to: 6, isRangeLink: true });
+    expect(getCumulativeConnectBounds(1, 30, 8)).toEqual({ from: 5, to: 8, isRangeLink: true });
 
     const outcome = computeGuidedSessionOutcome(
       {
@@ -311,6 +319,48 @@ describe("calculateOasisProgress & circles", () => {
     store = removeGuidedSessionFromMap(store, jummahKey);
     expect(selectBestGuidedSessionForChapter(store, 67)?.portionKey).toBe(mulkKey);
     expect(selectBestGuidedSessionForChapter(store, 62)).toBeNull();
+
+    // Actor isolation on shared browser: guest, user-a, user-b remain independent
+    const backing = new Map<string, string>();
+    const storageMock = {
+      getItem: (k: string) => backing.get(k) ?? null,
+      setItem: (k: string, v: string) => void backing.set(k, v),
+      removeItem: (k: string) => void backing.delete(k),
+    };
+    // Legacy guest session migrates additively only into guest without leaking into user-a or user-b
+    storageMock.setItem(
+      GUIDED_SESSION_LEGACY_KEY,
+      JSON.stringify({
+        chapterId: 1,
+        rangeStart: 1,
+        rangeEnd: 3,
+        stageId: "understand",
+        currentAyahNumber: 2,
+        guidedRunning: true,
+        practiceLog: {
+          studiedKeys: ["1:1"],
+          assistedKeys: ["1:1"],
+          independentKeys: [],
+          revisionKeys: [],
+          skippedStages: [],
+        },
+      }),
+    );
+
+    const guestLoaded = loadActorGuidedSessionsMap("guest", storageMock);
+    expect(Object.keys(guestLoaded)).toEqual(["1:1-3"]);
+    expect(guestLoaded["1:1-3"].stageId).toBe("repeat");
+    expect(guestLoaded["1:1-3"].practiceLog.assistedKeys).toEqual(["1:1"]);
+    expect(storageMock.getItem(GUIDED_SESSION_LEGACY_KEY)).toBeTruthy();
+
+    expect(loadActorGuidedSessionsMap("user-a-hash", storageMock)).toEqual({});
+    saveActorGuidedSessionsMap("user-a-hash", { [mulkKey]: s1 }, storageMock);
+    saveActorGuidedSessionsMap("user-b-hash", { [jummahKey]: s2 }, storageMock);
+
+    expect(resolveGuidedStorageKey("user-a-hash")).not.toBe(resolveGuidedStorageKey("user-b-hash"));
+    expect(Object.keys(loadActorGuidedSessionsMap("user-a-hash", storageMock))).toEqual([mulkKey]);
+    expect(Object.keys(loadActorGuidedSessionsMap("user-b-hash", storageMock))).toEqual([jummahKey]);
+    expect(Object.keys(loadActorGuidedSessionsMap("guest", storageMock))).toEqual(["1:1-3"]);
   });
 
   it("maps natural self-assessment labels to SM-2 enums and preserves assistance across modes", () => {

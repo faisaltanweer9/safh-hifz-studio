@@ -13,17 +13,17 @@ interface MemoryPerformanceProps {
 
 export default function MemoryPerformance({ memoryLab }: MemoryPerformanceProps) {
   return (
-    <section className={p.panel} aria-label="Memory Lab performance breakdown">
+    <section className={p.panel} aria-label="Practice performance breakdown">
       <div className={p.panelHeader}>
         <div>
           <h2 className={p.panelTitle}>
-            Memory Lab Performance · {memoryLab.overallAccuracyDisplay}
+            Practice Performance · {memoryLab.overallAccuracyDisplay}
           </h2>
           <p className={p.statNote}>{memoryLab.overallCaption}</p>
         </div>
 
         <Link href="/exam" className={p.actionBtn}>
-          <span>Open Memory Lab</span>
+          <span>Open Practice</span>
           <ArrowRight size={14} />
         </Link>
       </div>

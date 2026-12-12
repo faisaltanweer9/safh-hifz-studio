@@ -151,7 +151,7 @@ export default function TodayView({
                   <span>Revise memorised Quran</span>
                 </Link>
                 <Link href="/exam" className={s.secondaryBtn}>
-                  <span>Memory Practice</span>
+                  <span>Practice</span>
                 </Link>
                 {onToggleDailyPlanOptIn ? (
                   <button
@@ -187,18 +187,16 @@ export default function TodayView({
             </div>
             <div className={s.metricRow3}>
               <div className={s.metricMini}>
-                <span className={s.metricValue}>
-                  {coverage.studied + coverage.independentlyRecalled + coverage.retained}
-                </span>
-                <span className={s.metricLabel}>Ayahs Studied</span>
+                <span className={s.metricValue}>{coverage.dueForRevision}</span>
+                <span className={s.metricLabel}>Due Review</span>
               </div>
               <div className={s.metricMini}>
                 <span className={s.metricValue}>{coverage.retained}</span>
                 <span className={s.metricLabel}>Retained</span>
               </div>
               <div className={s.metricMini}>
-                <span className={s.metricValue}>{coverage.dueForRevision}</span>
-                <span className={s.metricLabel}>Due Review</span>
+                <span className={s.metricValue}>{oasisState.today.drops}/10</span>
+                <span className={s.metricLabel}>Tree Drops</span>
               </div>
             </div>
           </section>

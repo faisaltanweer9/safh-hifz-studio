@@ -244,7 +244,7 @@ export default function AppShell({
                       route === "exam" ? shellStyles.hifzSubTabActive : ""
                     }`}
                   >
-                    Memory Practice
+                    Practice
                   </Link>
                 </nav>
               ) : null}

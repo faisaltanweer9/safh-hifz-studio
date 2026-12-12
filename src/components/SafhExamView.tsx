@@ -858,7 +858,7 @@ export function SafhExamView({
     return (
       <section className={m.emptyStateCard}>
         <AlertCircle size={22} />
-        <p className={m.homeSubtitle}>Unable to load Surah verses for Memory Lab right now.</p>
+        <p className={m.homeSubtitle}>Unable to load Surah verses for Practice right now.</p>
         <div className={m.footerActionsRow}>
           <button type="button" className={m.primaryBtn} onClick={() => retryChapterLoad()}>
             <RefreshCw size={15} />
@@ -925,7 +925,7 @@ export function SafhExamView({
   const progressRatio = Math.min(100, Math.round((answeredCount / totalInQueue) * 100));
 
   return (
-    <section className={m.sessionShell} aria-label="Active Memory Lab session">
+    <section className={m.sessionShell} aria-label="Active Practice session">
       {/* Compact Session Top Bar */}
       <div className={m.sessionTopBar}>
         <button

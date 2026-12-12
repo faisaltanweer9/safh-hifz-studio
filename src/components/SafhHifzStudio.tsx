@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import {
   AlertTriangle,
   BarChart3,
   Bookmark,
   BookOpenText,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -20,6 +21,7 @@ import {
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import useSWR from "swr";
 
@@ -29,16 +31,16 @@ import {
   didModeProvideAssistance,
   getGuidedStageIndex,
   getPausedGuidedSessions,
-  GUIDED_SESSION_LEGACY_KEY,
-  GUIDED_SESSIONS_V2_KEY,
   GUIDED_STAGES,
   HIFZ_SESSION_TRACKS,
   isVerseDueForReview,
+  loadActorGuidedSessionsMap,
   maskArabicForRecall,
   normalizeGuidedStageId,
   RAMADAN_HIFZ_PRESETS,
   RECITER_OPTIONS,
   removeGuidedSessionFromMap,
+  saveActorGuidedSessionsMap,
   selectBestGuidedSessionForChapter,
   TRANSLATION_OPTIONS,
   upsertGuidedSessionInMap,
@@ -73,7 +75,6 @@ import {
   LAST_VIEWED_STORAGE_KEY,
   type SharedQuranPortion,
 } from "@/lib/hifz-portion";
-import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 
 import ContextualRecallGrading from "./hifz/ContextualRecallGrading";
 import GuidedJourneyBar from "./hifz/GuidedJourneyBar";
@@ -88,6 +89,7 @@ import type legacyStyles from "./starter-shell.module.css";
 
 interface SafhHifzStudioProps {
   activeChapterId: number;
+  actorKey?: string | null;
   selectedPortion?: SharedQuranPortion;
   initialVerseNumber?: number | null;
   onSelectChapter: (chapterId: number) => void;
@@ -129,7 +131,6 @@ const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩
 const STUDIO_PREFS_KEY = "safh_studio_prefs_v1";
 const LAST_STUDIED_KEY = "safh_last_studied_v1";
 const LOCAL_NOTES_KEY = "safh_studio_notes_v1";
-const GUIDED_SESSION_KEY = GUIDED_SESSION_LEGACY_KEY;
 const EXERCISE_ATTEMPTS_KEY = "safh_exercise_attempts_v1";
 const TARGETED_PRACTICE_KEY = "safh_targeted_practice_v1";
 
@@ -165,6 +166,7 @@ const createEmptyPracticeLog = (): GuidedPracticeLog => ({
 
 export default function SafhHifzStudio({
   activeChapterId,
+  actorKey = "guest",
   selectedPortion,
   initialVerseNumber = null,
   onSelectChapter,
@@ -189,6 +191,7 @@ export default function SafhHifzStudio({
   const [viewMode, setViewMode] = useState<"list" | "focus">("focus");
   const [showWbwGloss, setShowWbwGloss] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [assistanceOpen, setAssistanceOpen] = useState(false);
   const [scriptVariant, setScriptVariant] = useState<ScriptVariant>("uthmani");
   const [showTranslation, setShowTranslation] = useState(true);
   const [showMutashabihat, setShowMutashabihat] = useState(true);
@@ -395,67 +398,7 @@ export default function SafhHifzStudio({
         }
       }
 
-      let loadedMap: Record<string, PersistedGuidedSession> = {};
-      const savedV2 = localStorage.getItem(GUIDED_SESSIONS_V2_KEY);
-      if (savedV2) {
-        const parsedV2 = JSON.parse(savedV2) as Record<string, PersistedGuidedSession>;
-        if (parsedV2 && typeof parsedV2 === "object") {
-          loadedMap = parsedV2;
-        }
-      } else {
-        const savedGuided = localStorage.getItem(GUIDED_SESSION_KEY);
-        if (savedGuided) {
-          const parsedGuided = JSON.parse(savedGuided) as Partial<PersistedGuidedSession> & {
-            stageId?: string;
-            guidedStageIdx?: number;
-          };
-          if (parsedGuided.chapterId && (parsedGuided.guidedRunning || parsedGuided.guidedCompleted)) {
-            const rs = Math.max(1, parsedGuided.rangeStart ?? 1);
-            const re = Math.max(rs, parsedGuided.rangeEnd ?? 3);
-            const stageId = normalizeGuidedStageId(
-              parsedGuided.stageId ??
-                (typeof parsedGuided.guidedStageIdx === "number"
-                  ? ["listen", "understand", "memorise", "recall", "verify", "retain"][
-                      parsedGuided.guidedStageIdx
-                    ]
-                  : "listen"),
-            );
-            const pKey = buildGuidedPortionKey(parsedGuided.chapterId, rs, re);
-            loadedMap[pKey] = {
-              portionKey: pKey,
-              chapterId: parsedGuided.chapterId,
-              studioMode: parsedGuided.studioMode === "guided" ? "guided" : "adaptive",
-              sessionId: parsedGuided.sessionId || `guided-${parsedGuided.chapterId}`,
-              sessionTrack:
-                parsedGuided.sessionTrack === "sabqi" || parsedGuided.sessionTrack === "manzil"
-                  ? parsedGuided.sessionTrack
-                  : "sabaq",
-              guidedRecallMethod:
-                parsedGuided.guidedRecallMethod === "blur" ||
-                parsedGuided.guidedRecallMethod === "blindfold"
-                  ? parsedGuided.guidedRecallMethod
-                  : "first-words",
-              guidedRunning: Boolean(parsedGuided.guidedRunning),
-              guidedCompleted: Boolean(parsedGuided.guidedCompleted),
-              stageId,
-              guidedStageIdx: getGuidedStageIndex(stageId),
-              currentAyahNumber: Math.max(rs, parsedGuided.currentAyahNumber ?? rs),
-              repetitionsCompleted: Math.max(0, parsedGuided.repetitionsCompleted ?? 0),
-              connectedUpToAyah: Math.max(rs, parsedGuided.connectedUpToAyah ?? rs),
-              rangeStart: rs,
-              rangeEnd: re,
-              loopTarget: Math.max(1, parsedGuided.loopTarget ?? 3),
-              practiceLog: {
-                ...createEmptyPracticeLog(),
-                ...(parsedGuided.practiceLog ?? {}),
-              },
-              consistencyLogged: Boolean(parsedGuided.consistencyLogged),
-              updatedAt: parsedGuided.updatedAt || new Date().toISOString(),
-            };
-          }
-        }
-      }
-
+      const loadedMap = loadActorGuidedSessionsMap(actorKey, localStorage);
       setGuidedSessionsMap(loadedMap);
 
       const bestForChapter = selectBestGuidedSessionForChapter(loadedMap, activeChapterId);
@@ -491,16 +434,22 @@ export default function SafhHifzStudio({
           }
         }
         prevChapterIdRef.current = activeChapterId;
+      } else {
+        setGuidedRunning(false);
+        setGuidedCompleted(false);
+        setGuidedStageIdx(0);
+        setStudioMode("adaptive");
+        setPracticeLog(createEmptyPracticeLog());
       }
     } catch {
       // Ignore storage failures
     } finally {
       prefsLoadedRef.current = true;
     }
-  }, [activeChapterId]);
+  }, [activeChapterId, actorKey]);
 
-  // Multi-session Guided persistence: saves/updates this portion's session in safh_guided_sessions_v2
-  // without ever overwriting paused sessions in other Surahs or ranges.
+  // Multi-session Guided persistence: saves/updates this portion's session in actor-isolated storage
+  // without ever overwriting paused sessions in other Surahs, portions, or user accounts.
   useEffect(() => {
     if (!prefsLoadedRef.current) return;
     if (!guidedRunning && !guidedCompleted) {
@@ -534,21 +483,16 @@ export default function SafhHifzStudio({
     };
 
     try {
-      const existingRaw = localStorage.getItem(GUIDED_SESSIONS_V2_KEY);
-      const existingMap = existingRaw
-        ? (JSON.parse(existingRaw) as Record<string, PersistedGuidedSession>)
-        : {};
+      const existingMap = loadActorGuidedSessionsMap(actorKey, localStorage);
       const nextMap = upsertGuidedSessionInMap(existingMap, entry);
       setGuidedSessionsMap(nextMap);
-      localStorage.setItem(GUIDED_SESSIONS_V2_KEY, JSON.stringify(nextMap));
-
-      const mostRecentActive = getPausedGuidedSessions(nextMap)[0] ?? entry;
-      localStorage.setItem(GUIDED_SESSION_KEY, JSON.stringify(mostRecentActive));
+      saveActorGuidedSessionsMap(actorKey, nextMap, localStorage);
     } catch {
       // Ignore storage failures
     }
   }, [
     activeChapterId,
+    actorKey,
     studioMode,
     guidedSessionId,
     sessionTrack,
@@ -1465,13 +1409,7 @@ export default function SafhHifzStudio({
     try {
       const nextMap = removeGuidedSessionFromMap(guidedSessionsMap, portionKey);
       setGuidedSessionsMap(nextMap);
-      localStorage.setItem(GUIDED_SESSIONS_V2_KEY, JSON.stringify(nextMap));
-      const mostRecentActive = getPausedGuidedSessions(nextMap)[0] ?? null;
-      if (mostRecentActive) {
-        localStorage.setItem(GUIDED_SESSION_KEY, JSON.stringify(mostRecentActive));
-      } else {
-        localStorage.removeItem(GUIDED_SESSION_KEY);
-      }
+      saveActorGuidedSessionsMap(actorKey, nextMap, localStorage);
     } catch {
       // Ignore storage error
     }
@@ -1678,10 +1616,10 @@ export default function SafhHifzStudio({
               </div>
             </div>
 
-            <div className={s.continueStrip}>
-              {lastStudied &&
-              (lastStudied.chapterId !== activeChapterId ||
-                lastStudied.verseNumber !== (activeVerse?.verseNumber ?? 1)) ? (
+            {lastStudied &&
+            (lastStudied.chapterId !== activeChapterId ||
+              lastStudied.verseNumber !== (activeVerse?.verseNumber ?? 1)) ? (
+              <div className={s.continueStrip}>
                 <button
                   type="button"
                   className={s.continueLink}
@@ -1697,15 +1635,8 @@ export default function SafhHifzStudio({
                   <Clock size={12} />
                   Resume {lastStudied.nameSimple} {lastStudied.chapterId}:{lastStudied.verseNumber}
                 </button>
-              ) : null}
-              <Link href="/progress#quran-coverage" className={s.subtleContextLink}>
-                <BarChart3 size={12} />
-                <span>Quran Coverage</span>
-              </Link>
-              <Link href="/exam" className={s.subtleContextLink}>
-                <span>Memory Lab</span>
-              </Link>
-            </div>
+              </div>
+            ) : null}
 
             <div className={s.chapterHairlineTrack}>
               {chapterMasteryPercent > 0 ? (
@@ -1717,77 +1648,113 @@ export default function SafhHifzStudio({
             </div>
           </header>
 
-          {/* Understated Learning-Mode Strip (borderless tabs + consolidated controls) */}
+          {/* Focus-First Learning Toolbar (compact navigation, Assistance menu, Verse Insights, Options) */}
           <section className={s.toolbarStrip} aria-label="Study and recall controls">
             <div className={s.toolbarRow}>
-                <div className={`${s.toolbarGroup} ${s.toolbarPrimaryGroup}`}>
-                  {verses.length > 0 ? (
-                    <div className={s.ayahInlineStepper}>
-                      <button
-                        type="button"
-                        disabled={activeVerseIndex <= 0}
-                        onClick={() => selectVerseWithNavigation((prev) => Math.max(0, prev - 1))}
-                        className={s.stepperBtn}
-                        aria-label="Previous ayah"
-                      >
-                        <ChevronLeft size={14} />
-                      </button>
-                      <span className={s.ayahStepStatus}>
-                        {activeVerse?.verseNumber ?? activeVerseIndex + 1} / {verses.length}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={activeVerseIndex >= verses.length - 1}
-                        onClick={() =>
-                          selectVerseWithNavigation((prev) => Math.min(verses.length - 1, prev + 1))
-                        }
-                        className={s.stepperBtn}
-                        aria-label="Next ayah"
-                      >
-                        <ChevronRight size={14} />
-                      </button>
-                    </div>
-                  ) : null}
-
-                  <div className={s.modeTabs} role="tablist" aria-label="Recall level">
-                    {(
-                      [
-                        ["visible", "Study", "Complete verse visible for reading"],
-                        ["first-words", "First Words", "Opening-word assistance to prompt memory"],
-                        ["blur", "Masked", "Selected words hidden softly until compared"],
-                        ["blindfold", "Full Recall", "No visible answer — recite from memory"],
-                      ] as Array<[RecallLevel, string, string]>
-                    ).map(([key, label, hint]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        role="tab"
-                        title={hint}
-                        aria-selected={recallLevel === key}
-                        onClick={() => {
-                          if (
-                            activeVerse &&
-                            (didModeProvideAssistance(recallLevel) ||
-                              didModeProvideAssistance(key) ||
-                              revealedKeys[activeVerse.verseKey])
-                          ) {
-                            setAssistedKeys((prev) => ({
-                              ...prev,
-                              [activeVerse.verseKey]: true,
-                            }));
-                          }
-                          setRecallLevel(key);
-                          setRevealedKeys({});
-                        }}
-                        className={`${s.modeTab} ${recallLevel === key ? s.modeTabActive : ""}`}
-                      >
-                        {label}
-                      </button>
-                    ))}
+              <div className={`${s.toolbarGroup} ${s.toolbarPrimaryGroup}`}>
+                {verses.length > 0 ? (
+                  <div className={s.ayahInlineStepper}>
+                    <button
+                      type="button"
+                      disabled={activeVerseIndex <= 0}
+                      onClick={() => selectVerseWithNavigation((prev) => Math.max(0, prev - 1))}
+                      className={s.stepperBtn}
+                      aria-label="Previous ayah"
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+                    <span className={s.ayahStepStatus}>
+                      {activeVerse?.verseNumber ?? activeVerseIndex + 1} / {verses.length}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={activeVerseIndex >= verses.length - 1}
+                      onClick={() =>
+                        selectVerseWithNavigation((prev) => Math.min(verses.length - 1, prev + 1))
+                      }
+                      className={s.stepperBtn}
+                      aria-label="Next ayah"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
                   </div>
-                </div>
+                ) : null}
 
-                <div className={`${s.toolbarGroup} ${s.toolbarActionsGroup}`}>
+                {studioMode !== "guided" ? (
+                  <div className={s.assistanceWrap}>
+                    <button
+                      type="button"
+                      onClick={() => setAssistanceOpen((prev) => !prev)}
+                      aria-expanded={assistanceOpen}
+                      className={`${s.ghostBtn} ${
+                        recallLevel !== "visible" || assistanceOpen ? s.ghostBtnActive : ""
+                      }`}
+                    >
+                      <span>
+                        Assistance:{" "}
+                        {recallLevel === "visible"
+                          ? "Full Verse"
+                          : recallLevel === "first-words"
+                            ? "First Words"
+                            : recallLevel === "blur"
+                              ? "Masked"
+                              : "Full Recall"}
+                      </span>
+                      <ChevronDown size={13} />
+                    </button>
+
+                    {assistanceOpen ? (
+                      <div
+                        className={s.assistancePopover}
+                        role="menu"
+                        aria-label="Recall assistance levels"
+                      >
+                        {(
+                          [
+                            ["visible", "Study (Full Verse)", "Complete verse visible for calm reading"],
+                            ["first-words", "First Words", "Opening words stay visible as a memory cue"],
+                            ["blur", "Masked", "Words hidden softly until you compare"],
+                            ["blindfold", "Full Recall", "No answer shown — recite from memory"],
+                          ] as Array<[RecallLevel, string, string]>
+                        ).map(([key, label, hint]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={recallLevel === key}
+                            onClick={() => {
+                              if (
+                                activeVerse &&
+                                (didModeProvideAssistance(recallLevel) ||
+                                  didModeProvideAssistance(key) ||
+                                  revealedKeys[activeVerse.verseKey])
+                              ) {
+                                setAssistedKeys((prev) => ({
+                                  ...prev,
+                                  [activeVerse.verseKey]: true,
+                                }));
+                              }
+                              setRecallLevel(key);
+                              setRevealedKeys({});
+                              setAssistanceOpen(false);
+                            }}
+                            className={`${s.assistanceOptionBtn} ${
+                              recallLevel === key ? s.assistanceOptionActive : ""
+                            }`}
+                          >
+                            <strong style={{ fontSize: "0.84rem" }}>{label}</strong>
+                            <span style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
+                              {hint}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className={`${s.toolbarGroup} ${s.toolbarActionsGroup}`}>
                 {recallLevel !== "visible" ? (
                   <>
                     <button type="button" onClick={revealAll} className={s.ghostBtn}>
@@ -1813,11 +1780,14 @@ export default function SafhHifzStudio({
                   aria-expanded={inspectorOpen}
                 >
                   <PanelRightOpen size={14} />
-                  Inspector
+                  Verse Insights
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOptionsOpen((prev) => !prev)}
+                  onClick={() => {
+                    setAssistanceOpen(false);
+                    setOptionsOpen((prev) => !prev);
+                  }}
                   className={`${s.ghostBtn} ${optionsOpen ? s.ghostBtnActive : ""}`}
                   aria-expanded={optionsOpen}
                 >
@@ -1827,29 +1797,35 @@ export default function SafhHifzStudio({
               </div>
             </div>
 
-            <p style={{ margin: "6px 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
-              {recallLevel === "visible"
-                ? "Study · Complete verse visible with word meanings & audio"
-                : recallLevel === "first-words"
-                  ? "First Words · Opening-word assistance before you reveal & compare"
-                  : recallLevel === "blur"
-                    ? "Masked · Words hidden softly until you reveal & compare"
-                    : "Full Recall · No visible answer — recite from memory, then reveal to compare"}
-            </p>
-
-            <AnimatePresence initial={false}>
-              {optionsOpen ? (
-                <motion.div
-                  key="studio-options-drawer"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: MOTION_DURATION.standard, ease: MOTION_EASE.standard }}
-                  style={{ overflow: "hidden" }}
+            {optionsOpen ? (
+              <div
+                className={s.optionsPopoverBackdrop}
+                onClick={() => setOptionsOpen(false)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setOptionsOpen(false);
+                }}
+              >
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Reading and studio options"
+                  className={s.optionsPopoverPanel}
+                  onClick={(e) => e.stopPropagation()}
                 >
+                  <div className={s.optionsPopoverHeader}>
+                    <span className={s.sectionLabel}>MUSHAF &amp; DISPLAY OPTIONS</span>
+                    <button
+                      type="button"
+                      onClick={() => setOptionsOpen(false)}
+                      className={s.actionIconOnlyBtn}
+                      aria-label="Close options"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+
                   <div className={s.optionsPanel}>
                     <div className={s.optionsCol}>
-                      <span className={s.sectionLabel}>SCRIPT, READING MODE &amp; TRANSLATION</span>
                       <div className={s.toolbarGroup}>
                         <div className={s.pillGroup}>
                           <button
@@ -1942,7 +1918,7 @@ export default function SafhHifzStudio({
                       </div>
 
                       <div className={s.switchRow}>
-                        <span>Mutashabihat Guard</span>
+                        <span>Similar Verses Hint</span>
                         <button
                           type="button"
                           role="switch"
@@ -1959,7 +1935,6 @@ export default function SafhHifzStudio({
                     </div>
 
                     <div className={s.optionsCol}>
-                      <span className={s.sectionLabel}>TYPOGRAPHY, REVISION &amp; PRESETS</span>
                       <div className={s.sliderBlock}>
                         <div className={s.sliderLabelRow}>
                           <span>Arabic Font Size</span>
@@ -2001,6 +1976,7 @@ export default function SafhHifzStudio({
                             onClick={() => {
                               setViewMode("list");
                               setFilterDueOnly((prev) => !prev);
+                              setOptionsOpen(false);
                             }}
                             className={`${s.secondaryBtn} ${
                               filterDueOnly ? s.secondaryBtnActive : ""
@@ -2012,10 +1988,10 @@ export default function SafhHifzStudio({
                         ) : null}
                         <Link href="/progress#quran-coverage" className={s.secondaryBtn}>
                           <BarChart3 size={13} />
-                          Progress &amp; Coverage
+                          Quran Coverage
                         </Link>
                         <Link href="/exam" className={s.secondaryBtn}>
-                          Memory Lab
+                          Practice
                         </Link>
                       </div>
 
@@ -2024,7 +2000,10 @@ export default function SafhHifzStudio({
                           <button
                             key={preset.chapterId}
                             type="button"
-                            onClick={() => onSelectChapter(preset.chapterId)}
+                            onClick={() => {
+                              onSelectChapter(preset.chapterId);
+                              setOptionsOpen(false);
+                            }}
                             className={`${s.pillBtn} ${
                               activeChapterId === preset.chapterId ? s.pillBtnActive : ""
                             }`}
@@ -2035,9 +2014,9 @@ export default function SafhHifzStudio({
                       </div>
                     </div>
                   </div>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
+                </div>
+              </div>
+            ) : null}
           </section>
 
           {/* Guided Four-Stage Memorisation Controller (Listen -> Repeat -> Recall -> Connect) */}
@@ -2378,22 +2357,23 @@ export default function SafhHifzStudio({
                         ) : null}
 
                         {showMutashabihat && verse.mutashabihat ? (
-                          <div className={s.mutashabihatEditorial}>
-                            <div className={s.mutashabihatHeading}>
-                              <AlertTriangle size={13} />
+                          <div className={s.continueStrip}>
+                            <button
+                              type="button"
+                              className={s.subtleContextLink}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openInspectorForVerse(verse.verseKey, "tafsir");
+                              }}
+                            >
+                              <AlertTriangle size={12} />
                               <span>
                                 {verse.mutashabihat.kind === "transition"
-                                  ? `Ayah Transition · ${verse.verseKey} → ${verse.mutashabihat.similarVerseKey}`
-                                  : `Mutashabihat Parallel · cf. ${verse.mutashabihat.similarVerseKey}`}
+                                  ? `Transition · ${verse.verseKey} → ${verse.mutashabihat.similarVerseKey}`
+                                  : `Similar verse · cf. ${verse.mutashabihat.similarVerseKey}`}
+                                {" · Open Verse Insights"}
                               </span>
-                            </div>
-                            <p className={s.mutashabihatBody}>{verse.mutashabihat.note}</p>
-                            <p
-                              className="arabic-script"
-                              style={{ margin: 0, fontSize: "1.05rem", color: "var(--text-primary)" }}
-                            >
-                              {verse.mutashabihat.focusDifference}
-                            </p>
+                            </button>
                           </div>
                         ) : null}
                       </>

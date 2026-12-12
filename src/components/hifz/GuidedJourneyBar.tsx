@@ -203,7 +203,7 @@ export default function GuidedJourneyBar({
         {targetedCountForChapter > 0 ? (
           <p className={s.trackNote}>
             {targetedCountForChapter} focused check
-            {targetedCountForChapter === 1 ? "" : "s"} queued in Memory Practice for extra reinforcement.
+            {targetedCountForChapter === 1 ? "" : "s"} queued in Practice for extra reinforcement.
           </p>
         ) : null}
       </section>
@@ -268,7 +268,7 @@ export default function GuidedJourneyBar({
             />
           </div>
           <div className={s.fieldGroup}>
-            <span className={s.fieldLabel}>Repetitions per Ayah</span>
+            <span className={s.fieldLabel}>Suggested Repetitions (optional)</span>
             <div className={s.pillGroup}>
               {[1, 3, 5, 10].map((count) => (
                 <button
@@ -479,7 +479,8 @@ export default function GuidedJourneyBar({
               Repetitions on {chapter?.nameSimple ?? "Ayah"} {safeCurrentAyah}:{" "}
               <strong>
                 {repetitionsCompleted} / {loopTarget}
-              </strong>
+              </strong>{" "}
+              (suggested — continue whenever ready)
             </span>
             <button type="button" onClick={onIncrementRepetition} className={s.secondaryBtn}>
               <Plus size={14} />

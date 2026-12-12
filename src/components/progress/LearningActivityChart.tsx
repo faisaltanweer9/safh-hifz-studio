@@ -66,7 +66,7 @@ export default function LearningActivityChart({
       {!aggregated.hasSufficientData ? (
         <p className={p.subCopy}>
           No recorded sessions in this window yet. Complete a listening ayah, Hadith reading,
-          Memory Lab session, or Hifz review to build genuine daily activity history.
+          Practice session, or Hifz review to build genuine daily activity history.
         </p>
       ) : (
         <div className={p.chartBox}>

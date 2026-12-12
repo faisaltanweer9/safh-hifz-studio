@@ -692,7 +692,7 @@ export default function RevisionWorkspace({
             <span>Quran Coverage</span>
           </Link>
           <Link href="/exam" className={r.secondaryBtn}>
-            <span>Memory Lab</span>
+            <span>Practice</span>
           </Link>
           <Link href="/settings" className={r.secondaryBtn}>
             <SlidersHorizontal size={15} />
@@ -773,14 +773,14 @@ export default function RevisionWorkspace({
                 </span>
               </div>
               <div className={r.metricTile}>
-                <span className={r.metricLabel}>Jannah Oasis</span>
+                <span className={r.metricLabel}>Jannah Tree</span>
                 <strong className={r.metricValue}>
-                  {continuousSession.rewardDispatched ? "+2 Drops" : "Needs 2+ ayahs"}
+                  {continuousSession.rewardDispatched ? "+2 Drops" : "Record ayahs"}
                 </strong>
                 <span className={r.metricHint}>
                   {continuousSession.rewardDispatched
-                    ? "Recorded via canonical revision policy"
-                    : "Single-ayah pass below threshold"}
+                    ? "Logged toward today's Jannah Tree"
+                    : "Engage ayahs in revision or study to water today's tree"}
                 </span>
               </div>
             </div>
@@ -812,7 +812,7 @@ export default function RevisionWorkspace({
                 <span>Open in Hifz Studio</span>
               </button>
               <Link href="/exam" className={r.secondaryBtn}>
-                <span>Practice in Memory Lab</span>
+                <span>Reinforce in Practice</span>
               </Link>
             </div>
           </section>
@@ -1097,7 +1097,7 @@ export default function RevisionWorkspace({
                 <span className={r.metricHint}>Queued back within 1 day</span>
               </div>
               <div className={r.metricTile}>
-                <span className={r.metricLabel}>Jannah Oasis</span>
+                <span className={r.metricLabel}>Jannah Tree</span>
                 <strong className={r.metricValue}>
                   {session.rewardDispatched ? "+2 Drops" : `${session.ratedKeys.length}/2`}
                 </strong>
@@ -1128,7 +1128,7 @@ export default function RevisionWorkspace({
                 <span>Open Surah in Hifz Studio</span>
               </button>
               <Link href="/exam" className={r.secondaryBtn}>
-                <span>Test in Memory Lab</span>
+                <span>Open Practice</span>
               </Link>
               <Link href="/progress#quran-coverage" className={r.secondaryBtn}>
                 <span>View Coverage</span>
@@ -1312,38 +1312,83 @@ export default function RevisionWorkspace({
         )
       ) : (
         <>
-          {/* Mode Navigation Tabs */}
-          <nav className={r.tabBar} aria-label="Revision categories">
+          {/* Three Understandable Revision Entry Choices: Recommended Revision | Choose a Quran Portion | My Memorised Portions */}
+          <nav className={r.tabBar} aria-label="Revision entry choices">
             {(
               [
-                { id: "due", label: "Due Reviews", count: counts.dueCount },
-                { id: "sabqi", label: "Recent (Sabqi)", count: counts.sabqiCount },
                 {
-                  id: "manzil",
-                  label: "Long-Term (Manzil)",
-                  count: counts.manzilAssessedCount + counts.declaredPortionCount,
+                  id: "recommended",
+                  active: activeTab !== "custom" && activeTab !== "inventory",
+                  label: "Recommended Revision",
+                  count:
+                    counts.dueCount + counts.sabqiCount + counts.manzilAssessedCount + counts.weakCount + counts.mistakeCount,
+                  onPick: () => {
+                    if (counts.dueCount > 0) setActiveTab("due");
+                    else if (counts.sabqiCount > 0) setActiveTab("sabqi");
+                    else if (counts.manzilAssessedCount > 0 || counts.declaredPortionCount > 0) setActiveTab("manzil");
+                    else if (counts.weakCount > 0) setActiveTab("weak");
+                    else if (counts.mistakeCount > 0) setActiveTab("mistake-recovery");
+                    else setActiveTab("due");
+                  },
                 },
-                { id: "weak", label: "Weak Verses", count: counts.weakCount },
-                { id: "mistake-recovery", label: "Mistake Recovery", count: counts.mistakeCount },
-                { id: "custom", label: "Custom Range", count: null },
+                {
+                  id: "custom",
+                  active: activeTab === "custom",
+                  label: "Choose a Quran Portion",
+                  count: null,
+                  onPick: () => setActiveTab("custom"),
+                },
                 {
                   id: "inventory",
-                  label: "Memorised Inventory",
+                  active: activeTab === "inventory",
+                  label: "My Memorised Portions",
                   count: counts.declaredPortionCount,
+                  onPick: () => setActiveTab("inventory"),
                 },
-              ] as Array<{ id: RevisionTab; label: string; count: number | null }>
-            ).map((tab) => (
+              ]
+            ).map((entry) => (
               <button
-                key={tab.id}
+                key={entry.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`${r.tabBtn} ${activeTab === tab.id ? r.tabBtnActive : ""}`}
+                onClick={entry.onPick}
+                className={`${r.tabBtn} ${entry.active ? r.tabBtnActive : ""}`}
               >
-                <span>{tab.label}</span>
-                {tab.count !== null ? <span className={r.countBadge}>{tab.count}</span> : null}
+                <span>{entry.label}</span>
+                {entry.count !== null && entry.count > 0 ? (
+                  <span className={r.countBadge}>{entry.count}</span>
+                ) : null}
               </button>
             ))}
           </nav>
+
+          {/* Compact category filter inside Recommended Revision (preserves all underlying SM-2 & mistake queues) */}
+          {activeTab !== "custom" && activeTab !== "inventory" ? (
+            <div className={r.controlRow} role="group" aria-label="Revision queue filter">
+              {(
+                [
+                  { id: "due", label: "Due Now", count: counts.dueCount },
+                  { id: "sabqi", label: "Recent (Sabqi)", count: counts.sabqiCount },
+                  {
+                    id: "manzil",
+                    label: "Long-Term (Manzil)",
+                    count: counts.manzilAssessedCount + counts.declaredPortionCount,
+                  },
+                  { id: "weak", label: "Weak Verses", count: counts.weakCount },
+                  { id: "mistake-recovery", label: "Mistake Recovery", count: counts.mistakeCount },
+                ] as Array<{ id: RevisionTab; label: string; count: number }>
+              ).map((q) => (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => setActiveTab(q.id)}
+                  className={`${r.secondaryBtn} ${activeTab === q.id ? r.secondaryBtnActive : ""}`}
+                >
+                  <span>{q.label}</span>
+                  {q.count > 0 ? <span className={r.countBadge}>{q.count}</span> : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           {/* Inventory Manager Tab */}
           {activeTab === "inventory" ? (
@@ -1531,7 +1576,7 @@ export default function RevisionWorkspace({
                           : activeTab === "weak"
                             ? "Only verses explicitly graded below 60% or rated Again appear here — unassessed ayahs are never marked weak."
                             : activeTab === "mistake-recovery"
-                              ? "Verses flagged from Memory Lab mistakes awaiting clean unassisted recall."
+                              ? "Verses flagged from Practice mistakes awaiting clean unassisted recall."
                               : "Pick any Surah range or Juz for a focused unassisted or assisted revision session."}
                   </p>
                 </div>
@@ -1577,7 +1622,7 @@ export default function RevisionWorkspace({
                     {activeTab === "mistake-recovery" ? (
                       <Link href="/exam" className={r.secondaryBtn}>
                         <Sparkles size={15} />
-                        <span>Open in Memory Lab</span>
+                        <span>Open Practice</span>
                       </Link>
                     ) : null}
                     {activeTab === "custom" ? (
@@ -1640,7 +1685,7 @@ export default function RevisionWorkspace({
                     {activeTab === "manzil"
                       ? "No long-term items yet. Add a Juz or Surah under Memorised Inventory, or complete spaced reviews in Hifz Studio."
                       : activeTab === "mistake-recovery"
-                        ? "No unresolved Memory Lab mistakes queued right now."
+                        ? "No unresolved Practice mistakes queued right now."
                         : "No ayahs currently waiting in this queue."}
                   </span>
                   {activeTab === "manzil" ? (

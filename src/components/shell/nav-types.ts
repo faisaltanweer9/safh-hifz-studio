@@ -50,19 +50,11 @@ export const PRIMARY_NAV_ITEMS: NavDestinationItem[] = [
     routeKey: "hifz",
     matchRoutes: ["hifz", "revision", "exam", "reader"],
   },
-  { key: "oasis", href: "/oasis", label: "Oasis", routeKey: "oasis" },
+  { key: "oasis", href: "/oasis", label: "Jannah Tree", routeKey: "oasis" },
   { key: "circles", href: "/circles", label: "Circles", routeKey: "circles" },
 ];
 
 export const DESKTOP_NAV_SECTIONS: DesktopNavSection[] = [
-  {
-    id: "hifz-tools",
-    label: "Hifz Workspace",
-    items: [
-      { key: "revision", href: "/revision", label: "Revise", routeKey: "revision" },
-      { key: "exam", href: "/exam", label: "Memory Practice", routeKey: "exam" },
-    ],
-  },
   {
     id: "personal",
     label: "Personal",
@@ -108,8 +100,8 @@ export const MOBILE_PRIMARY_TABS: Array<{
   {
     key: "oasis",
     href: "/oasis",
-    label: "Oasis",
-    mobileLabel: "Oasis",
+    label: "Jannah Tree",
+    mobileLabel: "Jannah Tree",
     matchRoutes: ["oasis"],
   },
   {

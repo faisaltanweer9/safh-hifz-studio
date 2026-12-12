@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Lock, Send } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, Lock, Send } from "lucide-react";
 
 import {
   DEFAULT_RESEARCH_ROUND,
@@ -46,6 +46,8 @@ export default function ResearchSurveyView({ theme, onNotice }: ResearchSurveyVi
   const [featureRatings, setFeatureRatings] = useState<
     Partial<Record<FeatureResearchKey, FeatureRatingValue>>
   >({});
+  const [showFeatureSection, setShowFeatureSection] = useState(false);
+  const [showPrivacyDetails, setShowPrivacyDetails] = useState(false);
   const [improvementSuggestion, setImprovementSuggestion] = useState("");
   const [adultConfirmed, setAdultConfirmed] = useState(false);
   const [consentAccepted, setConsentAccepted] = useState(false);
@@ -54,18 +56,21 @@ export default function ResearchSurveyView({ theme, onNotice }: ResearchSurveyVi
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const idempotencyKey = useMemo(() => createSubmissionIdempotencyKey("research"), []);
 
-  const allSusAnswered = susValues.every((v) => v !== null && v >= 1 && v <= 5);
+  const susAnsweredCount = susValues.filter((v) => v !== null && v >= 1 && v <= 5).length;
+  const allSusAnswered = susAnsweredCount === SUS_STATEMENTS.length;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!adultConfirmed || !consentAccepted) {
+    if (!allSusAnswered) {
       setErrorMessage(
-        "Please confirm both voluntary research consent and that you are 18 years or older.",
+        `Please answer all 10 quick statements (${susAnsweredCount}/10 completed so far).`,
       );
       return;
     }
-    if (!allSusAnswered) {
-      setErrorMessage("Please respond to all 10 System Usability Scale items before submitting.");
+    if (!adultConfirmed || !consentAccepted) {
+      setErrorMessage(
+        "Please tick both quick confirmations above Submit before sending.",
+      );
       return;
     }
 
@@ -120,96 +125,35 @@ export default function ResearchSurveyView({ theme, onNotice }: ResearchSurveyVi
         <div className={f.ctaRow} style={{ justifyContent: "space-between" }}>
           <Link href="/feedback" className={f.secondaryLink}>
             <ArrowLeft size={14} />
-            <span>Quick Feedback</span>
+            <span>Back to 20s Feedback</span>
           </Link>
-          <span className={f.eyebrowPill}>Optional Research Survey · SUS</span>
+          <span className={f.eyebrowPill}>Optional Research Survey · ~2 minutes</span>
         </div>
 
-        <h1 className={f.title}>System Usability Study</h1>
+        <h1 className={f.title}>Quick Usability Survey (SUS)</h1>
         <p className={f.subtitle}>
-          This optional questionnaire uses the standard 10-item System Usability Scale (SUS) followed
-          by optional feature statements. Results help validate Safh before final Buildathon release.
+          Tap 1–5 for each short statement below based on your first impression. Everything beyond
+          these 10 taps is optional.
         </p>
       </header>
 
       <form className={f.formPanel} onSubmit={(e) => void handleSubmit(e)}>
-        <section className={f.consentBox} aria-label="Research consent and participant confirmation">
-          <strong className={f.sectionHeading}>
-            Informed Research Consent ({FEEDBACK_CONSENT_VERSION})
-          </strong>
-          <p className={f.metaText}>
-            • Participation is voluntary and anonymous unless you separately share contact info.
-            <br />
-            • Anonymised aggregate findings may be presented in our Ramadan Buildathon summary.
-            <br />
-            • Private Quran notes, bookmarks, memorisation records, and audio are never collected.
-            <br />
-            • Responses are retained up to {FEEDBACK_RETENTION_DAYS} days and can be withdrawn using
-            your confirmation reference ID.
-          </p>
-
-          <label className={f.checkboxRow}>
-            <input
-              type="checkbox"
-              required
-              checked={adultConfirmed}
-              onChange={(e) => setAdultConfirmed(e.target.checked)}
+        <div className={f.progressHeader} aria-live="polite">
+          <div className={f.progressTextRow}>
+            <strong className={f.sectionHeading}>10 Quick Statements *</strong>
+            <span className={f.eyebrowPill}>
+              {susAnsweredCount} / {SUS_STATEMENTS.length} answered
+            </span>
+          </div>
+          <div className={f.progressTrack} aria-hidden="true">
+            <div
+              className={f.progressFill}
+              style={{ width: `${(susAnsweredCount / SUS_STATEMENTS.length) * 100}%` }}
             />
-            <span>I confirm I am aged 18 years or older. *</span>
-          </label>
-
-          <label className={f.checkboxRow}>
-            <input
-              type="checkbox"
-              required
-              checked={consentAccepted}
-              onChange={(e) => setConsentAccepted(e.target.checked)}
-            />
-            <span>I consent to participate in this usability study. *</span>
-          </label>
-        </section>
-
-        <div className={f.twoCol}>
-          <label className={f.field}>
-            <span className={f.label}>Learner profile</span>
-            <select
-              className={f.select}
-              value={learnerType}
-              onChange={(e) => setLearnerType(e.target.value)}
-            >
-              {LEARNER_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className={f.field}>
-            <span className={f.label}>Device category</span>
-            <select
-              className={f.select}
-              value={deviceCategory}
-              onChange={(e) => setDeviceCategory(e.target.value)}
-            >
-              {DEVICE_CATEGORIES.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-          </label>
+          </div>
         </div>
 
         <section className={f.susList} aria-label="System Usability Scale statements">
-          <div>
-            <h2 className={f.sectionHeading}>Part 1 — Standard System Usability Scale (10 items) *</h2>
-            <p className={f.metaText}>
-              Please answer all 10 statements quickly based on your immediate impression (1 = Strongly
-              disagree, 5 = Strongly agree).
-            </p>
-          </div>
-
           {SUS_STATEMENTS.map((statement, idx) => (
             <fieldset key={statement} className={f.susItemCard}>
               <legend className={f.susLegend}>
@@ -234,11 +178,11 @@ export default function ResearchSurveyView({ theme, onNotice }: ResearchSurveyVi
                       <strong>{opt.value}</strong>
                       <span style={{ fontSize: "0.68rem" }}>
                         {opt.value === 1
-                          ? "Strongly disagree"
+                          ? "Disagree"
                           : opt.value === 3
                             ? "Neutral"
                             : opt.value === 5
-                              ? "Strongly agree"
+                              ? "Agree"
                               : ""}
                       </span>
                     </button>
@@ -249,76 +193,165 @@ export default function ResearchSurveyView({ theme, onNotice }: ResearchSurveyVi
           ))}
         </section>
 
-        <section className={f.susList} aria-label="Optional feature-specific ratings">
-          <div>
-            <h2 className={f.sectionHeading}>Part 2 — Feature Reflections (Optional)</h2>
-            <p className={f.metaText}>
-              Select &ldquo;N/A&rdquo; or leave skipped for any feature you did not try.
-            </p>
-          </div>
+        <div className={f.optionalDisclosureWrap}>
+          <button
+            type="button"
+            className={f.disclosureToggleBtn}
+            aria-expanded={showFeatureSection}
+            onClick={() => setShowFeatureSection((prev) => !prev)}
+          >
+            <span>
+              Optional: Rate specific Safh features &amp; profile{" "}
+              <span className={f.optionalMuted}>(skip anytime)</span>
+            </span>
+            {showFeatureSection ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
 
-          {FEATURE_RESEARCH_ITEMS.map((item) => {
-            const current = featureRatings[item.key];
-            return (
-              <fieldset key={item.key} className={f.susItemCard}>
-                <legend className={f.susLegend}>{item.label}</legend>
-                <div className={f.likertGridWithNa} role="radiogroup" aria-label={item.label}>
-                  {([1, 2, 3, 4, 5] as const).map((val) => (
-                    <button
-                      key={val}
-                      type="button"
-                      role="radio"
-                      aria-checked={current === val}
-                      className={`${f.likertOption} ${current === val ? f.likertOptionActive : ""}`}
-                      onClick={() =>
-                        setFeatureRatings((prev) => ({ ...prev, [item.key]: val }))
-                      }
-                    >
-                      {val}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={current === "na"}
-                    className={`${f.likertOption} ${current === "na" ? f.likertOptionActive : ""}`}
-                    onClick={() =>
-                      setFeatureRatings((prev) => ({ ...prev, [item.key]: "na" }))
-                    }
+          {showFeatureSection ? (
+            <div className={f.optionalBody}>
+              <div className={f.twoCol}>
+                <label className={f.field}>
+                  <span className={f.label}>Learner profile</span>
+                  <select
+                    className={f.select}
+                    value={learnerType}
+                    onChange={(e) => setLearnerType(e.target.value)}
                   >
-                    N/A
-                  </button>
-                </div>
-              </fieldset>
-            );
-          })}
-        </section>
+                    {LEARNER_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className={f.field}>
+                  <span className={f.label}>Device category</span>
+                  <select
+                    className={f.select}
+                    value={deviceCategory}
+                    onChange={(e) => setDeviceCategory(e.target.value)}
+                  >
+                    {DEVICE_CATEGORIES.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className={f.susList}>
+                {FEATURE_RESEARCH_ITEMS.map((item) => {
+                  const current = featureRatings[item.key];
+                  return (
+                    <fieldset key={item.key} className={f.susItemCard}>
+                      <legend className={f.susLegend}>{item.label}</legend>
+                      <div className={f.likertGridWithNa} role="radiogroup" aria-label={item.label}>
+                        {([1, 2, 3, 4, 5] as const).map((val) => (
+                          <button
+                            key={val}
+                            type="button"
+                            role="radio"
+                            aria-checked={current === val}
+                            className={`${f.likertOption} ${current === val ? f.likertOptionActive : ""}`}
+                            onClick={() =>
+                              setFeatureRatings((prev) => ({ ...prev, [item.key]: val }))
+                            }
+                          >
+                            {val}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={current === "na"}
+                          className={`${f.likertOption} ${current === "na" ? f.likertOptionActive : ""}`}
+                          onClick={() =>
+                            setFeatureRatings((prev) => ({ ...prev, [item.key]: "na" }))
+                          }
+                        >
+                          N/A
+                        </button>
+                      </div>
+                    </fieldset>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </div>
 
         <label className={f.field}>
-          <span className={f.label}>Additional usability notes (optional)</span>
+          <span className={f.label}>
+            Anything else to share? <span className={f.optionalMuted}>(optional)</span>
+          </span>
           <textarea
             maxLength={1200}
-            className={f.textarea}
-            placeholder="Any closing thoughts on clarity, typography, or flows..."
+            className={f.textareaCompact}
+            placeholder="Any closing thoughts on clarity, typography, or flows…"
             value={improvementSuggestion}
             onChange={(e) => setImprovementSuggestion(e.target.value)}
           />
         </label>
 
-        <div className={f.privacyNote}>
-          <Lock size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-          <span>
-            Participant SUS scores remain confidential for aggregate analysis and are not shown
-            during active testing.
-          </span>
-        </div>
+        <section className={f.consentBox} aria-label="Research consent and participant confirmation">
+          <div className={f.consentHeaderRow}>
+            <span className={f.privacySummaryInline}>
+              <Lock size={14} style={{ flexShrink: 0 }} />
+              <span>Anonymous usability study · Private Quran data is never collected.</span>
+            </span>
+            <button
+              type="button"
+              className={f.inlineTextBtn}
+              onClick={() => setShowPrivacyDetails((prev) => !prev)}
+            >
+              {showPrivacyDetails ? "Hide notice" : "Research notice"}
+            </button>
+          </div>
 
-        {errorMessage ? <div className={f.errorBox} role="alert">{errorMessage}</div> : null}
+          {showPrivacyDetails ? (
+            <p className={f.metaText}>
+              Informed consent ({FEEDBACK_CONSENT_VERSION}): Voluntary and anonymous unless you
+              separately share contact info. Aggregate SUS insights may inform our Ramadan
+              Buildathon report. Retained up to {FEEDBACK_RETENTION_DAYS} days and removable anytime
+              via your confirmation reference ID.
+            </p>
+          ) : null}
+
+          <div className={f.compactChecks}>
+            <label className={f.checkboxRow}>
+              <input
+                type="checkbox"
+                required
+                checked={adultConfirmed}
+                onChange={(e) => setAdultConfirmed(e.target.checked)}
+              />
+              <span>I confirm I am 18 or older *</span>
+            </label>
+
+            <label className={f.checkboxRow}>
+              <input
+                type="checkbox"
+                required
+                checked={consentAccepted}
+                onChange={(e) => setConsentAccepted(e.target.checked)}
+              />
+              <span>I consent to submit this usability survey anonymously *</span>
+            </label>
+          </div>
+        </section>
+
+        {errorMessage ? (
+          <div className={f.errorBox} role="alert">
+            {errorMessage}
+          </div>
+        ) : null}
 
         <div className={f.ctaRow} style={{ justifyContent: "flex-end" }}>
           <button type="submit" className={f.submitBtn} disabled={submitting}>
             <Send size={15} />
-            <span>{submitting ? "Submitting..." : "Submit Usability Survey"}</span>
+            <span>{submitting ? "Submitting…" : "Submit Survey"}</span>
           </button>
         </div>
       </form>

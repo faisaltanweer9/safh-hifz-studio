@@ -20,12 +20,15 @@ import type {
   PracticeSkillSelection,
   TargetedPracticeTask,
 } from "@/lib/hifz-exam";
+import { type SharedQuranPortion } from "@/lib/hifz-portion";
+import QuranPortionPicker from "@/components/hifz/QuranPortionPicker";
 
 import m from "./MemoryLab.module.css";
 
 interface PracticeHomeProps {
   chapters: ChapterSummary[];
   activeChapterId: number;
+  selectedPortion: SharedQuranPortion;
   currentChapter: ChapterSummary | undefined;
   verses: HifzVerseItem[];
   questionCount: 5 | 10 | 15;
@@ -34,7 +37,7 @@ interface PracticeHomeProps {
   hasMutashabihatInScope: boolean;
   isLoadingChapter: boolean;
   hasLoadError: boolean;
-  onSelectChapter: (chapterId: number) => void;
+  onSelectPortion: (portion: SharedQuranPortion) => void;
   onChangeQuestionCount: (count: 5 | 10 | 15) => void;
   onRetryLoad: () => void;
   onStartSession: (skill: PracticeSkillSelection) => void;
@@ -135,8 +138,8 @@ const SKILL_ROWS: SkillRowDef[] = [
 ];
 
 export default function PracticeHome({
-  chapters,
   activeChapterId,
+  selectedPortion,
   currentChapter,
   verses,
   questionCount,
@@ -145,7 +148,7 @@ export default function PracticeHome({
   hasMutashabihatInScope,
   isLoadingChapter,
   hasLoadError,
-  onSelectChapter,
+  onSelectPortion,
   onChangeQuestionCount,
   onRetryLoad,
   onStartSession,
@@ -184,8 +187,9 @@ export default function PracticeHome({
             <div>
               <h2 className={m.dailyHeading}>Your daily practice</h2>
               <p className={m.dailyDesc}>
-                Balanced recall drills in <strong>{chapterName}</strong> ({verseCount} ayahs) with gentle
-                adaptive difficulty and immediate feedback.
+                Balanced recall drills in <strong>{selectedPortion.label}</strong> ({verseCount}{" "}
+                ayah{verseCount === 1 ? "" : "s"} in scope) with gentle adaptive difficulty and
+                immediate feedback.
               </p>
             </div>
           </div>
@@ -215,18 +219,12 @@ export default function PracticeHome({
 
         <div className={m.dailyControlsRow}>
           <div className={m.dailyMetaGroup}>
-            <select
-              aria-label="Choose Surah scope for practice"
-              className={m.selectSurah}
-              value={activeChapterId}
-              onChange={(e) => onSelectChapter(Number(e.target.value))}
-            >
-              {chapters.map((ch) => (
-                <option key={ch.id} value={ch.id}>
-                  {ch.id}. {ch.nameSimple} ({ch.versesCount}v)
-                </option>
-              ))}
-            </select>
+            <QuranPortionPicker
+              portion={selectedPortion}
+              allowRange
+              onChange={onSelectPortion}
+              triggerAriaLabel="Choose Surah, Juz, or ayah range for practice"
+            />
 
             <div className={m.countGroup} role="group" aria-label="Number of questions">
               {([5, 10, 15] as const).map((cnt) => (

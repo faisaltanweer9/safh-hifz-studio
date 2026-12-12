@@ -22,7 +22,13 @@ import {
 } from "lucide-react";
 
 import ContextualRecallGrading from "@/components/hifz/ContextualRecallGrading";
+import QuranPortionPicker from "@/components/hifz/QuranPortionPicker";
 import { getLocalDateKey, QURAN_SURAH_META } from "@/lib/hifz-analytics";
+import {
+  buildPortionFromJuz,
+  buildPortionFromSurah,
+  type SharedQuranPortion,
+} from "@/lib/hifz-portion";
 import type { HifzChapterPayload, HifzVerseItem } from "@/lib/hifz-data";
 import {
   didModeProvideAssistance,
@@ -44,6 +50,7 @@ import {
   buildContinuousPortionSelection,
   buildRevisionSessionTargets,
   computeRevisionOverviewCounts,
+  DEFAULT_REVISION_PREFERENCES,
   getJuzVerseSegments,
   getRecommendedPortionsFromLogs,
   loadPortionRevisionLogs,
@@ -65,7 +72,10 @@ interface RevisionWorkspaceProps {
   inventory: MemorisationInventoryState;
   targetedTasks: TargetedPracticeTask[];
   activeChapterId: number;
+  selectedPortion?: SharedQuranPortion;
   initialTab?: RevisionTab | null;
+  onSelectPortion?: (portion: SharedQuranPortion) => void;
+  onRecordRevisedVerses?: (verseKeys: string[]) => void;
   onUpdateInventory: (next: MemorisationInventoryState) => void;
   onRateVerse: (verseKey: string, rating: ReviewRating, options?: Sm2ReviewOptions) => void;
   onCompleteRevisionBatch: (eventId: string, reviewedCount: number, summaryLabel: string) => void;
@@ -126,43 +136,35 @@ export default function RevisionWorkspace({
   inventory,
   targetedTasks,
   activeChapterId,
+  selectedPortion,
   initialTab = null,
+  onSelectPortion,
+  onRecordRevisedVerses,
   onUpdateInventory,
   onRateVerse,
   onCompleteRevisionBatch,
   onOpenHifzStudio,
   onNotice,
 }: RevisionWorkspaceProps) {
-  const [activeTab, setActiveTab] = useState<RevisionTab>(() => {
-    if (typeof window !== "undefined") {
-      const p = new URLSearchParams(window.location.search).get("tab");
-      if (
-        p === "due" ||
-        p === "sabqi" ||
-        p === "manzil" ||
-        p === "weak" ||
-        p === "mistake-recovery" ||
-        p === "custom" ||
-        p === "inventory"
-      ) {
-        return p;
-      }
-    }
-    return initialTab ?? "due";
-  });
-  const [revPrefs, setRevPrefs] = useState<RevisionPreferences>(() => loadRevisionPreferences());
+  // Deterministic initial state on SSR and CSR to prevent React hydration mismatch (#418)
+  const [activeTab, setActiveTab] = useState<RevisionTab>(initialTab ?? "due");
+  const [revPrefs, setRevPrefs] = useState<RevisionPreferences>(DEFAULT_REVISION_PREFERENCES);
   const [studioPrefs, setStudioPrefs] = useState<StudioPrefsLite>({
     scriptVariant: "uthmani",
     arabicFontRem: 2.15,
     translationFontRem: 1.0,
   });
 
-  // Custom range selection state
-  const [customKind, setCustomKind] = useState<"surah" | "juz">("surah");
-  const [customChapterId, setCustomChapterId] = useState<number>(activeChapterId || 1);
-  const [customStartVerse, setCustomStartVerse] = useState<number>(1);
-  const [customEndVerse, setCustomEndVerse] = useState<number>(10);
-  const [customJuz, setCustomJuz] = useState<number>(30);
+  // Custom range selection state synced cleanly with shared Quran portion
+  const [customKind, setCustomKind] = useState<"surah" | "juz">(selectedPortion?.kind ?? "surah");
+  const [customChapterId, setCustomChapterId] = useState<number>(
+    selectedPortion?.chapterId ?? (activeChapterId || 1),
+  );
+  const [customStartVerse, setCustomStartVerse] = useState<number>(selectedPortion?.startVerse ?? 1);
+  const [customEndVerse, setCustomEndVerse] = useState<number>(
+    selectedPortion?.endVerse ?? (QURAN_SURAH_META[(activeChapterId || 1) - 1]?.versesCount ?? 7),
+  );
+  const [customJuz, setCustomJuz] = useState<number>(selectedPortion?.juzNumber ?? 30);
   const [portionLogs, setPortionLogs] = useState<PortionRevisionAssessmentRecord[]>([]);
 
   useEffect(() => {
@@ -464,6 +466,18 @@ export default function RevisionWorkspace({
         assisted: true,
         recallLevel: continuousSession.recallMode,
       });
+    }
+
+    if (continuousSession.selection.verseCount > 0) {
+      const coveredKeys: string[] = [];
+      for (
+        let v = continuousSession.selection.startVerse;
+        v <= continuousSession.selection.endVerse;
+        v += 1
+      ) {
+        coveredKeys.push(`${continuousSession.selection.chapterId}:${v}`);
+      }
+      onRecordRevisedVerses?.(coveredKeys);
     }
 
     const qualifiesForOasis =
@@ -1518,81 +1532,26 @@ export default function RevisionWorkspace({
               </div>
 
               {activeTab === "custom" ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <div className={r.controlRow}>
-                    <button
-                      type="button"
-                      onClick={() => setCustomKind("surah")}
-                      className={`${r.secondaryBtn} ${
-                        customKind === "surah" ? r.secondaryBtnActive : ""
-                      }`}
-                    >
-                      By Surah &amp; Ayah Range
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCustomKind("juz")}
-                      className={`${r.secondaryBtn} ${
-                        customKind === "juz" ? r.secondaryBtnActive : ""
-                      }`}
-                    >
-                      By Juz (1–30)
-                    </button>
+                    <QuranPortionPicker
+                      portion={
+                        customKind === "juz"
+                          ? buildPortionFromJuz(customJuz, customChapterId)
+                          : buildPortionFromSurah(customChapterId, customStartVerse, customEndVerse)
+                      }
+                      allowRange
+                      onChange={(next) => {
+                        setCustomKind(next.kind);
+                        setCustomChapterId(next.chapterId);
+                        setCustomStartVerse(next.startVerse);
+                        setCustomEndVerse(next.endVerse);
+                        if (next.juzNumber) setCustomJuz(next.juzNumber);
+                        onSelectPortion?.(next);
+                      }}
+                      triggerAriaLabel="Choose Surah, Juz, or ayah range for revision"
+                    />
                   </div>
-
-                  {customKind === "surah" ? (
-                    <div className={r.controlRow}>
-                      <select
-                        aria-label="Custom Surah selection"
-                        value={customChapterId}
-                        onChange={(e) => setCustomChapterId(Number(e.target.value))}
-                        className={r.selectInput}
-                      >
-                        {QURAN_SURAH_META.map((surah) => (
-                          <option key={surah.id} value={surah.id}>
-                            {surah.id}. {surah.nameSimple} ({surah.versesCount} ayahs)
-                          </option>
-                        ))}
-                      </select>
-                      <label className={r.mutedCopy}>
-                        Start{" "}
-                        <input
-                          type="number"
-                          min={1}
-                          max={QURAN_SURAH_META[customChapterId - 1]?.versesCount ?? 286}
-                          value={customStartVerse}
-                          onChange={(e) => setCustomStartVerse(Number(e.target.value) || 1)}
-                          className={r.numInput}
-                        />
-                      </label>
-                      <label className={r.mutedCopy}>
-                        End{" "}
-                        <input
-                          type="number"
-                          min={1}
-                          max={QURAN_SURAH_META[customChapterId - 1]?.versesCount ?? 286}
-                          value={customEndVerse}
-                          onChange={(e) => setCustomEndVerse(Number(e.target.value) || 1)}
-                          className={r.numInput}
-                        />
-                      </label>
-                    </div>
-                  ) : (
-                    <div className={r.controlRow}>
-                      <select
-                        aria-label="Custom Juz selection"
-                        value={customJuz}
-                        onChange={(e) => setCustomJuz(Number(e.target.value))}
-                        className={r.selectInput}
-                      >
-                        {JUZ_SUMMARY_RANGES.map(([rangeLabel, title], idx) => (
-                          <option key={idx + 1} value={idx + 1}>
-                            Juz {idx + 1} · {title} ({rangeLabel})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
                 </div>
               ) : null}
 

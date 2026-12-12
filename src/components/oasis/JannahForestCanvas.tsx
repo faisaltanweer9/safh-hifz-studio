@@ -146,8 +146,15 @@ export default function JannahForestCanvas({
 
     syncCanvasDimensions();
 
+    let resizeRafId: number | null = null;
     const resizeObserver = new ResizeObserver(() => {
-      syncCanvasDimensions();
+      if (resizeRafId !== null) {
+        window.cancelAnimationFrame(resizeRafId);
+      }
+      resizeRafId = window.requestAnimationFrame(() => {
+        resizeRafId = null;
+        syncCanvasDimensions();
+      });
     });
     resizeObserver.observe(container);
 
@@ -297,6 +304,9 @@ export default function JannahForestCanvas({
     motionQuery.addEventListener("change", handleMotionChange);
 
     return () => {
+      if (resizeRafId !== null) {
+        window.cancelAnimationFrame(resizeRafId);
+      }
       resizeObserver.disconnect();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       motionQuery.removeEventListener("change", handleMotionChange);

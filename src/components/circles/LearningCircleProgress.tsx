@@ -7,11 +7,12 @@ import {
   LEARNING_OBJECTIVE_LABELS,
   type AuthorizedCircleView,
 } from "@/lib/circles/types";
+import { parseCircleGoalPortion, type SharedQuranPortion } from "@/lib/hifz-portion";
 import c from "./Circles.module.css";
 
 interface LearningCircleProgressProps {
   circle: AuthorizedCircleView;
-  onOpenHifzStudio: () => void;
+  onOpenHifzStudio: (portion?: SharedQuranPortion | null) => void;
   onOpenEncourage: () => void;
   onToggleShareProgress: (share: boolean) => Promise<void>;
   isBusy: boolean;
@@ -24,8 +25,7 @@ export default function LearningCircleProgress({
   onToggleShareProgress,
   isBusy,
 }: LearningCircleProgressProps) {
-  const sharedMembers = circle.members.filter((m) => m.shareProgress);
-  const privateCount = circle.members.length - sharedMembers.length;
+  const goalPortion = parseCircleGoalPortion(circle.goalLabel, { type: circle.type });
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -50,10 +50,14 @@ export default function LearningCircleProgress({
             <button
               type="button"
               className={c.primaryBtn}
-              onClick={onOpenHifzStudio}
+              onClick={() => onOpenHifzStudio(goalPortion)}
             >
               <BookOpen size={15} />
-              <span>Practice in Hifz Studio</span>
+              <span>
+                {goalPortion
+                  ? `Study ${goalPortion.label}`
+                  : "Practice in Hifz Studio"}
+              </span>
             </button>
           </div>
         </div>
@@ -69,19 +73,20 @@ export default function LearningCircleProgress({
           </div>
           <div className={c.summaryTile}>
             <span className={c.summaryValue}>{circle.stats.sharedActiveWeekCount}</span>
-            <span className={c.summaryLabel}>Shared Active This Week</span>
+            <span className={c.summaryLabel}>Shared Active (Last 7 Days)</span>
           </div>
         </div>
 
         <p className={c.metaText}>
-          Participation updates appear only when a member opts in. Members who prefer privacy still
-          belong equally to the circle.
+          Updates appear only when a member explicitly opts in (off by default). Per-ayah mistakes,
+          private notes, and unrelated personal learning history always remain local to each
+          member&apos;s device.
         </p>
       </section>
 
-      <section className={c.panel} aria-label="Opted-in shared participation">
+      <section className={c.panel} aria-label="Member participation status">
         <div className={c.panelHeader}>
-          <h3 className={c.panelTitle}>Shared Consistency</h3>
+          <h3 className={c.panelTitle}>Member Participation (Last 7 Days)</h3>
           <button
             type="button"
             className={c.ghostBtn}
@@ -89,58 +94,56 @@ export default function LearningCircleProgress({
             onClick={() => void onToggleShareProgress(!circle.myShareProgress)}
           >
             {circle.myShareProgress
-              ? "Pause sharing my status"
-              : "Share my daily completion status"}
+              ? "Stop sharing my status"
+              : "Share my daily status"}
           </button>
         </div>
 
-        {sharedMembers.length === 0 ? (
-          <p className={c.metaText}>
-            No one is currently sharing daily status in this circle. You can still encourage one
-            another whenever you wish.
-          </p>
-        ) : (
-          <div className={c.memberList}>
-            {sharedMembers.map((member) => {
-              const snap = member.sharedSnapshot;
-              return (
-                <div key={member.memberHandle} className={c.memberRow}>
-                  <div className={c.memberIdentity}>
-                    <span className={c.avatarInitials} aria-hidden="true">
-                      {member.initials}
-                    </span>
-                    <div>
-                      <div style={{ fontWeight: 500, color: "var(--text-primary)" }}>
-                        {member.isMe ? `${member.displayName} (You)` : member.displayName}
-                      </div>
-                      <div className={c.metaText}>
-                        {snap
-                          ? `${snap.focusAreaLabel} · ${snap.completedDaysThisWeek} active days this week`
-                          : "Opted in · Waiting for today's study update"}
-                      </div>
+        <div className={c.memberList}>
+          {circle.members.map((member) => {
+            const snap = member.shareProgress ? member.sharedSnapshot : null;
+            return (
+              <div key={member.memberHandle} className={c.memberRow}>
+                <div className={c.memberIdentity}>
+                  <span className={c.avatarInitials} aria-hidden="true">
+                    {member.initials}
+                  </span>
+                  <div>
+                    <div style={{ fontWeight: 500, color: "var(--text-primary)" }}>
+                      {member.isMe ? `${member.displayName} (You)` : member.displayName}
+                    </div>
+                    <div className={c.metaText}>
+                      {!member.shareProgress
+                        ? "Participation privacy enabled · Status hidden"
+                        : snap
+                          ? `${snap.focusAreaLabel} · ${snap.completedDaysThisWeek}/7 days active (last 7 days)`
+                          : "Opted in · Syncing after next study activity"}
                     </div>
                   </div>
+                </div>
+                {!member.shareProgress ? (
+                  <span className={c.badgePill}>
+                    <Lock size={12} />
+                    <span>Not shared</span>
+                  </span>
+                ) : (
                   <span
                     className={`${c.badgePill} ${snap?.qualifiedToday ? c.badgePillSuccess : ""}`}
                   >
                     <Sparkles size={12} />
-                    <span>{snap?.qualifiedToday ? "Engaged today" : "Steady"}</span>
+                    <span>
+                      {snap?.qualifiedToday
+                        ? "Engaged today"
+                        : snap
+                          ? "No activity today"
+                          : "Waiting"}
+                    </span>
                   </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {privateCount > 0 ? (
-          <div className={c.metaText} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <Lock size={13} />
-            <span>
-              {privateCount} {privateCount === 1 ? "member has" : "members have"} chosen private
-              participation.
-            </span>
-          </div>
-        ) : null}
+                )}
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       <section className={c.panel} aria-label="Circle encouragements">

@@ -297,5 +297,48 @@ describe("Volume 05 Today & Personal Progress", () => {
       revisedChapters: new Set([67]),
     });
     expect(afterMatching.items.find((i) => i.category === "sabqi")?.status).toBe("completed");
+
+    // Verse-range scoped portion (e.g. 78:1-5) must require matching verses inside range
+    const scopedPlan = buildAdaptiveDailyPlan({
+      date: "2026-12-10",
+      profile: "active-hifz",
+      budgetMinutes: 15,
+      activeChapterId: 78,
+      reviews: {},
+      portionLogs: [
+        {
+          id: "p-range-1",
+          portionKey: "surah:78:1-5",
+          portionLabel: "78. An-Naba (1–5)",
+          chapterId: 78,
+          startVerse: 1,
+          endVerse: 5,
+          verseCount: 5,
+          recallMode: "blindfold",
+          assisted: false,
+          selfAssessment: "hard",
+          mistakeVerseKeys: [],
+          reviewedAt: "2026-12-09T10:00:00Z",
+          recommendedNextReviewAt: "2026-12-10T09:00:00Z",
+          recommendedDays: 1,
+        },
+      ],
+      nowMs: DAY_1.getTime(),
+    });
+    const afterOutsideRange = applyActivityToDailyPlan(scopedPlan, {
+      date: "2026-12-10",
+      todayCategories: new Set(["revision"]),
+      revisedChapters: new Set([78]),
+      revisedVerseKeys: new Set(["78:25"]),
+    });
+    expect(afterOutsideRange.items.find((i) => i.category === "manzil")?.status).toBe("pending");
+
+    const afterInsideRange = applyActivityToDailyPlan(scopedPlan, {
+      date: "2026-12-10",
+      todayCategories: new Set(["revision"]),
+      revisedChapters: new Set([78]),
+      revisedVerseKeys: new Set(["78:3"]),
+    });
+    expect(afterInsideRange.items.find((i) => i.category === "manzil")?.status).toBe("completed");
   });
 });

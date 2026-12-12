@@ -1,6 +1,7 @@
 import { QURAN_SURAH_META } from "@/lib/hifz-analytics";
 import type { VerseReviewRecord } from "@/lib/hifz-engine";
 import type { PracticeSkillSelection } from "@/lib/hifz-exam";
+import { doesVerseMatchScope } from "@/lib/hifz-portion";
 import {
   getRecommendedPortionsFromLogs,
   type PortionRevisionAssessmentRecord,
@@ -21,6 +22,7 @@ export interface DailyPlanItem {
   targetRoute: "/" | "/hifz" | "/revision" | "/exam";
   targetChapterId: number;
   targetVerseNumber?: number;
+  targetEndVerseNumber?: number;
   examSkill?: PracticeSkillSelection;
 }
 
@@ -160,6 +162,7 @@ export function buildAdaptiveDailyPlan(input: {
         targetRoute: "/revision",
         targetChapterId: topPortion.chapterId,
         targetVerseNumber: topPortion.startVerse,
+        targetEndVerseNumber: topPortion.endVerse,
       });
       allocated += mins;
     } else if (manzilRecords.length >= 3) {
@@ -305,16 +308,42 @@ export function applyActivityToDailyPlan(
     studiedChapters?: Set<number>;
     revisedChapters?: Set<number>;
     examChapters?: Set<number>;
+    studiedVerseKeys?: Set<string>;
+    revisedVerseKeys?: Set<string>;
+    examVerseKeys?: Set<string>;
   },
 ): DailyPlanState {
   if (plan.date !== input.date) return plan;
+
+  const hasMatchingVerse = (
+    keys: Set<string> | undefined,
+    item: DailyPlanItem,
+  ): boolean | null => {
+    if (!keys || keys.size === 0) return null;
+    for (const vKey of keys) {
+      if (
+        doesVerseMatchScope(
+          vKey,
+          item.targetChapterId,
+          item.targetEndVerseNumber !== undefined ? item.targetVerseNumber : undefined,
+          item.targetEndVerseNumber,
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
 
   let changed = false;
   const nextItems = plan.items.map((item) => {
     if (item.status !== "pending") return item;
     let matched = false;
     if (item.category === "sabaq") {
-      if (input.studiedChapters) {
+      const verseMatch = hasMatchingVerse(input.studiedVerseKeys, item);
+      if (verseMatch !== null) {
+        matched = verseMatch;
+      } else if (input.studiedChapters) {
         matched =
           input.studiedChapters.has(item.targetChapterId) &&
           (input.todayCategories.has("hifz") || input.studiedChapters.size > 0);
@@ -322,22 +351,34 @@ export function applyActivityToDailyPlan(
         matched = input.todayCategories.has("hifz");
       }
     } else if (item.category === "sabqi" || item.category === "manzil") {
-      if (input.revisedChapters) {
+      const verseMatch = hasMatchingVerse(input.revisedVerseKeys, item);
+      if (verseMatch !== null) {
+        matched = verseMatch;
+      } else if (input.revisedChapters) {
         matched = input.revisedChapters.has(item.targetChapterId);
       } else {
         matched = input.todayCategories.has("revision") || Boolean(input.ratedDueOrRecentToday);
       }
     } else if (item.category === "memory-lab") {
-      const hasExam = input.todayCategories.has("exam");
-      matched = input.examChapters && input.examChapters.size > 0
-        ? hasExam && input.examChapters.has(item.targetChapterId)
-        : hasExam;
+      const verseMatch = hasMatchingVerse(input.examVerseKeys, item);
+      if (verseMatch !== null) {
+        matched = verseMatch;
+      } else {
+        const hasExam = input.todayCategories.has("exam");
+        matched =
+          input.examChapters && input.examChapters.size > 0
+            ? hasExam && input.examChapters.has(item.targetChapterId)
+            : hasExam;
+      }
     } else if (
       item.category === "reading-listening" &&
       (input.todayCategories.has("listen_ayah") ||
         input.todayCategories.has("listen_duration") ||
         input.todayCategories.has("hadith") ||
-        (input.studiedChapters ? input.studiedChapters.has(item.targetChapterId) : input.todayCategories.has("hifz")))
+        (hasMatchingVerse(input.studiedVerseKeys, item) ?? false) ||
+        (input.studiedChapters
+          ? input.studiedChapters.has(item.targetChapterId)
+          : input.todayCategories.has("hifz")))
     ) {
       matched = true;
     }

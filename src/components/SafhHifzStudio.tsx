@@ -57,6 +57,11 @@ import type {
   HifzWordItem,
   TafsirPayload,
 } from "@/lib/hifz-data";
+import {
+  buildPortionFromSurah,
+  LAST_VIEWED_STORAGE_KEY,
+  type SharedQuranPortion,
+} from "@/lib/hifz-portion";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 
 import ContextualRecallGrading from "./hifz/ContextualRecallGrading";
@@ -66,13 +71,17 @@ import KnowledgeInspector, {
   type InspectorTab,
   type LocalVerseNote,
 } from "./hifz/KnowledgeInspector";
+import QuranPortionPicker from "./hifz/QuranPortionPicker";
 import s from "./hifz/HifzStudio.module.css";
 import type legacyStyles from "./starter-shell.module.css";
 
 interface SafhHifzStudioProps {
   activeChapterId: number;
+  selectedPortion?: SharedQuranPortion;
   initialVerseNumber?: number | null;
   onSelectChapter: (chapterId: number) => void;
+  onSelectPortion?: (portion: SharedQuranPortion) => void;
+  onRecordStudiedVerse?: (verseKey: string) => void;
   reviews: Record<string, VerseReviewRecord>;
   onRateVerse: (
     verseKey: string,
@@ -145,8 +154,11 @@ const createEmptyPracticeLog = (): GuidedPracticeLog => ({
 
 export default function SafhHifzStudio({
   activeChapterId,
+  selectedPortion,
   initialVerseNumber = null,
   onSelectChapter,
+  onSelectPortion,
+  onRecordStudiedVerse,
   reviews,
   onRateVerse,
   isLoggedIn,
@@ -208,7 +220,6 @@ export default function SafhHifzStudio({
   // Single audio controller state
   const [audioStatus, setAudioStatus] = useState<AudioPlaybackStatus>("idle");
   const [audioError, setAudioError] = useState<string | null>(null);
-  const [portionFilter, setPortionFilter] = useState("");
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [durationSec, setDurationSec] = useState(0);
   const [currentLoopCount, setCurrentLoopCount] = useState(1);
@@ -460,10 +471,21 @@ export default function SafhHifzStudio({
     }
   }, [activeChapterId]);
 
-  // Persist guided session safely so stage, track, range & progress survive reload
+  // Persist guided session ONLY when an active guided session exists for this chapter,
+  // so browsing or opening a Circle/portion in another Surah never overwrites an unfinished session.
   useEffect(() => {
     if (!prefsLoadedRef.current) return;
+    if (!guidedRunning && !guidedCompleted) {
+      return;
+    }
     try {
+      const existingRaw = localStorage.getItem(GUIDED_SESSION_KEY);
+      if (existingRaw && !guidedRunning && guidedCompleted) {
+        const existingParsed = JSON.parse(existingRaw) as { chapterId?: number; guidedRunning?: boolean };
+        if (existingParsed.guidedRunning && existingParsed.chapterId && existingParsed.chapterId !== activeChapterId) {
+          return;
+        }
+      }
       localStorage.setItem(
         GUIDED_SESSION_KEY,
         JSON.stringify({
@@ -627,7 +649,51 @@ export default function SafhHifzStudio({
     }
   }, [activeVerse?.verseKey, recallLevel, lastRated, revealedKeys]);
 
-  // Record study position strictly upon genuine verse interaction (never on passive navigation)
+  const effectivePortion = useMemo<SharedQuranPortion>(
+    () =>
+      selectedPortion && selectedPortion.chapterId === activeChapterId
+        ? selectedPortion
+        : buildPortionFromSurah(activeChapterId),
+    [selectedPortion, activeChapterId],
+  );
+
+  // Sync portion boundaries cleanly into studio audio/guided bounds when portion changes
+  useEffect(() => {
+    if (!selectedPortion || selectedPortion.chapterId !== activeChapterId) return;
+    setRangeStart(selectedPortion.startVerse);
+    setRangeEnd(selectedPortion.endVerse);
+  }, [
+    selectedPortion,
+    selectedPortion?.chapterId,
+    selectedPortion?.startVerse,
+    selectedPortion?.endVerse,
+    activeChapterId,
+  ]);
+
+  // Persist last viewed position cleanly without fabricating studied learning progress
+  const persistLastViewedAt = useCallback(
+    (verseIdx: number) => {
+      const verse = verses[verseIdx];
+      const chapterTitle = hifzData?.chapter?.nameSimple;
+      if (!prefsLoadedRef.current || !verse || !chapterTitle) return;
+      try {
+        localStorage.setItem(
+          LAST_VIEWED_STORAGE_KEY,
+          JSON.stringify({
+            chapterId: activeChapterId,
+            nameSimple: chapterTitle,
+            verseNumber: verse.verseNumber,
+            updatedAt: new Date().toISOString(),
+          }),
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [activeChapterId, hifzData?.chapter?.nameSimple, verses],
+  );
+
+  // Record study position strictly upon genuine study interaction (audio, reveal, grading, tafsir, guided)
   const persistLastStudiedAt = useCallback(
     (verseIdx: number) => {
       const verse = verses[verseIdx];
@@ -651,11 +717,12 @@ export default function SafhHifzStudio({
       } catch {
         // Ignore storage errors
       }
+      onRecordStudiedVerse?.(verse.verseKey);
     },
-    [activeChapterId, hifzData?.chapter?.nameSimple, verses],
+    [activeChapterId, hifzData?.chapter?.nameSimple, verses, onRecordStudiedVerse],
   );
 
-  const selectVerseWithEngagement = useCallback(
+  const selectVerseWithNavigation = useCallback(
     (nextIndexOrUpdater: number | ((prev: number) => number)) => {
       setActiveVerseIndex((prev) => {
         const resolved =
@@ -663,11 +730,11 @@ export default function SafhHifzStudio({
             ? nextIndexOrUpdater(prev)
             : nextIndexOrUpdater;
         const clamped = Math.max(0, Math.min(Math.max(0, verses.length - 1), resolved));
-        persistLastStudiedAt(clamped);
+        persistLastViewedAt(clamped);
         return clamped;
       });
     },
-    [persistLastStudiedAt, verses.length],
+    [persistLastViewedAt, verses.length],
   );
 
   // Sync guided stages cleanly to learning state (pauses answer-revealing audio on Recall/Retain)
@@ -900,6 +967,7 @@ export default function SafhHifzStudio({
   }, [recallLevel]);
 
   const revealAll = useCallback(() => {
+    persistLastStudiedAt(activeVerseIndex);
     const next: Record<string, boolean> = {};
     const nextAssisted: Record<string, boolean> = {};
     verses.forEach((v) => {
@@ -908,7 +976,7 @@ export default function SafhHifzStudio({
     });
     setRevealedKeys(next);
     setAssistedKeys((prev) => ({ ...prev, ...nextAssisted }));
-  }, [verses]);
+  }, [activeVerseIndex, persistLastStudiedAt, verses]);
 
   // Keyboard shortcuts (desktop) without hijacking inputs
   useEffect(() => {
@@ -928,9 +996,9 @@ export default function SafhHifzStudio({
         event.preventDefault();
         togglePlayActive();
       } else if (event.key === "ArrowRight" && verses.length > 0) {
-        selectVerseWithEngagement((prev) => Math.min(verses.length - 1, prev + 1));
+        selectVerseWithNavigation((prev) => Math.min(verses.length - 1, prev + 1));
       } else if (event.key === "ArrowLeft" && verses.length > 0) {
-        selectVerseWithEngagement((prev) => Math.max(0, prev - 1));
+        selectVerseWithNavigation((prev) => Math.max(0, prev - 1));
       } else if (
         (event.key === "r" || event.key === "R") &&
         activeVerse &&
@@ -944,7 +1012,7 @@ export default function SafhHifzStudio({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [verses.length, activeVerse, recallLevel, togglePlayActive, toggleRevealVerse, selectVerseWithEngagement]);
+  }, [verses.length, activeVerse, recallLevel, togglePlayActive, toggleRevealVerse, selectVerseWithNavigation]);
 
   const handleTimeUpdate = () => {
     if (!audioRef.current) return;
@@ -1394,38 +1462,23 @@ export default function SafhHifzStudio({
               </div>
 
               <div className={s.headerControls}>
-                <input
-                  type="search"
-                  value={portionFilter}
-                  onChange={(e) => setPortionFilter(e.target.value)}
-                  placeholder="Filter Surah or #..."
-                  aria-label="Filter Surahs by name or number"
-                  className={s.selectCompact}
-                  style={{ width: 138 }}
+                <QuranPortionPicker
+                  portion={effectivePortion}
+                  allowRange
+                  align="right"
+                  onChange={(nextPortion) => {
+                    pendingResumeVerseRef.current = nextPortion.startVerse;
+                    setRangeStart(nextPortion.startVerse);
+                    setRangeEnd(nextPortion.endVerse);
+                    onSelectPortion?.(nextPortion);
+                    if (nextPortion.chapterId === activeChapterId) {
+                      setActiveVerseIndex(Math.max(0, nextPortion.startVerse - 1));
+                      pendingResumeVerseRef.current = null;
+                    } else {
+                      onSelectChapter(nextPortion.chapterId);
+                    }
+                  }}
                 />
-                <select
-                  aria-label="Choose any of 114 Surahs"
-                  className={s.selectCompact}
-                  value={activeChapterId}
-                  onChange={(e) => onSelectChapter(Number(e.target.value))}
-                >
-                  {(portionFilter.trim()
-                    ? chapters.filter((ch) => {
-                        const q = portionFilter.trim().toLowerCase();
-                        return (
-                          String(ch.id) === q ||
-                          ch.nameSimple.toLowerCase().includes(q) ||
-                          ch.translatedName.toLowerCase().includes(q) ||
-                          ch.id === activeChapterId
-                        );
-                      })
-                    : chapters
-                  ).map((ch) => (
-                    <option key={ch.id} value={ch.id}>
-                      {ch.id}. {ch.nameSimple} ({ch.versesCount}v)
-                    </option>
-                  ))}
-                </select>
 
                 {studioMode === "adaptive" ? (
                   <button
@@ -1459,6 +1512,15 @@ export default function SafhHifzStudio({
                       setStudioMode("adaptive");
                       setGuidedRunning(false);
                       setGuidedCompleted(false);
+                      try {
+                        const raw = localStorage.getItem(GUIDED_SESSION_KEY);
+                        const parsed = raw ? (JSON.parse(raw) as { chapterId?: number }) : null;
+                        if (parsed?.chapterId === activeChapterId) {
+                          localStorage.removeItem(GUIDED_SESSION_KEY);
+                        }
+                      } catch {
+                        // Ignore
+                      }
                     }}
                     className={s.secondaryBtn}
                   >
@@ -1528,7 +1590,7 @@ export default function SafhHifzStudio({
                       <button
                         type="button"
                         disabled={activeVerseIndex <= 0}
-                        onClick={() => selectVerseWithEngagement((prev) => Math.max(0, prev - 1))}
+                        onClick={() => selectVerseWithNavigation((prev) => Math.max(0, prev - 1))}
                         className={s.stepperBtn}
                         aria-label="Previous ayah"
                       >
@@ -1541,7 +1603,7 @@ export default function SafhHifzStudio({
                         type="button"
                         disabled={activeVerseIndex >= verses.length - 1}
                         onClick={() =>
-                          selectVerseWithEngagement((prev) => Math.min(verses.length - 1, prev + 1))
+                          selectVerseWithNavigation((prev) => Math.min(verses.length - 1, prev + 1))
                         }
                         className={s.stepperBtn}
                         aria-label="Next ayah"
@@ -1938,7 +2000,7 @@ export default function SafhHifzStudio({
                 return (
                   <article
                     key={verse.verseKey}
-                    onClick={() => selectVerseWithEngagement(actualIndex)}
+                    onClick={() => selectVerseWithNavigation(actualIndex)}
                     className={`${s.ayahEditorial} ${
                       viewMode === "list" ? s.ayahEditorialListItem : ""
                     }`}
@@ -2122,7 +2184,9 @@ export default function SafhHifzStudio({
                       </p>
                     ) : (
                       <>
-                        {inspectedWord?.verseKey === verse.verseKey && !inspectorOpen ? (
+                        {inspectedWord &&
+                        inspectedWord.verseKey === verse.verseKey &&
+                        !inspectorOpen ? (
                           <div className={s.wbwInlineNote}>
                             <span>
                               <strong>{inspectedWord.word.translation || "Word insight"}</strong>
@@ -2217,7 +2281,9 @@ export default function SafhHifzStudio({
               scriptVariant={scriptVariant}
               isRecallHidden={activeIsMaskedAndHidden}
               inspectedWord={
-                inspectedWord?.verseKey === activeVerse?.verseKey ? inspectedWord.word : null
+                inspectedWord && activeVerse && inspectedWord.verseKey === activeVerse.verseKey
+                  ? inspectedWord.word
+                  : null
               }
               tafsir={activeVerse ? tafsirCache[activeVerse.verseKey] : undefined}
               isTafsirLoading={Boolean(activeVerse && tafsirLoadingKey === activeVerse.verseKey)}
@@ -2245,7 +2311,7 @@ export default function SafhHifzStudio({
 
       {/* Persistent Single Audio Dock */}
       <HifzAudioDock
-        chapterName={hifzData?.chapter.nameSimple ?? "Al-Mulk"}
+        chapterName={hifzData?.chapter.nameSimple ?? "Al-Fatihah"}
         verseKey={activeVerse?.verseKey ?? `${activeChapterId}:1`}
         reciterId={reciterId}
         reciterShortName={activeReciterShort}
@@ -2265,9 +2331,9 @@ export default function SafhHifzStudio({
         isQuietCanvas={isQuietCanvas}
         onTogglePlay={togglePlayActive}
         onRetryAudio={() => playVerseAtIndex(activeVerseIndex, false)}
-        onPrevAyah={() => selectVerseWithEngagement((prev) => Math.max(0, prev - 1))}
+        onPrevAyah={() => selectVerseWithNavigation((prev) => Math.max(0, prev - 1))}
         onNextAyah={() =>
-          selectVerseWithEngagement((prev) => Math.min(verses.length - 1, prev + 1))
+          selectVerseWithNavigation((prev) => Math.min(verses.length - 1, prev + 1))
         }
         onSeek={(sec) => {
           if (audioRef.current) {

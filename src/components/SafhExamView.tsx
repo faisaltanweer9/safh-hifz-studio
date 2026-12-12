@@ -14,6 +14,10 @@ import useSWR from "swr";
 import type { ChapterSummary, HifzChapterPayload } from "@/lib/hifz-data";
 import type { VerseReviewRecord, ScriptVariant } from "@/lib/hifz-engine";
 import {
+  buildPortionFromSurah,
+  type SharedQuranPortion,
+} from "@/lib/hifz-portion";
+import {
   type AdaptiveDifficultyState,
   type ExerciseAttemptRecord,
   type ExerciseOutcome,
@@ -56,8 +60,11 @@ interface BrowserSpeechRecognition {
 
 interface SafhExamViewProps {
   activeChapterId: number;
+  selectedPortion?: SharedQuranPortion;
   initialSkill?: PracticeSkillSelection | null;
   onSelectChapter: (chapterId: number) => void;
+  onSelectPortion?: (portion: SharedQuranPortion) => void;
+  onRecordExamVerses?: (verseKeys: string[]) => void;
   reviews?: Record<string, VerseReviewRecord>;
   treesPlanted: number;
   totalDrops: number;
@@ -126,8 +133,11 @@ function createLabSessionId(): string {
 
 export function SafhExamView({
   activeChapterId,
+  selectedPortion,
   initialSkill = null,
   onSelectChapter,
+  onSelectPortion,
+  onRecordExamVerses,
   reviews = {},
   onAddDrops,
   onRecordExamConsistency,
@@ -200,7 +210,22 @@ export function SafhExamView({
   );
 
   const chapters = useMemo(() => chaptersData?.chapters ?? [], [chaptersData?.chapters]);
-  const verses = useMemo(() => hifzData?.verses ?? [], [hifzData?.verses]);
+  const allChapterVerses = useMemo(() => hifzData?.verses ?? [], [hifzData?.verses]);
+  const effectivePortion = useMemo<SharedQuranPortion>(
+    () =>
+      selectedPortion && selectedPortion.chapterId === activeChapterId
+        ? selectedPortion
+        : buildPortionFromSurah(activeChapterId),
+    [selectedPortion, activeChapterId],
+  );
+  const verses = useMemo(() => {
+    const sliced = allChapterVerses.filter(
+      (v) =>
+        v.verseNumber >= effectivePortion.startVerse &&
+        v.verseNumber <= effectivePortion.endVerse,
+    );
+    return sliced.length >= 2 || allChapterVerses.length === 0 ? sliced : allChapterVerses;
+  }, [allChapterVerses, effectivePortion.startVerse, effectivePortion.endVerse]);
   const currentChapter = useMemo(
     () => chapters.find((ch) => ch.id === activeChapterId) ?? hifzData?.chapter,
     [chapters, activeChapterId, hifzData?.chapter],
@@ -504,6 +529,7 @@ export function SafhExamView({
       const nextAttempts = appendExerciseAttempt(attempts, record);
       setAttempts(nextAttempts);
       writeJsonStorage(ATTEMPTS_STORAGE_KEY, nextAttempts);
+      onRecordExamVerses?.(question.verseKeys);
 
       // Update adaptive difficulty
       const nextDiff = updateAdaptiveDifficulty(
@@ -564,6 +590,7 @@ export function SafhExamView({
       usedAudioHint,
       voiceShowTarget,
       onExamAccuracyChange,
+      onRecordExamVerses,
       currentIndex,
     ],
   );
@@ -834,6 +861,7 @@ export function SafhExamView({
       <PracticeHome
         chapters={chapters}
         activeChapterId={activeChapterId}
+        selectedPortion={effectivePortion}
         currentChapter={currentChapter}
         verses={verses}
         questionCount={questionCount}
@@ -842,7 +870,12 @@ export function SafhExamView({
         hasMutashabihatInScope={hasMutashabihatInScope}
         isLoadingChapter={isLoadingChapter}
         hasLoadError={Boolean(hifzError && !verses.length)}
-        onSelectChapter={onSelectChapter}
+        onSelectPortion={(nextPortion) => {
+          onSelectPortion?.(nextPortion);
+          if (nextPortion.chapterId !== activeChapterId) {
+            onSelectChapter(nextPortion.chapterId);
+          }
+        }}
         onChangeQuestionCount={setQuestionCount}
         onRetryLoad={() => retryChapterLoad()}
         onStartSession={startSession}

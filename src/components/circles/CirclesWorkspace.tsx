@@ -24,6 +24,7 @@ import type {
   PublicInvitePreview,
   SharedProgressSnapshot,
 } from "@/lib/circles/types";
+import type { SharedQuranPortion } from "@/lib/hifz-portion";
 import CircleMembers from "./CircleMembers";
 import CircleSettings from "./CircleSettings";
 import c from "./Circles.module.css";
@@ -75,7 +76,7 @@ interface CirclesWorkspaceProps {
     oasisAwardEligible: boolean;
   }>;
   onOpenJuzInStudio: (startChapterId: number, juzNumber: number) => void;
-  onOpenHifzStudio: () => void;
+  onOpenHifzStudio: (portion?: SharedQuranPortion | null) => void;
   onNotice: (message: string, type?: "success" | "error") => void;
 }
 
@@ -128,41 +129,9 @@ export default function CirclesWorkspace({
     setDetailTab("overview");
   }, [selectedCircleId]);
 
-  // Keep shared learning status synced strictly when opted in
-  const activeCircleId = activeCircle?.id;
-  const activeCircleType = activeCircle?.type;
-  const activeShareProgress = activeCircle?.myShareProgress;
-  const activeSnapshotDate = mySharedSnapshot.dateKey;
-  const activeQualifiedToday = mySharedSnapshot.qualifiedToday;
-  const activeDaysWeek = mySharedSnapshot.completedDaysThisWeek;
-  const activeFocusLabel = mySharedSnapshot.focusAreaLabel;
-
-  useEffect(() => {
-    if (!activeCircleId || activeCircleType !== "learning" || !activeShareProgress) {
-      return;
-    }
-    void onMutateCircle(activeCircleId, {
-      action: "sync-my-progress",
-      snapshot: {
-        dateKey: activeSnapshotDate,
-        qualifiedToday: activeQualifiedToday,
-        completedDaysThisWeek: activeDaysWeek,
-        focusAreaLabel: activeFocusLabel,
-        updatedAt: new Date().toISOString(),
-      },
-    }).catch(() => {
-      // Quiet background sync error should not block reading
-    });
-  }, [
-    activeCircleId,
-    activeCircleType,
-    activeShareProgress,
-    activeSnapshotDate,
-    activeQualifiedToday,
-    activeDaysWeek,
-    activeFocusLabel,
-    onMutateCircle,
-  ]);
+  // Global deduplicated background sync runs in StarterShell for all opted-in circles;
+  // keeping prop reference preserves component compatibility.
+  void mySharedSnapshot;
 
   const handleCopyInviteLink = useCallback(
     async (circle: AuthorizedCircleView) => {

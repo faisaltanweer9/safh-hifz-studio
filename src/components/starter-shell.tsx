@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 
 import { starterConfig } from "../../starter.config";
@@ -23,6 +23,10 @@ import SafhOasisView from "@/components/SafhOasisView";
 import TodayView from "@/components/today/TodayView";
 import type { UnfinishedSessionSummary } from "@/components/today/ResumeLearning";
 import {
+  buildCircleSyncSignature,
+  countLastSevenActiveDays,
+} from "@/lib/circles/progress-sync";
+import {
   type AuthorizedCircleView,
   type CirclePersistenceMode,
   type CircleType,
@@ -32,6 +36,14 @@ import {
   toCircleTodayCommitment,
 } from "@/lib/circles/types";
 import { getLocalDateKey, QURAN_SURAH_META } from "@/lib/hifz-analytics";
+import {
+  buildPortionFromJuz,
+  buildPortionFromSurah,
+  LAST_VIEWED_STORAGE_KEY,
+  normalizeSharedPortion,
+  SHARED_PORTION_STORAGE_KEY,
+  type SharedQuranPortion,
+} from "@/lib/hifz-portion";
 import type {
   ExerciseAttemptRecord,
   PracticeSkillSelection,
@@ -203,7 +215,19 @@ const STORAGE_KEYS = {
   exerciseAttempts: "safh_exercise_attempts_v1",
   accountOwner: "safh_account_owner_v1",
   onboarding: "safh_onboarding_v1",
+  lastViewed: LAST_VIEWED_STORAGE_KEY,
+  selectedPortion: SHARED_PORTION_STORAGE_KEY,
+  dailyVerseActivity: "safh_daily_verse_activity_v1",
 } as const;
+
+const SSR_ANCHOR_DATE = new Date("2026-01-01T00:00:00.000Z");
+
+interface DailyVerseActivityState {
+  date: string;
+  studiedKeys: string[];
+  revisedKeys: string[];
+  examKeys: string[];
+}
 
 export default function StarterShell() {
   const params = useParams<{ chapterId?: string; circleId?: string }>();
@@ -227,6 +251,15 @@ export default function StarterShell() {
   const [activeHifzChapterId, setActiveHifzChapterId] = useState(
     () => Number(starterConfig.defaults.chapterId) || 1,
   );
+  const [selectedPortion, setSelectedPortion] = useState<SharedQuranPortion>(() =>
+    buildPortionFromSurah(Number(starterConfig.defaults.chapterId) || 1),
+  );
+  const [dailyVerseActivity, setDailyVerseActivity] = useState<DailyVerseActivityState>({
+    date: "2026-01-01",
+    studiedKeys: [],
+    revisedKeys: [],
+    examKeys: [],
+  });
   const [reviews, setReviews] = useState<Record<string, VerseReviewRecord>>({});
   const [resumeTargetVerse, setResumeTargetVerse] = useState<number | null>(null);
   const [lastStudied, setLastStudied] = useState<{
@@ -243,21 +276,25 @@ export default function StarterShell() {
   const [exerciseAttempts, setExerciseAttempts] = useState<ExerciseAttemptRecord[]>([]);
   const [targetedTasks, setTargetedTasks] = useState<TargetedPracticeTask[]>([]);
   const [memorisationInventory, setMemorisationInventory] = useState<MemorisationInventoryState>(() =>
-    createEmptyInventoryState(),
+    createEmptyInventoryState(SSR_ANCHOR_DATE),
   );
   const [dailyPlanOptIn, setDailyPlanOptIn] = useState(false);
   const [dailyPlan, setDailyPlan] = useState<DailyPlanState>(() =>
     buildAdaptiveDailyPlan({
-      date: getLocalDateKey(),
+      date: "2026-01-01",
       profile: "active-hifz",
       budgetMinutes: 15,
       activeChapterId: Number(starterConfig.defaults.chapterId) || 1,
       reviews: {},
+      nowMs: SSR_ANCHOR_DATE.getTime(),
     }),
   );
   const [shellFocusMode, setShellFocusMode] = useState(false);
   const [oasisInitialTab, setOasisInitialTab] = useState<string | null>(null);
-  const [oasisState, setOasisState] = useState<OasisStateV3>(() => createFreshDailyState());
+  const [oasisState, setOasisState] = useState<OasisStateV3>(() =>
+    createFreshDailyState(SSR_ANCHOR_DATE),
+  );
+  const lastSyncedCircleSigRef = useRef<Map<string, string>>(new Map());
   const [waterPulseKey, setWaterPulseKey] = useState(0);
   const [streakDays, setStreakDays] = useState(0);
   const [activityLog, setActivityLog] = useState<Record<string, number>>({});
@@ -344,6 +381,7 @@ export default function StarterShell() {
       if (hydratedLast) {
         setLastStudied(hydratedLast);
         setActiveHifzChapterId(hydratedLast.chapterId);
+        setSelectedPortion(buildPortionFromSurah(hydratedLast.chapterId));
         setResumeTargetVerse(hydratedLast.verseNumber);
       } else if (savedReviews) {
         const parsedReviews = JSON.parse(savedReviews) as Record<string, VerseReviewRecord>;
@@ -354,7 +392,46 @@ export default function StarterShell() {
         if (latestCh >= 1 && latestCh <= 114) {
           derivedReviewCh = latestCh;
           setActiveHifzChapterId(latestCh);
+          setSelectedPortion(buildPortionFromSurah(latestCh));
         }
+      }
+
+      const savedPortionRaw = localStorage.getItem(STORAGE_KEYS.selectedPortion);
+      if (savedPortionRaw) {
+        const parsedPortion = normalizeSharedPortion(
+          JSON.parse(savedPortionRaw) as Partial<SharedQuranPortion>,
+          hydratedLast?.chapterId ?? (derivedReviewCh || 1),
+        );
+        setSelectedPortion(parsedPortion);
+        setActiveHifzChapterId(parsedPortion.chapterId);
+      }
+
+      const todayForVerseActivity = getLocalDateKey();
+      const savedVerseActivityRaw = localStorage.getItem(STORAGE_KEYS.dailyVerseActivity);
+      if (savedVerseActivityRaw) {
+        const parsedVA = JSON.parse(savedVerseActivityRaw) as Partial<DailyVerseActivityState>;
+        if (parsedVA.date === todayForVerseActivity) {
+          setDailyVerseActivity({
+            date: todayForVerseActivity,
+            studiedKeys: Array.isArray(parsedVA.studiedKeys) ? parsedVA.studiedKeys : [],
+            revisedKeys: Array.isArray(parsedVA.revisedKeys) ? parsedVA.revisedKeys : [],
+            examKeys: Array.isArray(parsedVA.examKeys) ? parsedVA.examKeys : [],
+          });
+        } else {
+          setDailyVerseActivity({
+            date: todayForVerseActivity,
+            studiedKeys: [],
+            revisedKeys: [],
+            examKeys: [],
+          });
+        }
+      } else {
+        setDailyVerseActivity({
+          date: todayForVerseActivity,
+          studiedKeys: [],
+          revisedKeys: [],
+          examKeys: [],
+        });
       }
 
       const savedGuidedRaw = localStorage.getItem("safh_guided_session_v1");
@@ -459,12 +536,25 @@ export default function StarterShell() {
         const deepChapter = Number(searchParams.get("chapter") ?? searchParams.get("surah"));
         const deepVerse = Number(searchParams.get("verse") ?? searchParams.get("ayah"));
         const deepJuz = Number(searchParams.get("juz"));
+        const deepStart = Number(searchParams.get("start"));
+        const deepEnd = Number(searchParams.get("end"));
         const viewParam = searchParams.get("view");
         if ((deepChapter >= 1 && deepChapter <= 114) || viewParam === "hifz" || (deepJuz >= 1 && deepJuz <= 30)) {
-          if (deepChapter >= 1 && deepChapter <= 114) {
+          if (deepJuz >= 1 && deepJuz <= 30) {
+            const juzPortion = buildPortionFromJuz(
+              deepJuz,
+              deepChapter >= 1 && deepChapter <= 114 ? deepChapter : undefined,
+            );
+            setSelectedPortion(juzPortion);
+            setActiveHifzChapterId(juzPortion.chapterId);
+          } else if (deepChapter >= 1 && deepChapter <= 114) {
+            const chPortion = buildPortionFromSurah(
+              deepChapter,
+              deepStart >= 1 ? deepStart : undefined,
+              deepEnd >= 1 ? deepEnd : undefined,
+            );
+            setSelectedPortion(chPortion);
             setActiveHifzChapterId(deepChapter);
-          } else if (deepJuz >= 1 && deepJuz <= 30) {
-            setActiveHifzChapterId(getJuzStartChapterId(deepJuz));
           }
           if (deepVerse >= 1) {
             setResumeTargetVerse(deepVerse);
@@ -524,12 +614,25 @@ export default function StarterShell() {
         const deepChapter = Number(searchParams.get("chapter") ?? searchParams.get("surah"));
         const deepVerse = Number(searchParams.get("verse") ?? searchParams.get("ayah"));
         const deepJuz = Number(searchParams.get("juz"));
+        const deepStart = Number(searchParams.get("start"));
+        const deepEnd = Number(searchParams.get("end"));
         const viewParam = searchParams.get("view");
         if ((deepChapter >= 1 && deepChapter <= 114) || viewParam === "hifz" || (deepJuz >= 1 && deepJuz <= 30)) {
-          if (deepChapter >= 1 && deepChapter <= 114) {
+          if (deepJuz >= 1 && deepJuz <= 30) {
+            const juzPortion = buildPortionFromJuz(
+              deepJuz,
+              deepChapter >= 1 && deepChapter <= 114 ? deepChapter : undefined,
+            );
+            setSelectedPortion(juzPortion);
+            setActiveHifzChapterId(juzPortion.chapterId);
+          } else if (deepChapter >= 1 && deepChapter <= 114) {
+            const chPortion = buildPortionFromSurah(
+              deepChapter,
+              deepStart >= 1 ? deepStart : undefined,
+              deepEnd >= 1 ? deepEnd : undefined,
+            );
+            setSelectedPortion(chPortion);
             setActiveHifzChapterId(deepChapter);
-          } else if (deepJuz >= 1 && deepJuz <= 30) {
-            setActiveHifzChapterId(getJuzStartChapterId(deepJuz));
           }
           if (deepVerse >= 1) {
             setResumeTargetVerse(deepVerse);
@@ -547,6 +650,7 @@ export default function StarterShell() {
 
   useEffect(() => {
     const todayKey = oasisState.today.date;
+    if (todayKey === "2026-01-01") return;
     const todayCategories = new Set(
       oasisState.activityLedger
         .filter((e) => e.localDate === todayKey)
@@ -554,26 +658,59 @@ export default function StarterShell() {
     );
     const revisedChapters = new Set<number>();
     const studiedChapters = new Set<number>();
+    const studiedVerseKeys = new Set<string>(
+      dailyVerseActivity.date === todayKey ? dailyVerseActivity.studiedKeys : [],
+    );
+    const revisedVerseKeys = new Set<string>(
+      dailyVerseActivity.date === todayKey ? dailyVerseActivity.revisedKeys : [],
+    );
+    const examVerseKeys = new Set<string>(
+      dailyVerseActivity.date === todayKey ? dailyVerseActivity.examKeys : [],
+    );
+    const examChapters = new Set<number>();
+
     for (const r of Object.values(reviews)) {
       if (r.lastRatedAt.slice(0, 10) === todayKey) {
         const ch = Number(r.verseKey.split(":")[0]);
         if (ch >= 1 && ch <= 114) {
           revisedChapters.add(ch);
           studiedChapters.add(ch);
+          revisedVerseKeys.add(r.verseKey);
+          studiedVerseKeys.add(r.verseKey);
         }
       }
     }
+    for (const key of studiedVerseKeys) {
+      const ch = Number(key.split(":")[0]);
+      if (ch >= 1 && ch <= 114) studiedChapters.add(ch);
+    }
+    for (const key of revisedVerseKeys) {
+      const ch = Number(key.split(":")[0]);
+      if (ch >= 1 && ch <= 114) revisedChapters.add(ch);
+    }
+    for (const key of examVerseKeys) {
+      const ch = Number(key.split(":")[0]);
+      if (ch >= 1 && ch <= 114) examChapters.add(ch);
+    }
+
     const portionLogsToday = loadPortionRevisionLogs().filter(
       (p) => p.reviewedAt.slice(0, 10) === todayKey,
     );
     for (const p of portionLogsToday) {
       revisedChapters.add(p.chapterId);
-    }
-    if (todayCategories.has("hifz")) {
-      studiedChapters.add(activeHifzChapterId);
+      for (let v = p.startVerse; v <= p.endVerse; v += 1) {
+        revisedVerseKeys.add(`${p.chapterId}:${v}`);
+      }
     }
 
-    if (todayCategories.size === 0 && revisedChapters.size === 0) return;
+    if (
+      todayCategories.size === 0 &&
+      revisedChapters.size === 0 &&
+      studiedVerseKeys.size === 0 &&
+      examVerseKeys.size === 0
+    ) {
+      return;
+    }
     setDailyPlan((prev) => {
       const updated = applyActivityToDailyPlan(prev, {
         date: todayKey,
@@ -581,6 +718,10 @@ export default function StarterShell() {
         ratedDueOrRecentToday: revisedChapters.size > 0,
         studiedChapters,
         revisedChapters,
+        examChapters,
+        studiedVerseKeys,
+        revisedVerseKeys,
+        examVerseKeys,
       });
       if (updated !== prev) {
         try {
@@ -591,7 +732,12 @@ export default function StarterShell() {
       }
       return updated;
     });
-  }, [oasisState.activityLedger, oasisState.today.date, reviews, activeHifzChapterId]);
+  }, [
+    oasisState.activityLedger,
+    oasisState.today.date,
+    reviews,
+    dailyVerseActivity,
+  ]);
 
   // Keep Today & Personal Progress fresh with Hifz Studio / Memory Lab / Guided state across route transitions
   useEffect(() => {
@@ -768,8 +914,54 @@ export default function StarterShell() {
   };
 
   // Navigate cleanly to Hifz Studio without fabricating lastStudied before actual study
+  const handleSelectSharedPortion = useCallback((portion: SharedQuranPortion) => {
+    setSelectedPortion(portion);
+    setActiveHifzChapterId(portion.chapterId);
+    try {
+      localStorage.setItem(STORAGE_KEYS.selectedPortion, JSON.stringify(portion));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const recordDailyVerseKeys = useCallback(
+    (bucket: "studiedKeys" | "revisedKeys" | "examKeys", keys: string[]) => {
+      if (!keys.length) return;
+      const todayKey = getLocalDateKey();
+      setDailyVerseActivity((prev) => {
+        const base: DailyVerseActivityState =
+          prev.date === todayKey
+            ? prev
+            : { date: todayKey, studiedKeys: [], revisedKeys: [], examKeys: [] };
+        const merged = new Set(base[bucket]);
+        let added = false;
+        for (const k of keys) {
+          if (k && !merged.has(k)) {
+            merged.add(k);
+            added = true;
+          }
+        }
+        if (!added && prev.date === todayKey) return prev;
+        const next: DailyVerseActivityState = {
+          ...base,
+          [bucket]: Array.from(merged),
+        };
+        try {
+          localStorage.setItem(STORAGE_KEYS.dailyVerseActivity, JSON.stringify(next));
+        } catch {
+          // Ignore
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
   const handleNavigateStudioAt = (chapterId: number, verseNumber = 1) => {
     setActiveHifzChapterId(chapterId);
+    setSelectedPortion((prev) =>
+      prev.chapterId === chapterId ? prev : buildPortionFromSurah(chapterId),
+    );
     setResumeTargetVerse(verseNumber);
     router.push("/hifz");
   };
@@ -829,6 +1021,9 @@ export default function StarterShell() {
     try {
       localStorage.removeItem(STORAGE_KEYS.reviews);
       localStorage.removeItem(STORAGE_KEYS.lastStudied);
+      localStorage.removeItem(STORAGE_KEYS.lastViewed);
+      localStorage.removeItem(STORAGE_KEYS.selectedPortion);
+      localStorage.removeItem(STORAGE_KEYS.dailyVerseActivity);
       localStorage.removeItem(STORAGE_KEYS.exerciseAttempts);
       localStorage.removeItem(STORAGE_KEYS.activityLog);
       localStorage.removeItem(STORAGE_KEYS.streak);
@@ -845,6 +1040,14 @@ export default function StarterShell() {
       setActivityLog({});
       setStreakDays(0);
       setLastStudied(null);
+      setActiveHifzChapterId(1);
+      setSelectedPortion(buildPortionFromSurah(1));
+      setDailyVerseActivity({
+        date: getLocalDateKey(),
+        studiedKeys: [],
+        revisedKeys: [],
+        examKeys: [],
+      });
       setUnfinishedSession(null);
       setDailyPlanOptIn(false);
       setExerciseAttempts([]);
@@ -1095,6 +1298,8 @@ export default function StarterShell() {
     } catch {
       // Ignore
     }
+    recordDailyVerseKeys("studiedKeys", [verseKey]);
+    recordDailyVerseKeys("revisedKeys", [verseKey]);
 
     const todayKey = getLocalDateKey();
     const ratedTodayCount = Object.values(nextReviews).filter(
@@ -1179,11 +1384,18 @@ export default function StarterShell() {
     persistenceAvailable: boolean;
     actor?: { isGuest: boolean; defaultDisplayName: string };
   }>(
-    route === "circles" || route === "today" || route === "oasis" || route === "progress"
+    route === "circles" ||
+      route === "today" ||
+      route === "hifz" ||
+      route === "revision" ||
+      route === "exam" ||
+      route === "reader" ||
+      route === "oasis" ||
+      route === "progress"
       ? "/api/circles"
       : null,
     fetchJson,
-    { refreshInterval: route === "circles" ? 8000 : 30000, revalidateOnFocus: true },
+    { refreshInterval: route === "circles" ? 8000 : 0, revalidateOnFocus: route === "circles" },
   );
 
   const circlesList = useMemo(
@@ -1325,8 +1537,24 @@ export default function StarterShell() {
   };
 
   const handleOpenJuzInStudio = (startChapterId: number, juzNumber: number) => {
-    setActiveHifzChapterId(startChapterId);
+    const juzPortion = buildPortionFromJuz(juzNumber, startChapterId);
+    handleSelectSharedPortion(juzPortion);
+    setResumeTargetVerse(juzPortion.startVerse);
     pushNotice(`Opened Juz ${juzNumber} in Hifz Studio.`, "success");
+    router.push(`/hifz?juz=${juzNumber}&chapter=${juzPortion.chapterId}`, { scroll: false });
+  };
+
+  const handleOpenCircleGoalInStudio = (portion?: SharedQuranPortion | null) => {
+    if (portion) {
+      handleSelectSharedPortion(portion);
+      setResumeTargetVerse(portion.startVerse);
+      pushNotice(`Opened ${portion.label} in Hifz Studio.`, "success");
+      const query = portion.juzNumber
+        ? `?juz=${portion.juzNumber}&chapter=${portion.chapterId}`
+        : `?chapter=${portion.chapterId}&start=${portion.startVerse}&end=${portion.endVerse}`;
+      router.push(`/hifz${query}`, { scroll: false });
+      return;
+    }
     router.push("/hifz", { scroll: false });
   };
 
@@ -1531,20 +1759,80 @@ export default function StarterShell() {
   }, [circlesList]);
   const mySharedSnapshot: SharedProgressSnapshot = useMemo(() => {
     const todaySummary = selectTodayActivity(oasisState);
-    const activeWeekDays = new Set(
-      oasisState.activityLedger
-        .slice(-30)
-        .filter((e) => e.meaningfulUnits > 0)
-        .map((e) => e.localDate),
-    ).size;
+    const activeWeekDays = countLastSevenActiveDays(
+      oasisState.activityLedger,
+      oasisState.today.date,
+    );
     return {
       dateKey: oasisState.today.date,
       qualifiedToday: todaySummary.hadActiveActivityToday,
-      completedDaysThisWeek: Math.min(7, activeWeekDays),
-      focusAreaLabel: activeSurahTitle,
+      completedDaysThisWeek: activeWeekDays,
+      focusAreaLabel: selectedPortion.label || activeSurahTitle,
       updatedAt: oasisState.today.date,
     };
-  }, [oasisState, activeSurahTitle]);
+  }, [oasisState, selectedPortion.label, activeSurahTitle]);
+
+  // Global deduplicated background Circle progress sync:
+  // Updates opted-in Circles right after genuine learning activity without requiring
+  // users to open /circles first, and never spams Redis on Dhikr taps or unchanged state.
+  useEffect(() => {
+    if (oasisState.today.date === "2026-01-01" || circlesList.length === 0) return;
+
+    const candidates: Array<{ circleId: string; sig: string }> = [];
+    for (const circle of circlesList) {
+      if (!circle.myShareProgress) {
+        lastSyncedCircleSigRef.current.delete(circle.id);
+        continue;
+      }
+      const sig = buildCircleSyncSignature({
+        circleId: circle.id,
+        dateKey: mySharedSnapshot.dateKey,
+        qualifiedToday: mySharedSnapshot.qualifiedToday,
+        completedDaysLast7: mySharedSnapshot.completedDaysThisWeek,
+        focusAreaLabel: mySharedSnapshot.focusAreaLabel,
+      });
+      if (lastSyncedCircleSigRef.current.get(circle.id) !== sig) {
+        candidates.push({ circleId: circle.id, sig });
+      }
+    }
+
+    if (candidates.length === 0) return;
+
+    const timer = window.setTimeout(() => {
+      void Promise.all(
+        candidates.map(async ({ circleId, sig }) => {
+          try {
+            const response = await fetch(`/api/circles/${encodeURIComponent(circleId)}`, {
+              method: "POST",
+              credentials: "include",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                action: "sync-my-progress",
+                snapshot: {
+                  dateKey: mySharedSnapshot.dateKey,
+                  qualifiedToday: mySharedSnapshot.qualifiedToday,
+                  completedDaysThisWeek: mySharedSnapshot.completedDaysThisWeek,
+                  focusAreaLabel: mySharedSnapshot.focusAreaLabel,
+                  updatedAt: new Date().toISOString(),
+                },
+              }),
+            });
+            if (response.ok) {
+              lastSyncedCircleSigRef.current.set(circleId, sig);
+            }
+          } catch {
+            // Safe retry on next eligible state change; never block local study
+          }
+        }),
+      ).then(() => {
+        if (route === "circles") {
+          void mutateCirclesList();
+        }
+      });
+    }, 1400);
+
+    return () => window.clearTimeout(timer);
+  }, [circlesList, mySharedSnapshot, oasisState.today.date, route, mutateCirclesList]);
 
   const renderReader = () => (
     <>
@@ -1939,7 +2227,10 @@ export default function StarterShell() {
           inventory={memorisationInventory}
           targetedTasks={targetedTasks}
           activeChapterId={activeHifzChapterId}
+          selectedPortion={selectedPortion}
           initialTab={pendingRevisionTab}
+          onSelectPortion={handleSelectSharedPortion}
+          onRecordRevisedVerses={(keys) => recordDailyVerseKeys("revisedKeys", keys)}
           onUpdateInventory={(next) => {
             setMemorisationInventory(next);
             saveMemorisationInventory(next);
@@ -1982,8 +2273,11 @@ export default function StarterShell() {
       return (
         <SafhExamView
           activeChapterId={activeHifzChapterId}
+          selectedPortion={selectedPortion}
           initialSkill={pendingExamSkill}
-          onSelectChapter={setActiveHifzChapterId}
+          onSelectChapter={(chId) => handleSelectSharedPortion(buildPortionFromSurah(chId))}
+          onSelectPortion={handleSelectSharedPortion}
+          onRecordExamVerses={(keys) => recordDailyVerseKeys("examKeys", keys)}
           reviews={reviews}
           treesPlanted={treesPlanted}
           totalDrops={totalDrops}
@@ -2095,7 +2389,7 @@ export default function StarterShell() {
           onJoinInvite={handleJoinCircleInvite}
           onMutateCircle={handleMutatePrivateCircle}
           onOpenJuzInStudio={handleOpenJuzInStudio}
-          onOpenHifzStudio={() => router.push("/hifz", { scroll: false })}
+          onOpenHifzStudio={handleOpenCircleGoalInStudio}
           onNotice={pushNotice}
         />
       );
@@ -2135,8 +2429,11 @@ export default function StarterShell() {
     return (
       <SafhHifzStudio
         activeChapterId={activeHifzChapterId}
+        selectedPortion={selectedPortion}
         initialVerseNumber={resumeTargetVerse}
-        onSelectChapter={setActiveHifzChapterId}
+        onSelectChapter={(chId) => handleSelectSharedPortion(buildPortionFromSurah(chId))}
+        onSelectPortion={handleSelectSharedPortion}
+        onRecordStudiedVerse={(verseKey) => recordDailyVerseKeys("studiedKeys", [verseKey])}
         reviews={reviews}
         onRateVerse={handleRateVerse}
         totalDrops={totalDrops}

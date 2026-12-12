@@ -31,7 +31,7 @@ export default function JoinCircleDialog({
 }: JoinCircleDialogProps) {
   const [codeInput, setCodeInput] = useState(initialInviteCode);
   const [displayName, setDisplayName] = useState(defaultDisplayName);
-  const [shareProgress, setShareProgress] = useState(true);
+  const [shareProgress, setShareProgress] = useState(false);
   const [preview, setPreview] = useState<PublicInvitePreview | null>(null);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
@@ -66,6 +66,7 @@ export default function JoinCircleDialog({
   useEffect(() => {
     if (!open) return;
     setDisplayName(defaultDisplayName);
+    setShareProgress(false);
     setErrorMessage(null);
     if (initialInviteCode.trim()) {
       setCodeInput(initialInviteCode.trim());
@@ -229,8 +230,8 @@ export default function JoinCircleDialog({
                     onChange={(e) => setShareProgress(e.target.checked)}
                   />
                   <span>
-                    Share my daily completion status with members (optional). Private notes and
-                    detailed logs never leave your account.
+                    Share my daily completion status and last 7 days count with members (off by
+                    default). Private notes, mistakes, and detailed logs never leave your device.
                   </span>
                 </label>
 

@@ -44,11 +44,12 @@ export default function CreateCircleDialog({
   const [goalLabel, setGoalLabel] = useState("");
   const [targetDate, setTargetDate] = useState("");
   const [displayName, setDisplayName] = useState(defaultDisplayName);
-  const [shareProgress, setShareProgress] = useState(true);
+  const [shareProgress, setShareProgress] = useState(false);
 
   useEffect(() => {
     if (open) {
       setDisplayName(defaultDisplayName);
+      setShareProgress(false);
     }
   }, [open, defaultDisplayName]);
 
@@ -219,8 +220,9 @@ export default function CreateCircleDialog({
               onChange={(e) => setShareProgress(e.target.checked)}
             />
             <span>
-              Share my daily completion status with members (optional). Private notes, mistakes,
-              and listening logs always stay private.
+              Share my daily completion status and last 7 days count with members (off by
+              default). Private notes, mistakes, and detailed learning logs always stay on your
+              device.
             </span>
           </label>
 

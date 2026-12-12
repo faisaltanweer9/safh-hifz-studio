@@ -74,6 +74,9 @@ export default function TodayView({
   onReadChapter,
 }: TodayViewProps) {
   const dateLabel = useMemo(() => {
+    if (oasisState.today.date === "2026-01-01") {
+      return "Today";
+    }
     const [y, m, d] = oasisState.today.date.split("-").map(Number);
     const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
     return dt.toLocaleDateString("en-US", {

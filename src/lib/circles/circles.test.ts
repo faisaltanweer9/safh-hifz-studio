@@ -386,6 +386,45 @@ describe("Volume 06: Circles & Community security, concurrency, and privacy", ()
     const readBJson = (await readB.json()) as { circle: { encouragements: unknown[] } };
     expect(readBJson.circle.encouragements).toHaveLength(0);
 
+    // Owner syncs progress, then withdraws consent -> sharedSnapshot must clear cleanly for Member B
+    await detailRoute.POST(
+      new NextRequest(`http://localhost:3000/api/circles/${circleId}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: cookieA },
+        body: JSON.stringify({
+          action: "sync-my-progress",
+          snapshot: {
+            dateKey: "2026-12-11",
+            qualifiedToday: true,
+            completedDaysThisWeek: 5,
+            focusAreaLabel: "67. Al-Mulk (30 ayahs)",
+            updatedAt: new Date().toISOString(),
+          },
+        }),
+      }),
+      { params: Promise.resolve({ circleId }) },
+    );
+    await detailRoute.POST(
+      new NextRequest(`http://localhost:3000/api/circles/${circleId}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: cookieA },
+        body: JSON.stringify({ action: "update-my-prefs", shareProgress: false }),
+      }),
+      { params: Promise.resolve({ circleId }) },
+    );
+    const readAfterWithdraw = await detailRoute.GET(
+      new NextRequest(`http://localhost:3000/api/circles/${circleId}`, {
+        headers: { cookie: cookieB },
+      }),
+      { params: Promise.resolve({ circleId }) },
+    );
+    const withdrawnJson = (await readAfterWithdraw.json()) as {
+      circle: { members: Array<{ displayName: string; shareProgress: boolean; sharedSnapshot: unknown }> };
+    };
+    const ownerForB = withdrawnJson.circle.members.find((m) => m.displayName === "Faisal")!;
+    expect(ownerForB.shareProgress).toBe(false);
+    expect(ownerForB.sharedSnapshot).toBeNull();
+
     // Owner cannot leave with active members before transferring ownership (400)
     const ownerLeaveBlocked = await detailRoute.POST(
       new NextRequest(`http://localhost:3000/api/circles/${circleId}`, {

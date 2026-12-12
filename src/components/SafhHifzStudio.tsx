@@ -2406,6 +2406,10 @@ export default function SafhHifzStudio({
         onToggleRangeLoop={() => setRangeLoopEnabled((prev) => !prev)}
         showTranslation={showTranslation}
         onToggleTranslation={() => setShowTranslation((prev) => !prev)}
+        scriptVariant={scriptVariant}
+        onSelectScriptVariant={setScriptVariant}
+        arabicFontRem={arabicFontRem}
+        onChangeArabicFontRem={setArabicFontRem}
       />
     </div>
   );

@@ -248,7 +248,7 @@ export default function JannahForestCanvas({
         );
       }
 
-      // 7. Interactive falling droplet & soil ripple
+      // 7. Interactive droplet (from bottom-right Dhikr counter in Today mode) & root soil ripple
       if (splashProgress > 0 && ctrl.splashTargetWorldX !== null) {
         const sx = ctrl.splashTargetWorldX - ctrl.cameraX;
         const gy = sampleMeadowGroundY(
@@ -256,7 +256,11 @@ export default function JannahForestCanvas({
           height,
           ctrl.splashTargetGroundRatio,
         );
-        paintWaterDropletSplash(ctx, sx, gy, height, splashProgress);
+        const sourceScreen =
+          propsRef.current.viewMode === "today" && width > 440
+            ? { x: Math.max(sx + 60, width - 84), y: height - 30 }
+            : null;
+        paintWaterDropletSplash(ctx, sx, gy, height, splashProgress, sourceScreen);
       }
 
       // Sample telemetry infrequently (~every 30 frames) without overloading React

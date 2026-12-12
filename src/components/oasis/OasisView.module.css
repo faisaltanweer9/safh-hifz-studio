@@ -116,16 +116,22 @@
   height: 100%;
 }
 
-.canvasDhikrFab {
+.canvasDhikrDock {
   position: absolute;
   right: 12px;
   bottom: 12px;
   z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.canvasDhikrFab {
   min-height: 36px;
   padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid var(--border-interactive);
-  background: rgba(16, 18, 28, 0.78);
+  background: rgba(16, 18, 28, 0.8);
   backdrop-filter: blur(8px);
   color: #f3f5fc;
   display: inline-flex;
@@ -141,16 +147,38 @@
     background-color 140ms ease;
 }
 
+.canvasDhikrUndo {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--border-interactive);
+  background: rgba(16, 18, 28, 0.76);
+  backdrop-filter: blur(8px);
+  color: #f3f5fc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+}
+
+.canvasDhikrUndo:hover {
+  border-color: var(--accent-primary);
+  background: rgba(24, 27, 40, 0.9);
+}
+
 .canvasDhikrFab:hover {
   border-color: var(--accent-primary);
   background: rgba(24, 27, 40, 0.9);
 }
 
-.canvasDhikrFab:active {
+.canvasDhikrFab:active,
+.canvasDhikrUndo:active {
   transform: scale(0.95);
 }
 
-.canvasDhikrFab:focus-visible {
+.canvasDhikrFab:focus-visible,
+.canvasDhikrUndo:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -1484,5 +1512,35 @@
 @media (max-width: 440px) {
   .tabBadge {
     display: none;
+  }
+
+  .canvasDhikrDock {
+    position: static;
+    width: 100%;
+    padding: 8px 10px;
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    justify-content: space-between;
+  }
+
+  .canvasDhikrFab {
+    flex: 1 1 auto;
+    justify-content: space-between;
+    min-height: 40px;
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    box-shadow: none;
+  }
+
+  .canvasDhikrUndo {
+    min-width: 40px;
+    min-height: 40px;
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    box-shadow: none;
+  }
+
+  .canvasDhikrCycle {
+    color: var(--text-muted);
   }
 }

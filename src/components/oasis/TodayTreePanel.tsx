@@ -191,23 +191,38 @@ export default function TodayTreePanel({
           className={styles.canvasFill}
         />
 
-        <button
-          type="button"
-          onClick={onTapDhikr}
-          className={`${styles.canvasDhikrFab} ${fullscreen ? styles.canvasDhikrFabFullscreen : ""}`}
-          aria-label={`Quick count ${activeDhikrPhrase.transliteration} (${activeDhikrCount} today, ${state.dhikr.currentCycleTaps} of ${OASIS_DHIKR_REPS_PER_DROP} toward next drop)`}
-          title={`${activeDhikrPhrase.transliteration} · Tap to count`}
+        <div
+          className={`${styles.canvasDhikrDock} ${fullscreen ? styles.canvasDhikrFabFullscreen : ""}`}
         >
-          <Droplets size={14} strokeWidth={2} className={styles.canvasDhikrIcon} />
-          <span className={styles.canvasDhikrLabel}>{shortDhikrTitle}</span>
-          <span className={styles.canvasDhikrBadge}>
-            {activeDhikrCount}
-            <span className={styles.canvasDhikrCycle}>
-              {" "}
-              · {state.dhikr.currentCycleTaps}/{OASIS_DHIKR_REPS_PER_DROP}
+          <button
+            type="button"
+            onClick={onTapDhikr}
+            className={styles.canvasDhikrFab}
+            aria-label={`Quick count ${activeDhikrPhrase.transliteration} (${activeDhikrCount} today, ${state.dhikr.currentCycleTaps} of ${OASIS_DHIKR_REPS_PER_DROP} toward next drop)`}
+            title={`${activeDhikrPhrase.transliteration} · Tap to count`}
+          >
+            <Droplets size={14} strokeWidth={2} className={styles.canvasDhikrIcon} />
+            <span className={styles.canvasDhikrLabel}>{shortDhikrTitle}</span>
+            <span className={styles.canvasDhikrBadge}>
+              {activeDhikrCount}
+              <span className={styles.canvasDhikrCycle}>
+                {" "}
+                · {state.dhikr.currentCycleTaps}/{OASIS_DHIKR_REPS_PER_DROP}
+              </span>
             </span>
-          </span>
-        </button>
+          </button>
+          {state.dhikr.todayCount > 0 ? (
+            <button
+              type="button"
+              onClick={onUndoDhikr}
+              className={styles.canvasDhikrUndo}
+              aria-label="Undo last Dhikr tap"
+              title="Undo last tap"
+            >
+              <RotateCcw size={13} strokeWidth={2} />
+            </button>
+          ) : null}
+        </div>
 
         {fullscreen ? (
           <div className={styles.fullscreenCaption}>

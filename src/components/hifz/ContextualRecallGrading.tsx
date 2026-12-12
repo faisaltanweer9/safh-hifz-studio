@@ -164,6 +164,14 @@ export default function ContextualRecallGrading({
 
       <div className={s.gradeChoicesGrid} role="group" aria-label={`Assess recall for ${verseKey}`}>
         {REVIEW_CHOICE_META.map((choice) => {
+          const shortTitle =
+            choice.tone === "again"
+              ? "Again"
+              : choice.tone === "hard"
+                ? "Hard"
+                : choice.tone === "good"
+                  ? "Good"
+                  : "Easy";
           const toneClass =
             choice.tone === "again"
               ? s.gradeCardAgain
@@ -182,9 +190,9 @@ export default function ContextualRecallGrading({
             >
               <span className={s.gradeChoiceHead}>
                 {renderChoiceIcon(choice.tone)}
-                <strong>{choice.label}</strong>
+                <strong>{shortTitle}</strong>
               </span>
-              <span className={s.gradeChoiceDesc}>{choice.description}</span>
+              <span className={s.gradeChoiceDesc}>{choice.label}</span>
             </button>
           );
         })}

@@ -881,27 +881,44 @@ export function paintWaterDropletSplash(
   groundY: number,
   canvasHeight: number,
   splashProgress: number,
+  sourceScreen?: { x: number; y: number } | null,
 ) {
   if (splashProgress <= 0.001 || splashProgress >= 0.999) return;
   ctx.save();
-  if (splashProgress < 0.55) {
-    const fallT = splashProgress / 0.55;
-    const eased = fallT * fallT * fallT;
-    const startY = canvasHeight * 0.14;
-    const endY = groundY - 38;
-    const dropY = startY + (endY - startY) * eased;
+  if (splashProgress < 0.58) {
+    const fallT = splashProgress / 0.58;
+    let dropX = screenX;
+    let dropY: number;
 
-    const grad = ctx.createLinearGradient(screenX, dropY - 12, screenX, dropY + 6);
+    if (sourceScreen) {
+      // Smooth Bezier arc from the bottom-right Dhikr dock to the tree roots
+      const p0x = sourceScreen.x;
+      const p0y = sourceScreen.y;
+      const p2x = screenX;
+      const p2y = groundY - 4;
+      const ctrlX = (p0x + p2x) * 0.5;
+      const ctrlY = Math.max(22, Math.min(p0y, p2y) - 96);
+      const u = 1 - fallT;
+      dropX = u * u * p0x + 2 * u * fallT * ctrlX + fallT * fallT * p2x;
+      dropY = u * u * p0y + 2 * u * fallT * ctrlY + fallT * fallT * p2y;
+    } else {
+      const eased = fallT * fallT * fallT;
+      const startY = canvasHeight * 0.14;
+      const endY = groundY - 38;
+      dropY = startY + (endY - startY) * eased;
+    }
+
+    const grad = ctx.createLinearGradient(dropX, dropY - 12, dropX, dropY + 6);
     grad.addColorStop(0, "#BAE6FD");
     grad.addColorStop(1, "#0284C7");
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(screenX, dropY - 12);
-    ctx.quadraticCurveTo(screenX + 8, dropY, screenX, dropY + 6);
-    ctx.quadraticCurveTo(screenX - 8, dropY, screenX, dropY - 12);
+    ctx.moveTo(dropX, dropY - 12);
+    ctx.quadraticCurveTo(dropX + 8, dropY, dropX, dropY + 6);
+    ctx.quadraticCurveTo(dropX - 8, dropY, dropX, dropY - 12);
     ctx.fill();
   } else {
-    const rippleT = (splashProgress - 0.55) / 0.45;
+    const rippleT = (splashProgress - 0.58) / 0.42;
     const alpha = Math.max(0, (1 - rippleT) * 0.72);
     ctx.strokeStyle = `rgba(125, 211, 252, ${alpha.toFixed(3)})`;
     ctx.lineWidth = 1.8;

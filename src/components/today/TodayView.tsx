@@ -166,27 +166,32 @@ export default function TodayView({
             </section>
           )}
 
-          <section className={s.sectionPanel} aria-label="Compact personal progress summary">
+          <section className={s.sectionPanel} aria-label="Revision and practice actions">
             <div className={s.sectionHeader}>
-              <span className={s.sectionEyebrow}>Personal Progress</span>
+              <span className={s.sectionEyebrow}>Revision &amp; Practice</span>
               <Link href="/progress" className={s.secondaryBtn}>
                 <span>Full Progress</span>
                 <ArrowRight size={14} />
               </Link>
             </div>
-            <div className={s.metricRow3}>
-              <div className={s.metricMini}>
-                <span className={s.metricValue}>{coverage.dueForRevision}</span>
-                <span className={s.metricLabel}>Due Review</span>
-              </div>
-              <div className={s.metricMini}>
-                <span className={s.metricValue}>{coverage.retained}</span>
-                <span className={s.metricLabel}>Retained</span>
-              </div>
-              <div className={s.metricMini}>
-                <span className={s.metricValue}>{oasisState.today.drops}/10</span>
-                <span className={s.metricLabel}>Tree Drops</span>
-              </div>
+            <p className={s.mutedCopy}>
+              {coverage.dueForRevision > 0
+                ? `${coverage.dueForRevision} ${
+                    coverage.dueForRevision === 1 ? "ayah is" : "ayahs are"
+                  } scheduled for review today, or strengthen recall with a short mixed drill.`
+                : "Your due queue is clear right now — start a short mixed recall drill or pick any Surah."}
+            </p>
+            <div className={s.controlRow}>
+              <Link href="/revision" className={coverage.dueForRevision > 0 ? s.primaryBtn : s.secondaryBtn}>
+                <span>
+                  {coverage.dueForRevision > 0
+                    ? `Start Revision (${coverage.dueForRevision})`
+                    : "Open Revision"}
+                </span>
+              </Link>
+              <Link href="/exam" className={s.secondaryBtn}>
+                <span>Start Practice</span>
+              </Link>
             </div>
           </section>
         </div>

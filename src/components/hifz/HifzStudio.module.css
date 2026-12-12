@@ -1696,6 +1696,21 @@
   gap: 10px;
 }
 
+.audioSectionTitle {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.audioSectionDivider {
+  height: 1px;
+  width: 100%;
+  background: var(--border-subtle);
+  margin: 2px 0;
+}
+
 .audioSettingRow {
   display: flex;
   align-items: center;

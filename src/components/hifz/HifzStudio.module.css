@@ -1675,14 +1675,99 @@
   color: var(--status-mistake);
 }
 
+.journeyCardSlim {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .audioSettingsDrawer {
-  padding-top: 10px;
-  border-top: 1px solid var(--border-subtle);
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.audioSettingRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
+}
+
+.audioSettingSplitRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.audioSettingGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.audioSettingGroup > .pillBtn {
+  border: 1px solid var(--border-interactive);
+  background: var(--bg-elevated);
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+.audioSettingGroup > .pillBtnActive {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.audioSettingLabel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  min-width: 58px;
+}
+
+.audioReciterSelect {
+  flex: 1 1 210px;
+  min-height: 36px;
+  max-width: none;
+  background: var(--bg-elevated);
+  border-color: var(--border-interactive);
+}
+
+.audioRangeControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.audioRangeControls .rangeInput {
+  width: 56px;
+  min-height: 34px;
+  text-align: center;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-interactive);
+}
+
+.audioRangeSep {
+  font-size: 0.76rem;
+  color: var(--text-muted);
 }
 
 /* Tablet Breakpoint (768px - 1199px) */
@@ -1877,10 +1962,18 @@
   }
 
   .audioSettingsDrawer {
-    max-height: 150px;
-    overflow-y: auto;
-    padding-top: 8px;
-    gap: 8px;
+    padding-top: 10px;
+    gap: 10px;
+  }
+
+  .audioSettingRow,
+  .audioSettingSplitRow {
+    align-items: flex-start;
+  }
+
+  .audioReciterSelect {
+    width: 100%;
+    flex: 1 1 100%;
   }
 
   .audioDesktopExtra {

@@ -52,15 +52,12 @@ export default function ResumeLearning({
   const selectedMeta =
     QURAN_SURAH_META[selectedStartSurah - 1] ?? QURAN_SURAH_META[0]!;
 
-  // Priority 1: Genuine unfinished guided session
+  // Priority 1: Direct resume when a learner has a recent active range or ayah
   if (unfinishedSession) {
     return (
-      <section className={s.sectionPanel} aria-label="Continue unfinished session">
+      <section className={s.sectionPanel} aria-label="Resume Hifz memorisation">
         <div className={s.sectionHeader}>
-          <span className={s.sectionEyebrow}>Unfinished Session</span>
-          <span className={s.mutedCopy} style={{ fontSize: "0.78rem" }}>
-            Paused at {unfinishedSession.stageLabel}
-          </span>
+          <span className={s.sectionEyebrow}>Continue Memorising</span>
         </div>
 
         <div className={s.resumeMetaRow}>
@@ -70,7 +67,7 @@ export default function ResumeLearning({
               {unfinishedSession.rangeEnd}
             </h2>
             <p className={s.mutedCopy}>
-              Pick up right where you paused, or choose another Quran portion whenever you wish.
+              Pick up where you stopped, or select any Surah directly inside Hifz.
             </p>
           </div>
 
@@ -81,7 +78,7 @@ export default function ResumeLearning({
             }
             className={s.primaryBtn}
           >
-            <span>Continue memorising</span>
+            <span>Resume Hifz</span>
             <ArrowRight size={16} strokeWidth={1.75} />
           </button>
         </div>

@@ -29,10 +29,10 @@ import {
   appendExerciseAttempt,
   buildPracticeSessionQueue,
   computePracticeSessionSummary,
+  evaluatePracticeQuestionAnswer,
   getExamAccuracySummary,
   recordTargetedPracticeOutcome,
   requeueMissedPracticeQuestion,
-  scoreRecitationMatch,
   updateAdaptiveDifficulty,
 } from "@/lib/hifz-exam";
 import PracticeHome from "./exam/PracticeHome";
@@ -637,58 +637,18 @@ export function SafhExamView({
     if (!currentQuestion || submitted) return;
 
     const assisted = showHint || usedAudioHint || voiceShowTarget;
-    let outcome: ExerciseOutcome = "incorrect";
-    let detail = "";
-
-    if (currentQuestion.exerciseType === "verse-builder") {
-      const { challenge } = currentQuestion;
-      const chosenWords = selectedTileIds.map(
-        (id) => challenge.shuffledChunks.find((c) => c.id === id)?.text ?? "",
-      );
-      const exactMatch =
-        chosenWords.length === challenge.orderedChunks.length &&
-        chosenWords.every((t, idx) => t === challenge.orderedChunks[idx]);
-      outcome = exactMatch ? "correct" : "incorrect";
-      detail = exactMatch
-        ? `Canonical reference: ${challenge.verseKey}`
-        : `Reference ${challenge.verseKey} · Canonical order: ${challenge.orderedChunks.join(" ")}`;
-    } else if (currentQuestion.exerciseType === "missing-words") {
-      const { challenge } = currentQuestion;
-      const exactMatch = selectedOptionId === challenge.missingWord;
-      outcome = exactMatch ? "correct" : "incorrect";
-      const refSuffix = currentQuestion.verseKeys.join(", ");
-      detail = exactMatch
-        ? `Reference: ${refSuffix}`
-        : `Reference ${refSuffix} · Correct word: ${challenge.missingWord}`;
-    } else if (
-      currentQuestion.exerciseType === "listen-select" ||
-      currentQuestion.exerciseType === "continue-ayah" ||
-      currentQuestion.exerciseType === "mutashabihat" ||
-      currentQuestion.exerciseType === "identify-surah"
-    ) {
-      const { challenge } = currentQuestion;
-      const picked = challenge.options.find((opt) => opt.id === selectedOptionId);
-      const correctOpt = challenge.options.find((opt) => opt.id === challenge.correctOptionId);
-      const exactMatch = Boolean(picked && picked.id === challenge.correctOptionId);
-      outcome = exactMatch ? "correct" : "incorrect";
-      const refSuffix = currentQuestion.verseKeys.join(", ");
-      const answerPreview =
-        correctOpt?.revealLabel ||
-        ("arabicText" in (correctOpt ?? {}) ? (correctOpt as { arabicText: string }).arabicText : "") ||
-        ("primary" in (correctOpt ?? {}) ? (correctOpt as { primary: string }).primary : "");
-      detail = exactMatch
-        ? `Reference: ${refSuffix}`
-        : `Reference ${refSuffix} · Correct answer: ${answerPreview}`;
-    } else if (currentQuestion.exerciseType === "recite-memory") {
-      const targetArabic =
-        scriptVariant === "indopak" && currentQuestion.verse.textIndopak
-          ? currentQuestion.verse.textIndopak
-          : currentQuestion.verse.textUthmani;
-      const evaluation = scoreRecitationMatch(targetArabic, spokenText);
-      setVoiceResult(evaluation);
-      outcome = evaluation.passed ? "correct" : "incorrect";
-      detail = `Reference ${currentQuestion.verse.verseKey} · Word sequence similarity: ${evaluation.accuracyPercent}%`;
+    const evaluated = evaluatePracticeQuestionAnswer({
+      question: currentQuestion,
+      selectedTileIds,
+      selectedOptionId,
+      spokenText,
+      scriptVariant,
+    });
+    if (evaluated.voiceResult) {
+      setVoiceResult(evaluated.voiceResult);
     }
+    const outcome = evaluated.outcome;
+    const detail = evaluated.detail;
 
     stopMedia();
     setSubmitted(true);

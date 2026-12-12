@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
+  Droplets,
   Lock,
   Maximize2,
   Minimize2,
@@ -24,7 +25,11 @@ import {
   getGrowthMetrics,
   getSpeciesById,
 } from "@/lib/oasis/catalog";
-import { OASIS_DAILY_TARGET_DROPS } from "@/lib/oasis/reward-policy";
+import {
+  DHIKR_PHRASES,
+  OASIS_DAILY_TARGET_DROPS,
+  OASIS_DHIKR_REPS_PER_DROP,
+} from "@/lib/oasis/reward-policy";
 import type { OasisEnvironmentMode, OasisStateV3 } from "@/lib/oasis/types";
 import styles from "./OasisView.module.css";
 
@@ -76,6 +81,18 @@ export default function TodayTreePanel({
   const todaySlot = React.useMemo(() => buildSingleTodayTreeSlot(today), [today]);
   const slots = React.useMemo(() => [todaySlot], [todaySlot]);
   const pct = Math.min(100, Math.round(metrics.progressRatio * 100));
+  const activeDhikrPhrase =
+    DHIKR_PHRASES.find((p) => p.id === state.dhikr.selectedPhraseId) ?? DHIKR_PHRASES[0]!;
+  const dhikrHistoryForPhrase =
+    state.dhikr.todayDate === today.date
+      ? state.dhikr.history.find((h) => h.date === today.date && h.phraseId === activeDhikrPhrase.id)
+          ?.count ?? 0
+      : 0;
+  const activeDhikrCount =
+    state.dhikr.todayDate === today.date
+      ? (state.dhikr.countsByPhrase?.[activeDhikrPhrase.id] ?? dhikrHistoryForPhrase)
+      : 0;
+  const shortDhikrTitle = activeDhikrPhrase.transliteration.split(" ")[0] || "Dhikr";
 
   const [draftName, setDraftName] = useState(today.customName ?? "");
   const [draftIntention, setDraftIntention] = useState(today.privateIntention ?? "");
@@ -173,6 +190,24 @@ export default function TodayTreePanel({
           ariaLabel={`Today's ${species.nameEn} at stage ${metrics.currentStage} of 10 (${today.drops} of ${OASIS_DAILY_TARGET_DROPS} drops)`}
           className={styles.canvasFill}
         />
+
+        <button
+          type="button"
+          onClick={onTapDhikr}
+          className={`${styles.canvasDhikrFab} ${fullscreen ? styles.canvasDhikrFabFullscreen : ""}`}
+          aria-label={`Quick count ${activeDhikrPhrase.transliteration} (${activeDhikrCount} today, ${state.dhikr.currentCycleTaps} of ${OASIS_DHIKR_REPS_PER_DROP} toward next drop)`}
+          title={`${activeDhikrPhrase.transliteration} · Tap to count`}
+        >
+          <Droplets size={14} strokeWidth={2} className={styles.canvasDhikrIcon} />
+          <span className={styles.canvasDhikrLabel}>{shortDhikrTitle}</span>
+          <span className={styles.canvasDhikrBadge}>
+            {activeDhikrCount}
+            <span className={styles.canvasDhikrCycle}>
+              {" "}
+              · {state.dhikr.currentCycleTaps}/{OASIS_DHIKR_REPS_PER_DROP}
+            </span>
+          </span>
+        </button>
 
         {fullscreen ? (
           <div className={styles.fullscreenCaption}>

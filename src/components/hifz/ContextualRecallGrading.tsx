@@ -110,34 +110,8 @@ export default function ContextualRecallGrading({
     );
   }
 
-  // Study mode (complete verse visible) never exposes unaided recall grading without switching into recall
-  if (recallLevel === "visible") {
-    return (
-      <div className={s.gradeSection} onClick={(e) => e.stopPropagation()}>
-        <div className={s.gradePromptRow}>
-          <span className={s.gradeInfo}>
-            {reviewRecord
-              ? `Next review: ${formatReviewDueDate(reviewRecord.dueAt, reviewRecord.intervalDays)} · Reading mode does not prove unaided recall.`
-              : "Study complete · Test yourself from memory before grading."}
-          </span>
-          {onSwitchToRecall ? (
-            <button
-              type="button"
-              onClick={onSwitchToRecall}
-              className={s.primaryBtn}
-              aria-label={`Recall ayah ${verseKey} from memory`}
-            >
-              <span>Recall from memory</span>
-              <ArrowRight size={14} />
-            </button>
-          ) : null}
-        </div>
-      </div>
-    );
-  }
-
-  // Steps 1–3: Prompt learner to attempt recall first, then reveal original ayah to compare
-  if (!isRevealedForCompare) {
+  // Steps 1–3: When text is intentionally hidden/masked, prompt recall first before revealing to compare
+  if (recallLevel !== "visible" && !isRevealedForCompare) {
     return (
       <div className={s.gradeSection} onClick={(e) => e.stopPropagation()}>
         <div className={s.gradePromptRow}>
@@ -164,14 +138,28 @@ export default function ContextualRecallGrading({
     );
   }
 
-  // Step 4: Revealed for side-by-side comparison — show 4 descriptive self-assessment choices
+  // Step 4: Direct clean 4-grade self-assessment (also accessible right below visible study verse)
   return (
     <div className={s.gradeSection} onClick={(e) => e.stopPropagation()}>
       <div className={s.gradeHeaderLine}>
         <span className={s.gradeInfo}>
-          Compare carefully, then choose an honest self-assessment (
-          {assistanceUsed ? "Assisted recall" : "Unaided recall"}):
+          {recallLevel === "visible"
+            ? "Rate this ayah directly to send to your Revision queue:"
+            : `Compare carefully, then grade (${
+                assistanceUsed ? "Assisted recall" : "Unaided recall"
+              }):`}
         </span>
+        {recallLevel === "visible" && onSwitchToRecall ? (
+          <button
+            type="button"
+            onClick={onSwitchToRecall}
+            className={s.ghostBtn}
+            aria-label={`Hide ayah ${verseKey} and test from memory`}
+          >
+            <span>Hide text &amp; test</span>
+            <ArrowRight size={13} />
+          </button>
+        ) : null}
       </div>
 
       <div className={s.gradeChoicesGrid} role="group" aria-label={`Assess recall for ${verseKey}`}>

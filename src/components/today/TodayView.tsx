@@ -165,17 +165,6 @@ export default function TodayView({
               </div>
             </section>
           )}
-        </div>
-
-        <div className={s.columnStack}>
-          <TodayOasisPreview oasisState={oasisState} theme={theme} />
-
-          <DailyActivitySummary
-            oasisState={oasisState}
-            showPlanMetric={dailyPlanOptIn}
-            planCompletedCount={planCompletedCount}
-            planTotalCount={plan.items.length}
-          />
 
           <section className={s.sectionPanel} aria-label="Compact personal progress summary">
             <div className={s.sectionHeader}>
@@ -200,6 +189,17 @@ export default function TodayView({
               </div>
             </div>
           </section>
+        </div>
+
+        <div className={s.columnStack}>
+          <TodayOasisPreview oasisState={oasisState} theme={theme} />
+
+          <DailyActivitySummary
+            oasisState={oasisState}
+            showPlanMetric={dailyPlanOptIn}
+            planCompletedCount={planCompletedCount}
+            planTotalCount={plan.items.length}
+          />
 
           {circlesSummary.length > 0 ? (
             <section className={s.sectionPanel} aria-label="Circles commitments">

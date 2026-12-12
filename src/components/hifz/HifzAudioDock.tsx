@@ -55,6 +55,8 @@ export interface HifzAudioDockProps {
   onChangeRangeStart: (start: number) => void;
   onChangeRangeEnd: (end: number) => void;
   onToggleRangeLoop: () => void;
+  showTranslation?: boolean;
+  onToggleTranslation?: () => void;
 }
 
 const formatAudioTime = (seconds: number): string => {
@@ -94,6 +96,8 @@ export default function HifzAudioDock({
   onChangeRangeStart,
   onChangeRangeEnd,
   onToggleRangeLoop,
+  showTranslation,
+  onToggleTranslation,
 }: HifzAudioDockProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -248,77 +252,105 @@ export default function HifzAudioDock({
               style={{ overflow: "hidden" }}
             >
               <div className={s.audioSettingsDrawer}>
-                <select
-                  aria-label="Select Qari reciter"
-                  className={s.selectCompact}
-                  value={reciterId}
-                  onChange={(e) => onSelectReciter(e.target.value)}
-                >
-                  {RECITER_OPTIONS.map((reciter) => (
-                    <option key={reciter.id} value={reciter.id}>
-                      {reciter.name}
-                    </option>
-                  ))}
-                </select>
-
-                <div className={s.pillGroup}>
-                  {[0.75, 1.0, 1.25].map((speed) => (
-                    <button
-                      key={speed}
-                      type="button"
-                      onClick={() => onSelectSpeed(speed)}
-                      className={`${s.pillBtn} ${
-                        playbackSpeed === speed ? s.pillBtnActive : ""
-                      }`}
-                    >
-                      {speed}×
-                    </button>
-                  ))}
-                </div>
-
-                <div className={s.pillGroup}>
-                  {[1, 3, 5, 10].map((count) => (
-                    <button
-                      key={count}
-                      type="button"
-                      onClick={() => onSelectLoopTarget(count)}
-                      className={`${s.pillBtn} ${
-                        loopTarget === count ? s.pillBtnActive : ""
-                      }`}
-                    >
-                      {count}× rep
-                    </button>
-                  ))}
-                </div>
-
-                <div className={s.toolbarGroup}>
-                  <input
-                    aria-label="Audio range start ayah"
-                    className={s.rangeInput}
-                    type="number"
-                    min={1}
-                    max={Math.max(1, totalVerses)}
-                    value={rangeStart}
-                    onChange={(e) => onChangeRangeStart(Number(e.target.value) || 1)}
-                  />
-                  <span style={{ color: "var(--text-muted)", fontSize: "0.78rem" }}>to</span>
-                  <input
-                    aria-label="Audio range end ayah"
-                    className={s.rangeInput}
-                    type="number"
-                    min={1}
-                    max={Math.max(1, totalVerses)}
-                    value={rangeEnd}
-                    onChange={(e) => onChangeRangeEnd(Number(e.target.value) || 1)}
-                  />
-                  <button
-                    type="button"
-                    onClick={onToggleRangeLoop}
-                    className={`${s.pillBtn} ${rangeLoopEnabled ? s.pillBtnActive : ""}`}
-                    aria-pressed={rangeLoopEnabled}
+                <div className={s.audioSettingRow}>
+                  <span className={s.audioSettingLabel}>Reciter</span>
+                  <select
+                    aria-label="Select Qari reciter"
+                    className={`${s.selectCompact} ${s.audioReciterSelect}`}
+                    value={reciterId}
+                    onChange={(e) => onSelectReciter(e.target.value)}
                   >
-                    <Repeat size={12} /> Loop
-                  </button>
+                    {RECITER_OPTIONS.map((reciter) => (
+                      <option key={reciter.id} value={reciter.id}>
+                        {reciter.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className={s.audioSettingSplitRow}>
+                  <div className={s.audioSettingGroup}>
+                    <span className={s.audioSettingLabel}>Speed</span>
+                    <div className={s.pillGroup}>
+                      {[0.75, 1.0, 1.25].map((speed) => (
+                        <button
+                          key={speed}
+                          type="button"
+                          onClick={() => onSelectSpeed(speed)}
+                          className={`${s.pillBtn} ${
+                            playbackSpeed === speed ? s.pillBtnActive : ""
+                          }`}
+                        >
+                          {speed}×
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {onToggleTranslation ? (
+                    <div className={s.audioSettingGroup}>
+                      <span className={s.audioSettingLabel}>Translation</span>
+                      <button
+                        type="button"
+                        onClick={onToggleTranslation}
+                        aria-pressed={Boolean(showTranslation)}
+                        className={`${s.pillBtn} ${showTranslation ? s.pillBtnActive : ""}`}
+                      >
+                        {showTranslation ? "Shown" : "Hidden"}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className={s.audioSettingRow}>
+                  <span className={s.audioSettingLabel}>Repeat</span>
+                  <div className={s.pillGroup}>
+                    {[1, 3, 5, 10].map((count) => (
+                      <button
+                        key={count}
+                        type="button"
+                        onClick={() => onSelectLoopTarget(count)}
+                        className={`${s.pillBtn} ${
+                          loopTarget === count ? s.pillBtnActive : ""
+                        }`}
+                      >
+                        {count}×
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className={s.audioSettingRow}>
+                  <span className={s.audioSettingLabel}>Range</span>
+                  <div className={s.audioRangeControls}>
+                    <input
+                      aria-label="Audio range start ayah"
+                      className={s.rangeInput}
+                      type="number"
+                      min={1}
+                      max={Math.max(1, totalVerses)}
+                      value={rangeStart}
+                      onChange={(e) => onChangeRangeStart(Number(e.target.value) || 1)}
+                    />
+                    <span className={s.audioRangeSep}>to</span>
+                    <input
+                      aria-label="Audio range end ayah"
+                      className={s.rangeInput}
+                      type="number"
+                      min={1}
+                      max={Math.max(1, totalVerses)}
+                      value={rangeEnd}
+                      onChange={(e) => onChangeRangeEnd(Number(e.target.value) || 1)}
+                    />
+                    <button
+                      type="button"
+                      onClick={onToggleRangeLoop}
+                      className={`${s.pillBtn} ${rangeLoopEnabled ? s.pillBtnActive : ""}`}
+                      aria-pressed={rangeLoopEnabled}
+                    >
+                      <Repeat size={12} /> Loop
+                    </button>
+                  </div>
                 </div>
               </div>
             </motion.div>

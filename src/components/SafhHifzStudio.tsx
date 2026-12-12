@@ -12,7 +12,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Compass,
   Eye,
   EyeOff,
   LayoutList,
@@ -77,7 +76,6 @@ import {
 } from "@/lib/hifz-portion";
 
 import ContextualRecallGrading from "./hifz/ContextualRecallGrading";
-import GuidedJourneyBar from "./hifz/GuidedJourneyBar";
 import HifzAudioDock, { type AudioPlaybackStatus } from "./hifz/HifzAudioDock";
 import KnowledgeInspector, {
   type InspectorTab,
@@ -195,7 +193,7 @@ export default function SafhHifzStudio({
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [assistanceOpen, setAssistanceOpen] = useState(false);
   const [scriptVariant, setScriptVariant] = useState<ScriptVariant>("uthmani");
-  const [showTranslation, setShowTranslation] = useState(true);
+  const [showTranslation, setShowTranslation] = useState(false);
   const [showMutashabihat, setShowMutashabihat] = useState(true);
   const [arabicFontRem, setArabicFontRem] = useState(2.15);
   const [translationFontRem, setTranslationFontRem] = useState(0.98);
@@ -329,6 +327,7 @@ export default function SafhHifzStudio({
         const parsed = JSON.parse(savedPrefs) as {
           scriptVariant?: ScriptVariant;
           showTranslation?: boolean;
+          translationPrefVersion?: number;
           showWbwGloss?: boolean;
           showMutashabihat?: boolean;
           arabicFontRem?: number;
@@ -337,7 +336,7 @@ export default function SafhHifzStudio({
         if (parsed.scriptVariant === "indopak" || parsed.scriptVariant === "uthmani") {
           setScriptVariant(parsed.scriptVariant);
         }
-        if (typeof parsed.showTranslation === "boolean") {
+        if (parsed.translationPrefVersion === 2 && typeof parsed.showTranslation === "boolean") {
           setShowTranslation(parsed.showTranslation);
         }
         if (typeof parsed.showWbwGloss === "boolean") {
@@ -427,12 +426,8 @@ export default function SafhHifzStudio({
         });
         setConsistencyLogged(bestForChapter.consistencyLogged);
         if (bestForChapter.studioMode === "guided" && bestForChapter.guidedRunning) {
-          setStudioMode("guided");
-          if (normalizedStage === "recall") {
-            setRecallLevel(bestForChapter.guidedRecallMethod);
-          } else {
-            setRecallLevel("visible");
-          }
+          setStudioMode("adaptive");
+          setRecallLevel("visible");
           if (!pendingResumeVerseRef.current) {
             pendingResumeVerseRef.current = bestForChapter.currentAyahNumber;
           }
@@ -523,6 +518,7 @@ export default function SafhHifzStudio({
         JSON.stringify({
           scriptVariant,
           showTranslation,
+          translationPrefVersion: 2,
           showWbwGloss,
           showMutashabihat,
           arabicFontRem,
@@ -1574,56 +1570,6 @@ export default function SafhHifzStudio({
                   }}
                 />
 
-                {studioMode === "adaptive" ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const savedForChapter = selectBestGuidedSessionForChapter(
-                        guidedSessionsMap,
-                        activeChapterId,
-                      );
-                      if (savedForChapter && savedForChapter.guidedRunning && !savedForChapter.guidedCompleted) {
-                        handleResumeSavedSession(savedForChapter);
-                        return;
-                      }
-                      if (!guidedRunning && !guidedCompleted) {
-                        const trackMeta =
-                          HIFZ_SESSION_TRACKS.find((t) => t.id === sessionTrack) ??
-                          HIFZ_SESSION_TRACKS[0];
-                        const anchor = activeVerse?.verseNumber ?? 1;
-                        setRangeStart(anchor);
-                        setRangeEnd(
-                          Math.min(
-                            verses.length || anchor + trackMeta.suggestedAyahs - 1,
-                            anchor + trackMeta.suggestedAyahs - 1,
-                          ),
-                        );
-                        setGuidedCurrentAyah(anchor);
-                        setLoopTarget(trackMeta.suggestedRepetitions);
-                        setGuidedRecallMethod(trackMeta.suggestedRecall);
-                      }
-                      setStudioMode("guided");
-                    }}
-                    className={s.primaryBtn}
-                  >
-                    <Compass size={14} />
-                    <span>
-                      {selectBestGuidedSessionForChapter(guidedSessionsMap, activeChapterId)
-                        ?.guidedRunning
-                        ? "Resume Guided Session"
-                        : "Start Guided Hifz"}
-                    </span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handlePauseGuidedSession}
-                    className={s.secondaryBtn}
-                  >
-                    Pause Guided
-                  </button>
-                )}
-
                 {isQuietCanvas && onToggleQuietCanvas ? (
                   <button
                     type="button"
@@ -2041,71 +1987,6 @@ export default function SafhHifzStudio({
             ) : null}
           </section>
 
-          {/* Guided Four-Stage Memorisation Controller (Listen -> Repeat -> Recall -> Connect) */}
-          {studioMode === "guided" ? (
-            <GuidedJourneyBar
-              active={guidedRunning}
-              completed={guidedCompleted}
-              sessionId={guidedSessionId}
-              sessionTrack={sessionTrack}
-              guidedRecallMethod={guidedRecallMethod}
-              stageIndex={guidedStageIdx}
-              skippedStages={practiceLog.skippedStages}
-              currentAyahNumber={guidedCurrentAyah}
-              repetitionsCompleted={repetitionsCompleted}
-              rangeStart={rangeStart}
-              rangeEnd={rangeEnd}
-              loopTarget={loopTarget}
-              totalVerses={verses.length}
-              verses={verses}
-              activeVerseIndex={activeVerseIndex}
-              chapter={hifzData?.chapter}
-              chapters={chapters}
-              scriptVariant={scriptVariant}
-              outcome={guidedOutcome}
-              consistencyRecorded={consistencyLogged}
-              targetedCountForChapter={targetedCountForChapter}
-              pausedSessions={getPausedGuidedSessions(
-                guidedSessionsMap,
-                guidedRunning
-                  ? buildGuidedPortionKey(activeChapterId, rangeStart, rangeEnd)
-                  : undefined,
-              )}
-              onSelectTrack={handleSelectGuidedTrack}
-              onChangeGuidedRecallMethod={handleChangeGuidedRecallMethod}
-              onChangeRangeStart={setRangeStart}
-              onChangeRangeEnd={setRangeEnd}
-              onChangeLoopTarget={setLoopTarget}
-              onStartSession={startGuidedSession}
-              onSelectStage={stepToGuidedStage}
-              onPrevStage={() => stepToGuidedStage(guidedStageIdx - 1)}
-              onNextStage={() => stepToGuidedStage(guidedStageIdx + 1)}
-              onSkipStage={handleSkipGuidedStage}
-              onIncrementRepetition={() =>
-                setRepetitionsCompleted((prev) => Math.min(loopTarget, prev + 1))
-              }
-              onAdvanceNextAyah={handleAdvanceNextGuidedAyah}
-              onJumpToAyah={handleJumpToGuidedAyah}
-              onPlayConnectedPassage={handlePlayConnectedPassage}
-              onFinishSession={handleFinishGuidedSession}
-              onPauseSession={handlePauseGuidedSession}
-              onResumeSavedSession={handleResumeSavedSession}
-              onDismissSavedSession={handleDismissSavedSession}
-              onRecordConsistency={handleRecordConsistencyOnce}
-              onPlayExerciseAudio={handlePlayExerciseAudio}
-              onRecordAttempt={handleRecordExerciseAttempt}
-              onCreateTargetedPractice={handleCreateTargetedPractice}
-              onExitGuided={() => {
-                setStudioMode("adaptive");
-                setGuidedRunning(false);
-                setGuidedCompleted(false);
-                handleDismissSavedSession(
-                  buildGuidedPortionKey(activeChapterId, rangeStart, rangeEnd),
-                );
-              }}
-            />
-          ) : null}
-
           {/* Centered Bismillah matching active Quran script (never mutated) */}
           {activeChapterId !== 1 &&
           activeChapterId !== 9 &&
@@ -2196,6 +2077,18 @@ export default function SafhHifzStudio({
                           }}
                         >
                           Listen
+                        </button>
+                        <button
+                          type="button"
+                          className={`${s.actionBtn} ${showTranslation ? s.actionBtnActive : ""}`}
+                          aria-pressed={showTranslation}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShowTranslation((prev) => !prev);
+                          }}
+                        >
+                          {showTranslation ? <EyeOff size={13} /> : <Eye size={13} />}
+                          Translation
                         </button>
                         <button
                           type="button"
@@ -2511,6 +2404,8 @@ export default function SafhHifzStudio({
         onChangeRangeStart={setRangeStart}
         onChangeRangeEnd={setRangeEnd}
         onToggleRangeLoop={() => setRangeLoopEnabled((prev) => !prev)}
+        showTranslation={showTranslation}
+        onToggleTranslation={() => setShowTranslation((prev) => !prev)}
       />
     </div>
   );

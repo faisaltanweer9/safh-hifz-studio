@@ -56,10 +56,10 @@
   color: var(--text-secondary);
 }
 
-/* Primary Grid: Left = Resume & Daily Plan; Right = Oasis & Daily Activity */
+/* Primary Grid: Left = Resume & Progress; Right = Oasis & Daily Activity */
 .workspaceGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }

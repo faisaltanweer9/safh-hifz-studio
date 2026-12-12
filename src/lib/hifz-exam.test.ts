@@ -9,9 +9,11 @@ import {
   buildMutashabihatChallenge,
   buildPracticeSessionQueue,
   buildSequenceTileChallenge,
+  buildShuffledRevisionQuestions,
   buildSpotterChallenge,
   computePracticeSessionSummary,
   enqueueTargetedPracticeTask,
+  evaluatePracticeQuestionAnswer,
   getDifficultyForSkill,
   getExamAccuracySummary,
   normalizeArabicForComparison,
@@ -475,5 +477,68 @@ describe("Hifz exam generators", () => {
     expect(summary.attemptedCount).toBe(2);
     expect(summary.gradedFirstAttempts).toBe(0);
     expect(summary.accuracy.displayValue).toBe("Not assessed yet");
+  });
+
+  it("builds a shuffled multi-verse revision queue and evaluates submissions cleanly", () => {
+    const ch = {
+      id: 67,
+      nameSimple: "Al-Mulk",
+      nameArabic: "الملك",
+      translatedName: "The Sovereignty",
+      versesCount: 30,
+      revelationPlace: "makkah",
+    };
+    const targets = SAMPLE_VERSES.map((v) => ({
+      verseKey: v.verseKey,
+      chapterId: 67,
+      verseNumber: v.verseNumber,
+    }));
+
+    const questionsA = buildShuffledRevisionQuestions({
+      targets,
+      chaptersById: { 67: { chapter: ch, verses: SAMPLE_VERSES } },
+      allChapters: [ch],
+      scriptVariant: "uthmani",
+      seed: 17,
+      maxQuestions: SAMPLE_VERSES.length,
+    });
+    const questionsB = buildShuffledRevisionQuestions({
+      targets,
+      chaptersById: { 67: { chapter: ch, verses: SAMPLE_VERSES } },
+      allChapters: [ch],
+      scriptVariant: "uthmani",
+      seed: 89,
+      maxQuestions: SAMPLE_VERSES.length,
+    });
+
+    expect(questionsA).toHaveLength(SAMPLE_VERSES.length);
+    expect(questionsB).toHaveLength(SAMPLE_VERSES.length);
+    expect(questionsA.map((q) => q.verseKeys[0])).not.toEqual(
+      questionsB.map((q) => q.verseKeys[0]),
+    );
+
+    const builderQ = questionsA.find((q) => q.exerciseType === "verse-builder");
+    if (builderQ && builderQ.exerciseType === "verse-builder") {
+      const orderedIds = builderQ.challenge.orderedChunks.map(
+        (text) => builderQ.challenge.shuffledChunks.find((c) => c.text === text)?.id ?? "",
+      );
+      const passEval = evaluatePracticeQuestionAnswer({
+        question: builderQ,
+        selectedTileIds: orderedIds,
+        selectedOptionId: null,
+        spokenText: "",
+        scriptVariant: "uthmani",
+      });
+      expect(passEval.outcome).toBe("correct");
+
+      const failEval = evaluatePracticeQuestionAnswer({
+        question: builderQ,
+        selectedTileIds: [...orderedIds].reverse(),
+        selectedOptionId: null,
+        spokenText: "",
+        scriptVariant: "uthmani",
+      });
+      expect(failEval.outcome).toBe("incorrect");
+    }
   });
 });

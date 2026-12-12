@@ -15,12 +15,14 @@ import {
   Layers,
   Plus,
   RotateCcw,
+  Shuffle,
   SlidersHorizontal,
   Sparkles,
   Trash2,
   Volume2,
 } from "lucide-react";
 
+import PracticeQuestionStage from "@/components/exam/PracticeQuestionStage";
 import ContextualRecallGrading from "@/components/hifz/ContextualRecallGrading";
 import { SCRIPT_PREFS_EVENT } from "@/lib/quran-script";
 import QuranPortionPicker from "@/components/hifz/QuranPortionPicker";
@@ -30,7 +32,7 @@ import {
   buildPortionFromSurah,
   type SharedQuranPortion,
 } from "@/lib/hifz-portion";
-import type { HifzChapterPayload, HifzVerseItem } from "@/lib/hifz-data";
+import type { ChapterSummary, HifzChapterPayload, HifzVerseItem } from "@/lib/hifz-data";
 import {
   didModeProvideAssistance,
   formatReviewDueDate,
@@ -44,7 +46,13 @@ import {
   type Sm2ReviewOptions,
   type VerseReviewRecord,
 } from "@/lib/hifz-engine";
-import type { TargetedPracticeTask } from "@/lib/hifz-exam";
+import {
+  buildShuffledRevisionQuestions,
+  evaluatePracticeQuestionAnswer,
+  type PracticeQuestion,
+  type TargetedPracticeTask,
+  type VoiceMatchResult,
+} from "@/lib/hifz-exam";
 import { buildRevisionBatchEventId } from "@/lib/oasis/reward-policy";
 import {
   addDeclaredPortion,
@@ -121,6 +129,25 @@ interface ActiveContinuousSession {
   revealedForCompare: boolean;
   flaggedSlipKeys: string[];
   savedRecord: PortionRevisionAssessmentRecord | null;
+  rewardDispatched: boolean;
+}
+
+interface ActiveShuffledTestSession {
+  id: string;
+  questions: PracticeQuestion[];
+  cursor: number;
+  selectedTileIds: string[];
+  selectedOptionId: string | null;
+  spokenText: string;
+  showHint: boolean;
+  voiceShowTarget: boolean;
+  voiceResult: VoiceMatchResult | null;
+  submitted: boolean;
+  lastOutcome: "correct" | "incorrect" | null;
+  lastDetail: string;
+  clearedKeys: string[];
+  rescheduledKeys: string[];
+  completed: boolean;
   rewardDispatched: boolean;
 }
 
@@ -209,6 +236,8 @@ export default function RevisionWorkspace({
   // Active revision session state (Ayah-by-Ayah OR Continuous Portion)
   const [session, setSession] = useState<ActiveRevisionSession | null>(null);
   const [continuousSession, setContinuousSession] = useState<ActiveContinuousSession | null>(null);
+  const [shuffleSession, setShuffleSession] = useState<ActiveShuffledTestSession | null>(null);
+  const [startingShuffle, setStartingShuffle] = useState(false);
   const [recallLevel, setRecallLevel] = useState<RecallLevel>("first-words");
   const [revealed, setRevealed] = useState(false);
   const [showTranslation, setShowTranslation] = useState(false);
@@ -545,6 +574,156 @@ export default function RevisionWorkspace({
     playVerseUrl(currentVerseItem?.audioUrl);
   };
 
+  const handleStartShuffledTest = async (targets: RevisionQueueTarget[]) => {
+    if (targets.length === 0 || startingShuffle) {
+      if (targets.length === 0) onNotice("No verses queued for a shuffled test yet.", "error");
+      return;
+    }
+    setStartingShuffle(true);
+    try {
+      const uniqueChapterIds = Array.from(new Set(targets.map((t) => t.chapterId))).slice(0, 4);
+      const chapterEntries = await Promise.all(
+        uniqueChapterIds.map(async (id) => {
+          const payload = await fetchHifzChapter(`/api/hifz/${id}?translation=20`);
+          return [id, payload] as const;
+        }),
+      );
+      const chaptersById: Record<number, HifzChapterPayload> = Object.fromEntries(chapterEntries);
+      const fallbackChapters: ChapterSummary[] = QURAN_SURAH_META.map((meta) => ({
+        id: meta.id,
+        nameSimple: meta.nameSimple,
+        nameArabic: "",
+        revelationPlace: "makkah",
+        translatedName: meta.nameSimple,
+        versesCount: meta.versesCount,
+      }));
+      sessionSeqRef.current += 1;
+      const runSeq = sessionSeqRef.current;
+      const questions = buildShuffledRevisionQuestions({
+        targets,
+        chaptersById,
+        allChapters: fallbackChapters,
+        scriptVariant: studioPrefs.scriptVariant,
+        seed: runSeq * 97 + targets.length,
+        maxQuestions: 10,
+      });
+
+      if (questions.length === 0) {
+        onNotice("Could not build shuffled questions for these verses yet.", "error");
+        return;
+      }
+
+      stopAudio();
+      setSession(null);
+      setContinuousSession(null);
+      setShuffleSession({
+        id: `shuffle-${runSeq}`,
+        questions,
+        cursor: 0,
+        selectedTileIds: [],
+        selectedOptionId: null,
+        spokenText: "",
+        showHint: false,
+        voiceShowTarget: false,
+        voiceResult: null,
+        submitted: false,
+        lastOutcome: null,
+        lastDetail: "",
+        clearedKeys: [],
+        rescheduledKeys: [],
+        completed: false,
+        rewardDispatched: false,
+      });
+    } catch {
+      onNotice("Unable to load Quran verses for shuffled revision right now.", "error");
+    } finally {
+      setStartingShuffle(false);
+    }
+  };
+
+  const handleSubmitShuffledAnswer = () => {
+    if (!shuffleSession || shuffleSession.submitted) return;
+    const currentQ = shuffleSession.questions[shuffleSession.cursor];
+    if (!currentQ) return;
+
+    const evaluated = evaluatePracticeQuestionAnswer({
+      question: currentQ,
+      selectedTileIds: shuffleSession.selectedTileIds,
+      selectedOptionId: shuffleSession.selectedOptionId,
+      spokenText: shuffleSession.spokenText,
+      scriptVariant: studioPrefs.scriptVariant,
+    });
+
+    const isCorrect = evaluated.outcome === "correct";
+    const assisted =
+      currentQ.exerciseType !== "recite-memory" ||
+      shuffleSession.showHint ||
+      shuffleSession.voiceShowTarget;
+    const primaryKey = currentQ.verseKeys[0];
+
+    if (primaryKey) {
+      onRateVerse(primaryKey, isCorrect ? "good" : "again", {
+        assisted: isCorrect ? assisted : true,
+        recallLevel: currentQ.exerciseType === "recite-memory" ? "blindfold" : "first-words",
+      });
+    }
+
+    stopAudio();
+    const nextCleared =
+      isCorrect && primaryKey && !shuffleSession.clearedKeys.includes(primaryKey)
+        ? [...shuffleSession.clearedKeys, primaryKey]
+        : shuffleSession.clearedKeys;
+    const nextRescheduled =
+      !isCorrect && primaryKey && !shuffleSession.rescheduledKeys.includes(primaryKey)
+        ? [...shuffleSession.rescheduledKeys, primaryKey]
+        : shuffleSession.rescheduledKeys;
+
+    const isLast = shuffleSession.cursor + 1 >= shuffleSession.questions.length;
+    const allCovered = Array.from(new Set([...nextCleared, ...nextRescheduled]));
+    const qualifiesForBatch = isLast && allCovered.length >= 1 && !shuffleSession.rewardDispatched;
+    if (qualifiesForBatch) {
+      onCompleteRevisionBatch(
+        buildRevisionBatchEventId(getLocalDateKey(), shuffleSession.id),
+        allCovered.length,
+        `Shuffled revision test (${allCovered.length} ayah${allCovered.length === 1 ? "" : "s"})`,
+        allCovered,
+      );
+    }
+
+    setShuffleSession({
+      ...shuffleSession,
+      submitted: true,
+      lastOutcome: evaluated.outcome === "correct" ? "correct" : "incorrect",
+      lastDetail: evaluated.detail,
+      voiceResult: evaluated.voiceResult,
+      clearedKeys: nextCleared,
+      rescheduledKeys: nextRescheduled,
+      rewardDispatched: shuffleSession.rewardDispatched || qualifiesForBatch,
+    });
+  };
+
+  const handleAdvanceShuffled = () => {
+    if (!shuffleSession) return;
+    stopAudio();
+    if (shuffleSession.cursor + 1 >= shuffleSession.questions.length) {
+      setShuffleSession({ ...shuffleSession, completed: true });
+      return;
+    }
+    setShuffleSession({
+      ...shuffleSession,
+      cursor: shuffleSession.cursor + 1,
+      selectedTileIds: [],
+      selectedOptionId: null,
+      spokenText: "",
+      showHint: false,
+      voiceShowTarget: false,
+      voiceResult: null,
+      submitted: false,
+      lastOutcome: null,
+      lastDetail: "",
+    });
+  };
+
   const handleGradeVerse = (rating: ReviewRating) => {
     if (!session || !currentTarget) return;
     // Prevent duplicate scheduling updates on accidental double click in the same attempt
@@ -687,24 +866,26 @@ export default function RevisionWorkspace({
     <div className={r.revisionRoot}>
       <header className={r.pageHeader}>
         <div>
-          <span className={r.eyebrow}>Revision Studio</span>
-          <h1 className={r.title}>Retain What You Memorised</h1>
+          <span className={r.eyebrow}>Revision Queue</span>
+          <h1 className={r.title}>Pending Reviews</h1>
           <p className={r.subtitle}>
-            Structured review queues for due verses, recent memorisation (Sabqi), and long-term
-            retention (Manzil). Self-assessed grades schedule your next spaced review cleanly.
+            Ayahs graded in Hifz Studio arrive here. Confirm them with a Shuffled Test to clear
+            the queue, or open any ayah directly in Hifz.
           </p>
         </div>
 
         <div className={r.controlRow}>
-          <Link href="/progress#quran-coverage" className={r.secondaryBtn}>
-            <span>Quran Coverage</span>
-          </Link>
-          <Link href="/exam" className={r.secondaryBtn}>
-            <span>Practice</span>
-          </Link>
+          <button
+            type="button"
+            onClick={() => onOpenHifzStudio(activeChapterId || 1, 1)}
+            className={r.primaryBtn}
+          >
+            <BookOpen size={15} />
+            <span>Start Hifz</span>
+          </button>
           <Link href="/settings" className={r.secondaryBtn}>
             <SlidersHorizontal size={15} />
-            <span>Sabqi {revPrefs.sabqiWindowDays}d · Manzil {revPrefs.manzilMinIntervalDays}d+</span>
+            <span>Revision settings</span>
           </Link>
         </div>
       </header>
@@ -714,29 +895,211 @@ export default function RevisionWorkspace({
         <article className={r.metricTile}>
           <span className={r.metricLabel}>Due Now</span>
           <strong className={r.metricValue}>{counts.dueCount}</strong>
-          <span className={r.metricHint}>Assessed verses scheduled today</span>
+          <span className={r.metricHint}>Scheduled today</span>
         </article>
         <article className={r.metricTile}>
           <span className={r.metricLabel}>Recent (Sabqi)</span>
           <strong className={r.metricValue}>{counts.sabqiCount}</strong>
-          <span className={r.metricHint}>Studied in last {revPrefs.sabqiWindowDays} days</span>
+          <span className={r.metricHint}>Last {revPrefs.sabqiWindowDays} days</span>
         </article>
         <article className={r.metricTile}>
           <span className={r.metricLabel}>Manzil Assessed</span>
           <strong className={r.metricValue}>{counts.manzilAssessedCount}</strong>
-          <span className={r.metricHint}>{revPrefs.manzilMinIntervalDays}+ day intervals</span>
+          <span className={r.metricHint}>{revPrefs.manzilMinIntervalDays}d+ interval</span>
         </article>
         <article className={r.metricTile}>
-          <span className={r.metricLabel}>Self-Reported Inventory</span>
+          <span className={r.metricLabel}>Memorised Inventory</span>
           <strong className={r.metricValue}>{counts.declaredSelfReportedAyahs}</strong>
           <span className={r.metricHint}>
-            {counts.declaredPortionCount} declared portion{counts.declaredPortionCount === 1 ? "" : "s"} (separate from assessed recall)
+            {counts.declaredPortionCount} declared portion{counts.declaredPortionCount === 1 ? "" : "s"}
           </span>
         </article>
       </section>
 
-      {/* Active Continuous Portion Session OR Ayah-by-Ayah Session */}
-      {continuousSession ? (
+      {/* Active Shuffled Revision Test OR Continuous Portion Session OR Ayah-by-Ayah Session */}
+      {shuffleSession ? (
+        shuffleSession.completed ? (
+          <section className={r.panel} aria-label="Shuffled revision summary">
+            <div className={r.panelHeader}>
+              <div>
+                <span className={r.eyebrow}>Shuffled Revision Complete</span>
+                <h2 className={r.panelTitle}>Queue Updated</h2>
+              </div>
+              <CheckCircle2 size={22} style={{ color: "var(--status-success)" }} />
+            </div>
+
+            <div className={r.summaryStrip}>
+              <div className={r.metricTile}>
+                <span className={r.metricLabel}>Cleared from Due</span>
+                <strong className={r.metricValue}>{shuffleSession.clearedKeys.length}</strong>
+                <span className={r.metricHint}>Advanced to next interval</span>
+              </div>
+              <div className={r.metricTile}>
+                <span className={r.metricLabel}>Scheduled for Practice</span>
+                <strong className={r.metricValue}>{shuffleSession.rescheduledKeys.length}</strong>
+                <span className={r.metricHint}>Kept in Weak &amp; Due queue</span>
+              </div>
+            </div>
+
+            <div className={r.controlRow}>
+              <button
+                type="button"
+                className={r.primaryBtn}
+                onClick={() => setShuffleSession(null)}
+              >
+                <span>Back to Revision Queue</span>
+              </button>
+            </div>
+          </section>
+        ) : (
+          <section className={r.panel} aria-label="Active shuffled revision test">
+            <div className={r.sessionMetaRow}>
+              <div>
+                <span className={r.eyebrow}>
+                  Shuffled Revision Test · {shuffleSession.cursor + 1} /{" "}
+                  {shuffleSession.questions.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                className={r.secondaryBtn}
+                onClick={() => {
+                  stopAudio();
+                  setShuffleSession(null);
+                }}
+              >
+                <span>Exit Test</span>
+              </button>
+            </div>
+
+            {shuffleSession.questions[shuffleSession.cursor] ? (
+              <PracticeQuestionStage
+                question={shuffleSession.questions[shuffleSession.cursor]!}
+                scriptVariant={studioPrefs.scriptVariant}
+                arabicFontRem={studioPrefs.arabicFontRem}
+                submitted={shuffleSession.submitted}
+                selectedTileIds={shuffleSession.selectedTileIds}
+                selectedOptionId={shuffleSession.selectedOptionId}
+                showHint={shuffleSession.showHint}
+                audioError={audioErrorMsg}
+                spokenText={shuffleSession.spokenText}
+                voiceShowTarget={shuffleSession.voiceShowTarget}
+                voiceResult={shuffleSession.voiceResult}
+                isListening={false}
+                speechSupported={false}
+                onToggleHint={() =>
+                  setShuffleSession((prev) =>
+                    prev ? { ...prev, showHint: !prev.showHint } : prev,
+                  )
+                }
+                onPlayAudio={(url) => playVerseUrl(url)}
+                onToggleTile={(tileId) =>
+                  setShuffleSession((prev) => {
+                    if (!prev || prev.submitted) return prev;
+                    const exists = prev.selectedTileIds.includes(tileId);
+                    return {
+                      ...prev,
+                      selectedTileIds: exists
+                        ? prev.selectedTileIds.filter((id) => id !== tileId)
+                        : [...prev.selectedTileIds, tileId],
+                    };
+                  })
+                }
+                onUndoTile={() =>
+                  setShuffleSession((prev) =>
+                    prev && !prev.submitted
+                      ? { ...prev, selectedTileIds: prev.selectedTileIds.slice(0, -1) }
+                      : prev,
+                  )
+                }
+                onResetTiles={() =>
+                  setShuffleSession((prev) =>
+                    prev && !prev.submitted ? { ...prev, selectedTileIds: [] } : prev,
+                  )
+                }
+                onSelectOption={(optId) =>
+                  setShuffleSession((prev) =>
+                    prev && !prev.submitted ? { ...prev, selectedOptionId: optId } : prev,
+                  )
+                }
+                onChangeSpokenText={(val) =>
+                  setShuffleSession((prev) => (prev ? { ...prev, spokenText: val } : prev))
+                }
+                onToggleVoiceTarget={() =>
+                  setShuffleSession((prev) =>
+                    prev ? { ...prev, voiceShowTarget: !prev.voiceShowTarget } : prev,
+                  )
+                }
+                onToggleMicrophone={() => undefined}
+                onMarkUncertain={() => {
+                  if (!shuffleSession || shuffleSession.submitted) return;
+                  const q = shuffleSession.questions[shuffleSession.cursor];
+                  const k = q?.verseKeys[0];
+                  if (k) {
+                    onRateVerse(k, "again", { assisted: true });
+                  }
+                  setShuffleSession({
+                    ...shuffleSession,
+                    submitted: true,
+                    lastOutcome: "incorrect",
+                    lastDetail: "Marked for extra practice and scheduled back in your queue.",
+                    rescheduledKeys:
+                      k && !shuffleSession.rescheduledKeys.includes(k)
+                        ? [...shuffleSession.rescheduledKeys, k]
+                        : shuffleSession.rescheduledKeys,
+                  });
+                }}
+              />
+            ) : null}
+
+            {shuffleSession.submitted ? (
+              <div className={r.cueBox}>
+                <strong>
+                  {shuffleSession.lastOutcome === "correct"
+                    ? "Passed · Cleared from today's queue"
+                    : "Scheduled for next practice"}
+                </strong>{" "}
+                {shuffleSession.lastDetail}
+              </div>
+            ) : null}
+
+            <div className={r.controlRow}>
+              {!shuffleSession.submitted ? (
+                <button
+                  type="button"
+                  onClick={handleSubmitShuffledAnswer}
+                  className={r.primaryBtn}
+                  disabled={
+                    (() => {
+                      const q = shuffleSession.questions[shuffleSession.cursor];
+                      if (!q) return true;
+                      if (q.exerciseType === "verse-builder") {
+                        return shuffleSession.selectedTileIds.length === 0;
+                      }
+                      if (q.exerciseType === "recite-memory") {
+                        return shuffleSession.spokenText.trim().length === 0;
+                      }
+                      return !shuffleSession.selectedOptionId;
+                    })()
+                  }
+                >
+                  <Check size={15} />
+                  <span>Check Answer</span>
+                </button>
+              ) : (
+                <button type="button" onClick={handleAdvanceShuffled} className={r.primaryBtn}>
+                  <span>
+                    {shuffleSession.cursor + 1 >= shuffleSession.questions.length
+                      ? "Finish Test"
+                      : "Next Question"}
+                  </span>
+                  <ArrowRight size={15} />
+                </button>
+              )}
+            </div>
+          </section>
+        )
+      ) : continuousSession ? (
         continuousSession.savedRecord ? (
           <section className={r.panel} aria-label="Continuous revision summary">
             <div className={r.panelHeader}>
@@ -1320,83 +1683,34 @@ export default function RevisionWorkspace({
         )
       ) : (
         <>
-          {/* Three Understandable Revision Entry Choices: Recommended Revision | Choose a Quran Portion | My Memorised Portions */}
-          <nav className={r.tabBar} aria-label="Revision entry choices">
+          {/* Single Clean Queue Filter Bar */}
+          <nav className={r.tabBar} aria-label="Revision queue filter">
             {(
               [
+                { id: "due", label: "Due Now", count: counts.dueCount },
+                { id: "sabqi", label: "Recent (Sabqi)", count: counts.sabqiCount },
                 {
-                  id: "recommended",
-                  active: activeTab !== "custom" && activeTab !== "inventory",
-                  label: "Recommended Revision",
-                  count:
-                    counts.dueCount + counts.sabqiCount + counts.manzilAssessedCount + counts.weakCount + counts.mistakeCount,
-                  onPick: () => {
-                    if (counts.dueCount > 0) setActiveTab("due");
-                    else if (counts.sabqiCount > 0) setActiveTab("sabqi");
-                    else if (counts.manzilAssessedCount > 0 || counts.declaredPortionCount > 0) setActiveTab("manzil");
-                    else if (counts.weakCount > 0) setActiveTab("weak");
-                    else if (counts.mistakeCount > 0) setActiveTab("mistake-recovery");
-                    else setActiveTab("due");
-                  },
+                  id: "manzil",
+                  label: "Manzil",
+                  count: counts.manzilAssessedCount + counts.declaredPortionCount,
                 },
-                {
-                  id: "custom",
-                  active: activeTab === "custom",
-                  label: "Choose a Quran Portion",
-                  count: null,
-                  onPick: () => setActiveTab("custom"),
-                },
-                {
-                  id: "inventory",
-                  active: activeTab === "inventory",
-                  label: "My Memorised Portions",
-                  count: counts.declaredPortionCount,
-                  onPick: () => setActiveTab("inventory"),
-                },
-              ]
-            ).map((entry) => (
+                { id: "weak", label: "Weak", count: counts.weakCount },
+                { id: "mistake-recovery", label: "Mistakes", count: counts.mistakeCount },
+                { id: "custom", label: "Custom Range", count: 0 },
+                { id: "inventory", label: "Inventory", count: counts.declaredPortionCount },
+              ] as Array<{ id: RevisionTab; label: string; count: number }>
+            ).map((q) => (
               <button
-                key={entry.id}
+                key={q.id}
                 type="button"
-                onClick={entry.onPick}
-                className={`${r.tabBtn} ${entry.active ? r.tabBtnActive : ""}`}
+                onClick={() => setActiveTab(q.id)}
+                className={`${r.tabBtn} ${activeTab === q.id ? r.tabBtnActive : ""}`}
               >
-                <span>{entry.label}</span>
-                {entry.count !== null && entry.count > 0 ? (
-                  <span className={r.countBadge}>{entry.count}</span>
-                ) : null}
+                <span>{q.label}</span>
+                {q.count > 0 ? <span className={r.countBadge}>{q.count}</span> : null}
               </button>
             ))}
           </nav>
-
-          {/* Compact category filter inside Recommended Revision (preserves all underlying SM-2 & mistake queues) */}
-          {activeTab !== "custom" && activeTab !== "inventory" ? (
-            <div className={r.controlRow} role="group" aria-label="Revision queue filter">
-              {(
-                [
-                  { id: "due", label: "Due Now", count: counts.dueCount },
-                  { id: "sabqi", label: "Recent (Sabqi)", count: counts.sabqiCount },
-                  {
-                    id: "manzil",
-                    label: "Long-Term (Manzil)",
-                    count: counts.manzilAssessedCount + counts.declaredPortionCount,
-                  },
-                  { id: "weak", label: "Weak Verses", count: counts.weakCount },
-                  { id: "mistake-recovery", label: "Mistake Recovery", count: counts.mistakeCount },
-                ] as Array<{ id: RevisionTab; label: string; count: number }>
-              ).map((q) => (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => setActiveTab(q.id)}
-                  className={`${r.secondaryBtn} ${activeTab === q.id ? r.secondaryBtnActive : ""}`}
-                >
-                  <span>{q.label}</span>
-                  {q.count > 0 ? <span className={r.countBadge}>{q.count}</span> : null}
-                </button>
-              ))}
-            </div>
-          ) : null}
 
           {/* Inventory Manager Tab */}
           {activeTab === "inventory" ? (
@@ -1615,78 +1929,121 @@ export default function RevisionWorkspace({
               ) : null}
 
               {previewQueue && previewQueue.targets.length > 0 ? (
-                <div className={r.panelHeader}>
-                  <span className={r.mutedCopy}>
-                    Next session ready:{" "}
-                    <strong>
+                <>
+                  <div className={r.panelHeader}>
+                    <span className={r.mutedCopy}>
+                      <strong>{previewQueue.targets.length}</strong> ayah
+                      {previewQueue.targets.length === 1 ? "" : "s"} in queue ·{" "}
                       {QURAN_SURAH_META[previewQueue.primaryChapterId - 1]?.nameSimple}
-                    </strong>{" "}
-                    · {previewQueue.targets.length} ayah
-                    {previewQueue.targets.length === 1 ? "" : "s"} in queue (capped at{" "}
-                    {revPrefs.dailyRevisionCapacity} per session)
-                  </span>
+                    </span>
 
-                  <div className={r.controlRow}>
-                    {activeTab === "mistake-recovery" ? (
-                      <Link href="/exam" className={r.secondaryBtn}>
-                        <Sparkles size={15} />
-                        <span>Open Practice</span>
-                      </Link>
-                    ) : null}
-                    {activeTab === "custom" ? (
+                    <div className={r.controlRow}>
+                      {activeTab === "mistake-recovery" ? (
+                        <Link href="/exam" className={r.secondaryBtn}>
+                          <Sparkles size={15} />
+                          <span>Open Practice</span>
+                        </Link>
+                      ) : null}
+                      {activeTab === "custom" ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            startContinuousSession(
+                              buildContinuousPortionSelection(
+                                customKind === "surah"
+                                  ? {
+                                      kind: "surah",
+                                      chapterId: customChapterId,
+                                      startVerse: customStartVerse,
+                                      endVerse: customEndVerse,
+                                    }
+                                  : { kind: "juz", juzNumber: customJuz },
+                              ),
+                              "visible",
+                            )
+                          }
+                          className={r.secondaryBtn}
+                        >
+                          <BookOpen size={15} />
+                          <span>Continuous Pass</span>
+                        </button>
+                      ) : activeTab === "manzil" ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            startContinuousSession(
+                              buildContinuousPortionSelection({
+                                kind: "surah",
+                                chapterId: previewQueue.primaryChapterId,
+                                startVerse: 1,
+                                endVerse:
+                                  QURAN_SURAH_META[previewQueue.primaryChapterId - 1]?.versesCount ??
+                                  30,
+                              }),
+                              "blindfold",
+                            )
+                          }
+                          className={r.secondaryBtn}
+                        >
+                          <BookOpen size={15} />
+                          <span>Continuous Pass</span>
+                        </button>
+                      ) : null}
                       <button
                         type="button"
-                        onClick={() =>
-                          startContinuousSession(
-                            buildContinuousPortionSelection(
-                              customKind === "surah"
-                                ? {
-                                    kind: "surah",
-                                    chapterId: customChapterId,
-                                    startVerse: customStartVerse,
-                                    endVerse: customEndVerse,
-                                  }
-                                : { kind: "juz", juzNumber: customJuz },
-                            ),
-                            "visible",
-                          )
-                        }
-                        className={r.secondaryBtn}
+                        disabled={startingShuffle}
+                        onClick={() => void handleStartShuffledTest(previewQueue.targets)}
+                        className={r.primaryBtn}
                       >
-                        <BookOpen size={15} />
-                        <span>Continuous Portion Pass</span>
+                        <Shuffle size={15} />
+                        <span>{startingShuffle ? "Preparing…" : "Shuffled Test"}</span>
                       </button>
-                    ) : activeTab === "manzil" ? (
                       <button
                         type="button"
-                        onClick={() =>
-                          startContinuousSession(
-                            buildContinuousPortionSelection({
-                              kind: "surah",
-                              chapterId: previewQueue.primaryChapterId,
-                              startVerse: 1,
-                              endVerse:
-                                QURAN_SURAH_META[previewQueue.primaryChapterId - 1]?.versesCount ?? 30,
-                            }),
-                            "blindfold",
-                          )
-                        }
+                        onClick={() => startRevisionSession(activeTab)}
                         className={r.secondaryBtn}
                       >
-                        <BookOpen size={15} />
-                        <span>Continuous Portion</span>
+                        <RotateCcw size={15} />
+                        <span>Ayah-by-Ayah</span>
                       </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => startRevisionSession(activeTab)}
-                      className={r.primaryBtn}
-                    >
-                      <RotateCcw size={15} />
-                      <span>Start Ayah-by-Ayah</span>
-                    </button>
+                    </div>
                   </div>
-                </div>
+
+                  {/* Minimal Pending Ayahs Queue List */}
+                  <div className={r.inventoryList} aria-label="Queued revision ayahs">
+                    {previewQueue.targets.slice(0, 10).map((target) => {
+                      const surah = QURAN_SURAH_META[target.chapterId - 1];
+                      const rev = reviews[target.verseKey];
+                      return (
+                        <div key={target.verseKey} className={r.inventoryRow}>
+                          <div>
+                            <strong style={{ color: "var(--text-primary)", fontSize: "0.9rem" }}>
+                              {surah?.nameSimple ?? `Surah ${target.chapterId}`} · {target.verseKey}
+                            </strong>
+                            <div className={r.metricHint}>
+                              {rev
+                                ? `${rev.masteryPercent}% · Next: ${formatReviewDueDate(rev.dueAt, rev.intervalDays)}`
+                                : target.dueLabel}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onOpenHifzStudio(target.chapterId, target.verseNumber)}
+                            className={r.secondaryBtn}
+                          >
+                            <span>Open in Hifz</span>
+                            <ArrowRight size={14} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                    {previewQueue.targets.length > 10 ? (
+                      <p className={r.mutedCopy}>
+                        Showing first 10 of {previewQueue.targets.length} queued ayahs.
+                      </p>
+                    ) : null}
+                  </div>
+                </>
               ) : (
                 <div className={r.controlRow}>
                   <span className={r.mutedCopy}>

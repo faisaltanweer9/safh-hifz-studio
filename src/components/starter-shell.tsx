@@ -309,7 +309,13 @@ export default function StarterShell() {
   );
   const lastSyncedCircleSigRef = useRef<Map<string, string>>(new Map());
   const [circleSyncRetryTick, setCircleSyncRetryTick] = useState(0);
-  const [waterPulseKey, setWaterPulseKey] = useState(0);
+  const [waterPulse, setWaterPulse] = useState<{ key: number; growMorph: boolean }>({
+    key: 0,
+    growMorph: true,
+  });
+  const triggerWaterPulse = useCallback((growMorph = true) => {
+    setWaterPulse((prev) => ({ key: prev.key + 1, growMorph }));
+  }, []);
   const [streakDays, setStreakDays] = useState(0);
   const [activityLog, setActivityLog] = useState<Record<string, number>>({});
   const [selectedCircleId, setSelectedCircleId] = useState<string | null>(null);
@@ -1151,7 +1157,7 @@ export default function StarterShell() {
     }).then(({ state, meta }) => {
       setOasisState(state);
       if (meta.awardedDrops > 0) {
-        setWaterPulseKey((k) => k + 1);
+        triggerWaterPulse(true);
       }
       if (!meta.duplicate && meta.ineligible) {
         pushNotice("Complete the minimum activity requirement before logging Jannah Tree progress.", "error");
@@ -1184,8 +1190,8 @@ export default function StarterShell() {
       return { state: res.state, meta: res };
     }).then(({ state, meta }) => {
       setOasisState(state);
+      triggerWaterPulse(meta.awardedDrops > 0);
       if (meta.awardedDrops > 0) {
-        setWaterPulseKey((k) => k + 1);
         pushNotice(
           "33 repetitions completed (+1 daily tree drop in Jannah Tree).",
           "success",
@@ -1208,7 +1214,7 @@ export default function StarterShell() {
     }).then(({ state, meta }) => {
       setOasisState(state);
       if (meta.awardedDrops > 0) {
-        setWaterPulseKey((k) => k + 1);
+        triggerWaterPulse(true);
         pushNotice(`Hadith reading for ${verseKey} logged (+1 Jannah Tree drop).`, "success");
       } else if (!meta.duplicate) {
         pushNotice(`Hadith reading for ${verseKey} recorded in your daily activity.`, "success");
@@ -1227,7 +1233,7 @@ export default function StarterShell() {
     }).then(({ state, meta: awarded }) => {
       setOasisState(state);
       if (awarded > 0) {
-        setWaterPulseKey((k) => k + 1);
+        triggerWaterPulse(true);
         pushNotice(
           `Quran listening logged (+${awarded} Jannah Tree drop${awarded > 1 ? "s" : ""}).`,
           "success",
@@ -1328,7 +1334,7 @@ export default function StarterShell() {
     }).then(({ state, meta }) => {
       setOasisState(state);
       if (meta.awardedDrops > 0) {
-        setWaterPulseKey((k) => k + 1);
+        triggerWaterPulse(true);
       }
     });
 
@@ -2323,7 +2329,7 @@ export default function StarterShell() {
               }).then(({ state, meta: awarded }) => {
                 setOasisState(state);
                 if (awarded > 0) {
-                  setWaterPulseKey((k) => k + 1);
+                  triggerWaterPulse(true);
                   pushNotice(
                     `${summaryLabel} logged (+${awarded} daily Jannah Tree drop${awarded === 1 ? "" : "s"})`,
                     "success",
@@ -2404,7 +2410,8 @@ export default function StarterShell() {
         <SafhOasisView
           oasisState={oasisState}
           theme={theme}
-          waterPulseKey={waterPulseKey}
+          waterPulseKey={waterPulse.key}
+          waterPulseGrow={waterPulse.growMorph}
           masteredAyahs={masteredCount}
           activeSurahTitle={activeSurahTitle}
           circleJuzCompleted={myKhatamCompletedTotal}
@@ -2540,7 +2547,7 @@ export default function StarterShell() {
           }).then(({ state, meta }) => {
             setOasisState(state);
             if (meta.awardedDrops > 0) {
-              setWaterPulseKey((k) => k + 1);
+              triggerWaterPulse(true);
             }
           });
         }}
@@ -2552,7 +2559,7 @@ export default function StarterShell() {
           }).then(({ state, meta }) => {
             setOasisState(state);
             if (meta.awardedDrops > 0) {
-              setWaterPulseKey((k) => k + 1);
+              triggerWaterPulse(true);
             }
           });
         }}

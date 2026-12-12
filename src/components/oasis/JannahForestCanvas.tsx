@@ -257,8 +257,10 @@ export default function JannahForestCanvas({
           ctrl.splashTargetGroundRatio,
         );
         const sourceScreen =
-          propsRef.current.viewMode === "today" && width > 440
-            ? { x: Math.max(sx + 60, width - 84), y: height - 30 }
+          propsRef.current.viewMode === "today"
+            ? width > 440
+              ? { x: Math.max(sx + 60, width - 88), y: height - 30 }
+              : { x: Math.max(sx + 24, width * 0.68), y: height - 12 }
             : null;
         paintWaterDropletSplash(ctx, sx, gy, height, splashProgress, sourceScreen);
       }

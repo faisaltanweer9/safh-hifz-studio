@@ -204,8 +204,8 @@ export class ForestViewportController {
     let splashProgress = 0;
     if (this.splashStartMs !== null) {
       const elapsed = nowMs - this.splashStartMs;
-      if (elapsed < 620) {
-        splashProgress = elapsed / 620;
+      if (elapsed < 880) {
+        splashProgress = elapsed / 880;
       } else {
         this.splashStartMs = null;
       }

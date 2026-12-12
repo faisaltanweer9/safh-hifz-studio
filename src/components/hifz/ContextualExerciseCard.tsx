@@ -47,9 +47,9 @@ interface ContextualExerciseCardProps {
 
 const STAGE_EXERCISE_ELIGIBLE = new Set<GuidedSessionStageId>([
   "listen",
-  "memorise",
+  "repeat",
   "recall",
-  "verify",
+  "connect",
 ]);
 
 export default function ContextualExerciseCard({
@@ -108,7 +108,7 @@ export default function ContextualExerciseCard({
       };
     }
 
-    if (stageId === "memorise") {
+    if (stageId === "repeat") {
       const challenge = buildSequenceTileChallenge(activeVerse, seed, scriptVariant);
       if (challenge.orderedChunks.length < 2) return null;
       return {

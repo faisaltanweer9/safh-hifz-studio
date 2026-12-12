@@ -90,13 +90,20 @@ import { selectTodayActivity } from "@/lib/oasis/selectors";
 import type { OasisStateV3 } from "@/lib/oasis/types";
 import {
   computeNextSm2Review,
+  getGuidedStageIndex,
   getJuzStartChapterId,
+  GUIDED_SESSIONS_V2_KEY,
   GUIDED_STAGES,
+  normalizeGuidedStageId,
   RAMADAN_HIFZ_PRESETS,
+  selectBestGuidedSessionForChapter,
+  type PersistedGuidedSession,
   type ReviewRating,
+  type ScriptVariant,
   type Sm2ReviewOptions,
   type VerseReviewRecord,
 } from "@/lib/hifz-engine";
+import { readStoredScriptVariant, SCRIPT_PREFS_EVENT } from "@/lib/quran-script";
 import {
   buildGoalPayload,
   buildPreferencesPayload,
@@ -247,6 +254,7 @@ export default function StarterShell() {
   });
 
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [scriptVariant, setScriptVariant] = useState<ScriptVariant>("uthmani");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [activeHifzChapterId, setActiveHifzChapterId] = useState(
     () => Number(starterConfig.defaults.chapterId) || 1,
@@ -324,6 +332,7 @@ export default function StarterShell() {
 
   useEffect(() => {
     try {
+      setScriptVariant(readStoredScriptVariant());
       const savedTheme = localStorage.getItem(STORAGE_KEYS.theme);
       if (savedTheme === "light" || savedTheme === "dark") {
         setTheme(savedTheme);
@@ -434,38 +443,60 @@ export default function StarterShell() {
         });
       }
 
-      const savedGuidedRaw = localStorage.getItem("safh_guided_session_v1");
-      if (savedGuidedRaw) {
-        const parsedGuided = JSON.parse(savedGuidedRaw) as {
-          chapterId?: number;
-          guidedRunning?: boolean;
-          guidedCompleted?: boolean;
-          guidedStageIdx?: number;
-          rangeStart?: number;
-          rangeEnd?: number;
-        };
-        if (
-          parsedGuided.guidedRunning &&
-          !parsedGuided.guidedCompleted &&
-          parsedGuided.chapterId &&
-          parsedGuided.chapterId >= 1 &&
-          parsedGuided.chapterId <= 114
-        ) {
-          const chMeta = QURAN_SURAH_META[parsedGuided.chapterId - 1];
+      const savedV2Raw = localStorage.getItem(GUIDED_SESSIONS_V2_KEY);
+      if (savedV2Raw) {
+        const parsedMap = JSON.parse(savedV2Raw) as Record<string, PersistedGuidedSession>;
+        const activeEntry = Object.values(parsedMap || {})
+          .filter((item) => item && item.guidedRunning && !item.guidedCompleted)
+          .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0];
+        if (activeEntry && activeEntry.chapterId >= 1 && activeEntry.chapterId <= 114) {
+          const chMeta = QURAN_SURAH_META[activeEntry.chapterId - 1];
           const stageMeta =
-            GUIDED_STAGES[
-              Math.max(0, Math.min(GUIDED_STAGES.length - 1, parsedGuided.guidedStageIdx ?? 0))
-            ] ?? GUIDED_STAGES[0];
+            GUIDED_STAGES[getGuidedStageIndex(normalizeGuidedStageId(activeEntry.stageId))] ??
+            GUIDED_STAGES[0];
           setUnfinishedSession({
-            chapterId: parsedGuided.chapterId,
-            chapterName: chMeta?.nameSimple ?? `Surah ${parsedGuided.chapterId}`,
-            rangeStart: Math.max(1, parsedGuided.rangeStart ?? 1),
-            rangeEnd: Math.max(
-              Math.max(1, parsedGuided.rangeStart ?? 1),
-              parsedGuided.rangeEnd ?? 3,
-            ),
+            chapterId: activeEntry.chapterId,
+            chapterName: chMeta?.nameSimple ?? `Surah ${activeEntry.chapterId}`,
+            rangeStart: Math.max(1, activeEntry.rangeStart ?? 1),
+            rangeEnd: Math.max(Math.max(1, activeEntry.rangeStart ?? 1), activeEntry.rangeEnd ?? 3),
             stageLabel: stageMeta.label,
           });
+        }
+      } else {
+        const savedGuidedRaw = localStorage.getItem("safh_guided_session_v1");
+        if (savedGuidedRaw) {
+          const parsedGuided = JSON.parse(savedGuidedRaw) as {
+            chapterId?: number;
+            guidedRunning?: boolean;
+            guidedCompleted?: boolean;
+            stageId?: string;
+            guidedStageIdx?: number;
+            rangeStart?: number;
+            rangeEnd?: number;
+          };
+          if (
+            parsedGuided.guidedRunning &&
+            !parsedGuided.guidedCompleted &&
+            parsedGuided.chapterId &&
+            parsedGuided.chapterId >= 1 &&
+            parsedGuided.chapterId <= 114
+          ) {
+            const chMeta = QURAN_SURAH_META[parsedGuided.chapterId - 1];
+            const stageMeta =
+              GUIDED_STAGES[
+                getGuidedStageIndex(normalizeGuidedStageId(parsedGuided.stageId))
+              ] ?? GUIDED_STAGES[0];
+            setUnfinishedSession({
+              chapterId: parsedGuided.chapterId,
+              chapterName: chMeta?.nameSimple ?? `Surah ${parsedGuided.chapterId}`,
+              rangeStart: Math.max(1, parsedGuided.rangeStart ?? 1),
+              rangeEnd: Math.max(
+                Math.max(1, parsedGuided.rangeStart ?? 1),
+                parsedGuided.rangeEnd ?? 3,
+              ),
+              stageLabel: stageMeta.label,
+            });
+          }
         }
       }
 
@@ -577,6 +608,12 @@ export default function StarterShell() {
     } catch {
       // Ignore storage parsing errors
     }
+  }, []);
+
+  useEffect(() => {
+    const syncScriptPref = () => setScriptVariant(readStoredScriptVariant());
+    window.addEventListener(SCRIPT_PREFS_EVENT, syncScriptPref);
+    return () => window.removeEventListener(SCRIPT_PREFS_EVENT, syncScriptPref);
   }, []);
 
   useEffect(() => {
@@ -768,42 +805,78 @@ export default function StarterShell() {
             });
           }
         }
-        const rawGuided = localStorage.getItem("safh_guided_session_v1");
-        if (rawGuided) {
-          const parsedGuided = JSON.parse(rawGuided) as {
-            chapterId?: number;
-            guidedRunning?: boolean;
-            guidedCompleted?: boolean;
-            guidedStageIdx?: number;
-            rangeStart?: number;
-            rangeEnd?: number;
-          };
+        const rawV2 = localStorage.getItem(GUIDED_SESSIONS_V2_KEY);
+        if (rawV2) {
+          const parsedMap = JSON.parse(rawV2) as Record<string, PersistedGuidedSession>;
+          const activeEntry =
+            selectBestGuidedSessionForChapter(parsedMap || {}, activeHifzChapterId) ??
+            Object.values(parsedMap || {})
+              .filter((item) => item && item.guidedRunning && !item.guidedCompleted)
+              .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0];
           if (
-            parsedGuided.guidedRunning &&
-            !parsedGuided.guidedCompleted &&
-            parsedGuided.chapterId &&
-            parsedGuided.chapterId >= 1 &&
-            parsedGuided.chapterId <= 114
+            activeEntry &&
+            activeEntry.guidedRunning &&
+            !activeEntry.guidedCompleted &&
+            activeEntry.chapterId >= 1 &&
+            activeEntry.chapterId <= 114
           ) {
-            const chMeta = QURAN_SURAH_META[parsedGuided.chapterId - 1];
+            const chMeta = QURAN_SURAH_META[activeEntry.chapterId - 1];
             const stageMeta =
-              GUIDED_STAGES[
-                Math.max(0, Math.min(GUIDED_STAGES.length - 1, parsedGuided.guidedStageIdx ?? 0))
-              ] ?? GUIDED_STAGES[0];
+              GUIDED_STAGES[getGuidedStageIndex(normalizeGuidedStageId(activeEntry.stageId))] ??
+              GUIDED_STAGES[0];
             setUnfinishedSession({
-              chapterId: parsedGuided.chapterId,
-              chapterName: chMeta?.nameSimple ?? `Surah ${parsedGuided.chapterId}`,
-              rangeStart: Math.max(1, parsedGuided.rangeStart ?? 1),
+              chapterId: activeEntry.chapterId,
+              chapterName: chMeta?.nameSimple ?? `Surah ${activeEntry.chapterId}`,
+              rangeStart: Math.max(1, activeEntry.rangeStart ?? 1),
               rangeEnd: Math.max(
-                Math.max(1, parsedGuided.rangeStart ?? 1),
-                parsedGuided.rangeEnd ?? 3,
+                Math.max(1, activeEntry.rangeStart ?? 1),
+                activeEntry.rangeEnd ?? 3,
               ),
               stageLabel: stageMeta.label,
             });
           } else {
             setUnfinishedSession(null);
           }
+        } else {
+          const rawGuided = localStorage.getItem("safh_guided_session_v1");
+          if (rawGuided) {
+            const parsedGuided = JSON.parse(rawGuided) as {
+              chapterId?: number;
+              guidedRunning?: boolean;
+              guidedCompleted?: boolean;
+              stageId?: string;
+              guidedStageIdx?: number;
+              rangeStart?: number;
+              rangeEnd?: number;
+            };
+            if (
+              parsedGuided.guidedRunning &&
+              !parsedGuided.guidedCompleted &&
+              parsedGuided.chapterId &&
+              parsedGuided.chapterId >= 1 &&
+              parsedGuided.chapterId <= 114
+            ) {
+              const chMeta = QURAN_SURAH_META[parsedGuided.chapterId - 1];
+              const stageMeta =
+                GUIDED_STAGES[
+                  getGuidedStageIndex(normalizeGuidedStageId(parsedGuided.stageId))
+                ] ?? GUIDED_STAGES[0];
+              setUnfinishedSession({
+                chapterId: parsedGuided.chapterId,
+                chapterName: chMeta?.nameSimple ?? `Surah ${parsedGuided.chapterId}`,
+                rangeStart: Math.max(1, parsedGuided.rangeStart ?? 1),
+                rangeEnd: Math.max(
+                  Math.max(1, parsedGuided.rangeStart ?? 1),
+                  parsedGuided.rangeEnd ?? 3,
+                ),
+                stageLabel: stageMeta.label,
+              });
+            } else {
+              setUnfinishedSession(null);
+            }
+          }
         }
+        setScriptVariant(readStoredScriptVariant());
         const rawAtt = localStorage.getItem(STORAGE_KEYS.exerciseAttempts);
         if (rawAtt) {
           const parsed = JSON.parse(rawAtt) as ExerciseAttemptRecord[];
@@ -832,6 +905,8 @@ export default function StarterShell() {
         localStorage.removeItem(DAILY_PLAN_STORAGE_KEY);
         localStorage.removeItem(MEMORISATION_INVENTORY_KEY);
         localStorage.removeItem("safh_targeted_practice_v1");
+        localStorage.removeItem("safh_guided_session_v1");
+        localStorage.removeItem(GUIDED_SESSIONS_V2_KEY);
         localStorage.removeItem("safh_oasis_state_v3");
         localStorage.removeItem("safh_oasis_state_v2");
         setReviews({});
@@ -1033,6 +1108,7 @@ export default function StarterShell() {
       localStorage.removeItem(STORAGE_KEYS.onboarding);
       localStorage.removeItem("safh_targeted_practice_v1");
       localStorage.removeItem("safh_guided_session_v1");
+      localStorage.removeItem(GUIDED_SESSIONS_V2_KEY);
       localStorage.removeItem("safh_daily_plan_optin_v1");
       localStorage.removeItem("safh_oasis_state_v3");
       localStorage.removeItem("safh_oasis_state_v2");
@@ -1902,7 +1978,15 @@ export default function StarterShell() {
               {readerData.verses.map((verse) => (
                 <article className={styles["verse-row"]} key={verse.id}>
                   <span className={styles.verseKeyBadge}>{verse.verseKey ?? "Verse"}</span>
-                  <p className={styles["arabic-text"]}>{verse.arabicText}</p>
+                  <p
+                    className={`${styles["arabic-text"]} ${
+                      scriptVariant === "indopak" ? "arabic-script-indopak" : "arabic-script"
+                    }`}
+                  >
+                    {scriptVariant === "indopak"
+                      ? verse.textIndopak ?? verse.arabicText
+                      : verse.arabicText}
+                  </p>
                   <p>{verse.translationText ?? "Translation loaded from Quran Foundation."}</p>
                 </article>
               ))}
@@ -1966,7 +2050,18 @@ export default function StarterShell() {
                 searchData.verseItems.map((item, idx) => (
                   <Link className={styles["result-row"]} href={item.readerUrl ?? "/read/1"} key={idx} scroll={false}>
                     <strong>{item.verseKey ?? "Verse"}</strong>
-                    {item.arabicText ? <span className="arabic-script" style={{ fontSize: "1.3rem" }}>{item.arabicText}</span> : null}
+                    {item.arabicText ? (
+                      <span
+                        className={
+                          scriptVariant === "indopak" ? "arabic-script-indopak" : "arabic-script"
+                        }
+                        style={{ fontSize: "1.3rem" }}
+                      >
+                        {scriptVariant === "indopak"
+                          ? item.arabicIndopak ?? item.arabicText
+                          : item.arabicText}
+                      </span>
+                    ) : null}
                     <span>{item.text ?? "Open verse"}</span>
                   </Link>
                 ))

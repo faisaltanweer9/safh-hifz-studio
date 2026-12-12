@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import type { ScriptVariant } from "@/lib/hifz-engine";
+import { notifyScriptPrefsChanged } from "@/lib/quran-script";
 import {
   LEARNER_PROFILES,
   type DailyDurationPreset,
@@ -168,6 +169,7 @@ export default function SettingsWorkspace({
       const next = { ...prev, ...patch };
       try {
         localStorage.setItem(STUDIO_PREFS_STORAGE_KEY, JSON.stringify(next));
+        notifyScriptPrefsChanged();
       } catch {
         // Ignore storage write failures
       }

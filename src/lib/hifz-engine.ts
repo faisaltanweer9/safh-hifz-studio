@@ -677,13 +677,7 @@ export function computeKhatamGoalPlan(
   };
 }
 
-export type GuidedSessionStageId =
-  | "listen"
-  | "understand"
-  | "memorise"
-  | "recall"
-  | "verify"
-  | "retain";
+export type GuidedSessionStageId = "listen" | "repeat" | "recall" | "connect";
 
 export interface GuidedStageDefinition {
   id: GuidedSessionStageId;
@@ -697,39 +691,56 @@ export const GUIDED_STAGES: readonly GuidedStageDefinition[] = [
     id: "listen",
     order: 1,
     label: "Listen",
-    summary: "Hear your target range with steady recitation cadence before reciting.",
+    summary: "Hear the ayah clearly with steady recitation and word meaning before reciting.",
   },
   {
-    id: "understand",
+    id: "repeat",
     order: 2,
-    label: "Understand",
-    summary: "Connect translation, word meanings, and Tafsir context.",
-  },
-  {
-    id: "memorise",
-    order: 3,
-    label: "Memorise",
-    summary: "Practise the range with First Words prompts and deliberate loops.",
+    label: "Repeat",
+    summary: "Recite along cleanly with deliberate repetitions until the flow feels steady.",
   },
   {
     id: "recall",
-    order: 4,
+    order: 3,
     label: "Recall",
-    summary: "Recite without visible meaning hints; reveals mark assisted recall.",
+    summary: "Recite the ayah from memory, then reveal and compare carefully.",
   },
   {
-    id: "verify",
-    order: 5,
-    label: "Check",
-    summary: "Reveal Mushaf text and parallel-verse checkpoints to confirm accuracy.",
-  },
-  {
-    id: "retain",
-    order: 6,
-    label: "Retain",
-    summary: "Grade each ayah honestly so your next spaced review is scheduled accurately.",
+    id: "connect",
+    order: 4,
+    label: "Connect",
+    summary: "Link this ayah with the previous ayahs in order so the passage flows together.",
   },
 ] as const;
+
+export function normalizeGuidedStageId(raw: string | undefined): GuidedSessionStageId {
+  if (raw === "listen" || raw === "repeat" || raw === "recall" || raw === "connect") {
+    return raw;
+  }
+  if (raw === "understand" || raw === "memorise") return "repeat";
+  if (raw === "verify" || raw === "retain") return "connect";
+  return "listen";
+}
+
+export function getGuidedStageIndex(stageId: GuidedSessionStageId): number {
+  const idx = GUIDED_STAGES.findIndex((s) => s.id === stageId);
+  return idx >= 0 ? idx : 0;
+}
+
+export function getCumulativeConnectBounds(
+  rangeStart: number,
+  rangeEnd: number,
+  currentAyahNumber: number,
+): { from: number; to: number; isRangeLink: boolean } {
+  const safeStart = Math.max(1, Math.floor(rangeStart));
+  const safeEnd = Math.max(safeStart, Math.floor(rangeEnd));
+  const safeCurrent = Math.max(safeStart, Math.min(safeEnd, Math.floor(currentAyahNumber)));
+  return {
+    from: safeStart,
+    to: safeCurrent,
+    isRangeLink: safeCurrent > safeStart,
+  };
+}
 
 export type HifzSessionTrack = "sabaq" | "sabqi" | "manzil";
 
@@ -820,9 +831,98 @@ export function computeGuidedSessionOutcome(
   };
 }
 
+export interface PersistedGuidedSession {
+  portionKey: string;
+  chapterId: number;
+  studioMode: "adaptive" | "guided";
+  sessionId: string;
+  sessionTrack: HifzSessionTrack;
+  guidedRecallMethod: RecallLevel;
+  guidedRunning: boolean;
+  guidedCompleted: boolean;
+  stageId: GuidedSessionStageId;
+  guidedStageIdx: number;
+  currentAyahNumber: number;
+  repetitionsCompleted: number;
+  connectedUpToAyah: number;
+  rangeStart: number;
+  rangeEnd: number;
+  loopTarget: number;
+  practiceLog: GuidedPracticeLog;
+  consistencyLogged: boolean;
+  updatedAt: string;
+}
+
+export const GUIDED_SESSIONS_V2_KEY = "safh_guided_sessions_v2";
+export const GUIDED_SESSION_LEGACY_KEY = "safh_guided_session_v1";
+
+export function buildGuidedPortionKey(chapterId: number, rangeStart: number, rangeEnd: number): string {
+  const safeStart = Math.max(1, Math.floor(rangeStart));
+  const safeEnd = Math.max(safeStart, Math.floor(rangeEnd));
+  return `${Math.max(1, Math.floor(chapterId))}:${safeStart}-${safeEnd}`;
+}
+
+export function upsertGuidedSessionInMap(
+  existingMap: Record<string, PersistedGuidedSession>,
+  entry: PersistedGuidedSession,
+): Record<string, PersistedGuidedSession> {
+  return {
+    ...existingMap,
+    [entry.portionKey]: entry,
+  };
+}
+
+export function removeGuidedSessionFromMap(
+  existingMap: Record<string, PersistedGuidedSession>,
+  portionKey: string,
+): Record<string, PersistedGuidedSession> {
+  const next = { ...existingMap };
+  delete next[portionKey];
+  return next;
+}
+
+export function selectBestGuidedSessionForChapter(
+  sessionsMap: Record<string, PersistedGuidedSession>,
+  chapterId: number,
+  preferredPortion?: { startVerse: number; endVerse: number } | null,
+): PersistedGuidedSession | null {
+  const candidates = Object.values(sessionsMap)
+    .filter((item) => item && item.chapterId === chapterId && (item.guidedRunning || item.guidedCompleted))
+    .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+
+  if (preferredPortion) {
+    const exactKey = buildGuidedPortionKey(
+      chapterId,
+      preferredPortion.startVerse,
+      preferredPortion.endVerse,
+    );
+    const exact = sessionsMap[exactKey];
+    if (exact && (exact.guidedRunning || exact.guidedCompleted)) {
+      return exact;
+    }
+  }
+
+  return candidates.find((c) => c.guidedRunning && !c.guidedCompleted) ?? candidates[0] ?? null;
+}
+
+export function getPausedGuidedSessions(
+  sessionsMap: Record<string, PersistedGuidedSession>,
+  excludePortionKey?: string,
+): PersistedGuidedSession[] {
+  return Object.values(sessionsMap)
+    .filter(
+      (item) =>
+        item &&
+        item.guidedRunning &&
+        !item.guidedCompleted &&
+        (!excludePortionKey || item.portionKey !== excludePortionKey),
+    )
+    .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+}
+
 export interface ReviewChoiceMeta {
   rating: ReviewRating;
-  label: "Again" | "Hard" | "Good" | "Easy";
+  label: string;
   description: string;
   tone: "again" | "hard" | "good" | "easy";
 }
@@ -830,26 +930,26 @@ export interface ReviewChoiceMeta {
 export const REVIEW_CHOICE_META: readonly ReviewChoiceMeta[] = [
   {
     rating: "again",
-    label: "Again",
-    description: "I couldn't recall the ayah.",
+    label: "I need more practice",
+    description: "Repeat again in today's session",
     tone: "again",
   },
   {
     rating: "hard",
-    label: "Hard",
-    description: "I recalled it with difficulty.",
+    label: "I remembered with difficulty",
+    description: "Schedules a shorter review interval",
     tone: "hard",
   },
   {
     rating: "good",
-    label: "Good",
-    description: "I recalled it correctly.",
+    label: "I remembered correctly",
+    description: "Schedules standard spaced review",
     tone: "good",
   },
   {
     rating: "mastered",
-    label: "Easy",
-    description: "I recalled it confidently.",
+    label: "I remembered confidently",
+    description: "Extends spaced retention interval",
     tone: "easy",
   },
 ] as const;

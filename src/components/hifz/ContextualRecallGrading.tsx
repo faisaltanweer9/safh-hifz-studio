@@ -118,17 +118,17 @@ export default function ContextualRecallGrading({
           <span className={s.gradeInfo}>
             {reviewRecord
               ? `Next review: ${formatReviewDueDate(reviewRecord.dueAt, reviewRecord.intervalDays)} · Reading mode does not prove unaided recall.`
-              : "Free study · Test recall from memory before grading."}
+              : "Study complete · Test yourself from memory before grading."}
           </span>
           {onSwitchToRecall ? (
             <button
               type="button"
               onClick={onSwitchToRecall}
-              className={s.secondaryBtn}
-              aria-label={`Test recall for ayah ${verseKey}`}
+              className={s.primaryBtn}
+              aria-label={`Recall ayah ${verseKey} from memory`}
             >
-              <span>Test Recall</span>
-              <ArrowRight size={13} />
+              <span>Recall from memory</span>
+              <ArrowRight size={14} />
             </button>
           ) : null}
         </div>
@@ -154,10 +154,10 @@ export default function ContextualRecallGrading({
             type="button"
             onClick={onRevealToCompare}
             className={s.primaryBtn}
-            aria-label={`Reveal ayah ${verseKey} to compare`}
+            aria-label={`Reveal ayah ${verseKey} and compare`}
           >
             <Eye size={14} />
-            <span>Reveal &amp; Compare</span>
+            <span>Reveal and compare</span>
           </button>
         </div>
       </div>

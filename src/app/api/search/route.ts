@@ -46,6 +46,7 @@ export async function GET(request: NextRequest) {
     if (hit) {
       verseItems.push({
         arabicText: hit.textUthmani,
+        arabicIndopak: hit.textIndopak,
         readerUrl: `/read/${chId}`,
         text: hit.translationText,
         verseKey: hit.verseKey,
@@ -65,6 +66,7 @@ export async function GET(request: NextRequest) {
         ) {
           verseItems.push({
             arabicText: verse.textUthmani,
+            arabicIndopak: verse.textIndopak,
             readerUrl: `/read/${pack.chapter.id}`,
             text: verse.translationText,
             verseKey: verse.verseKey,

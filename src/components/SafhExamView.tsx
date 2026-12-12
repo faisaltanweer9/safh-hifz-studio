@@ -13,6 +13,7 @@ import useSWR from "swr";
 
 import type { ChapterSummary, HifzChapterPayload } from "@/lib/hifz-data";
 import type { VerseReviewRecord, ScriptVariant } from "@/lib/hifz-engine";
+import { notifyScriptPrefsChanged, SCRIPT_PREFS_EVENT } from "@/lib/quran-script";
 import {
   buildPortionFromSurah,
   type SharedQuranPortion,
@@ -263,7 +264,21 @@ export function SafhExamView({
       setSpeechSupported(Boolean(w.SpeechRecognition || w.webkitSpeechRecognition));
     }
 
+    const onPrefsSync = () => {
+      const updated = readJsonStorage<{ scriptVariant?: ScriptVariant; arabicFontRem?: number }>(
+        STUDIO_PREFS_STORAGE_KEY,
+        {},
+      );
+      if (updated.scriptVariant === "uthmani" || updated.scriptVariant === "indopak") {
+        setScriptVariant(updated.scriptVariant);
+      }
+      if (typeof updated.arabicFontRem === "number" && Number.isFinite(updated.arabicFontRem)) {
+        setArabicFontRem(Math.min(2.6, Math.max(1.5, updated.arabicFontRem)));
+      }
+    };
+    window.addEventListener(SCRIPT_PREFS_EVENT, onPrefsSync);
     return () => {
+      window.removeEventListener(SCRIPT_PREFS_EVENT, onPrefsSync);
       recognitionRef.current?.stop();
       audioRef.current?.pause();
     };
@@ -291,6 +306,7 @@ export function SafhExamView({
         scriptVariant: nextScript,
         arabicFontRem: nextFontRem,
       });
+      notifyScriptPrefsChanged();
     },
     [],
   );

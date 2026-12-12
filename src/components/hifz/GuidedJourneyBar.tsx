@@ -1,15 +1,28 @@
 "use client";
 
 import React from "react";
-import { Check, ChevronLeft, ChevronRight, FastForward, LogOut, Sparkles } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  FastForward,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 
 import type { ChapterSummary, HifzVerseItem } from "@/lib/hifz-data";
 import {
   GUIDED_STAGES,
   HIFZ_SESSION_TRACKS,
+  getCumulativeConnectBounds,
   type GuidedSessionOutcome,
   type GuidedSessionStageId,
   type HifzSessionTrack,
+  type PersistedGuidedSession,
   type RecallLevel,
   type ScriptVariant,
 } from "@/lib/hifz-engine";
@@ -26,6 +39,8 @@ interface GuidedJourneyBarProps {
   guidedRecallMethod: RecallLevel;
   stageIndex: number;
   skippedStages: GuidedSessionStageId[];
+  currentAyahNumber: number;
+  repetitionsCompleted: number;
   rangeStart: number;
   rangeEnd: number;
   loopTarget: number;
@@ -38,6 +53,7 @@ interface GuidedJourneyBarProps {
   outcome: GuidedSessionOutcome;
   consistencyRecorded: boolean;
   targetedCountForChapter: number;
+  pausedSessions: PersistedGuidedSession[];
   onSelectTrack: (track: HifzSessionTrack) => void;
   onChangeGuidedRecallMethod: (method: RecallLevel) => void;
   onChangeRangeStart: (n: number) => void;
@@ -48,7 +64,14 @@ interface GuidedJourneyBarProps {
   onPrevStage: () => void;
   onNextStage: () => void;
   onSkipStage: () => void;
+  onIncrementRepetition: () => void;
+  onAdvanceNextAyah: () => void;
+  onJumpToAyah: (ayahNumber: number) => void;
+  onPlayConnectedPassage: (fromAyah: number, toAyah: number) => void;
   onFinishSession: () => void;
+  onPauseSession: () => void;
+  onResumeSavedSession: (saved: PersistedGuidedSession) => void;
+  onDismissSavedSession: (portionKey: string) => void;
   onRecordConsistency: () => void;
   onPlayExerciseAudio: (audioUrl: string | null) => void;
   onRecordAttempt: (attempt: ExerciseAttemptRecord) => void;
@@ -68,6 +91,8 @@ export default function GuidedJourneyBar({
   guidedRecallMethod,
   stageIndex,
   skippedStages,
+  currentAyahNumber,
+  repetitionsCompleted,
   rangeStart,
   rangeEnd,
   loopTarget,
@@ -80,6 +105,7 @@ export default function GuidedJourneyBar({
   outcome,
   consistencyRecorded,
   targetedCountForChapter,
+  pausedSessions,
   onSelectTrack,
   onChangeGuidedRecallMethod,
   onChangeRangeStart,
@@ -90,7 +116,14 @@ export default function GuidedJourneyBar({
   onPrevStage,
   onNextStage,
   onSkipStage,
+  onIncrementRepetition,
+  onAdvanceNextAyah,
+  onJumpToAyah,
+  onPlayConnectedPassage,
   onFinishSession,
+  onPauseSession,
+  onResumeSavedSession,
+  onDismissSavedSession,
   onRecordConsistency,
   onPlayExerciseAudio,
   onRecordAttempt,
@@ -99,6 +132,10 @@ export default function GuidedJourneyBar({
 }: GuidedJourneyBarProps) {
   const activeTrackMeta =
     HIFZ_SESSION_TRACKS.find((t) => t.id === sessionTrack) ?? HIFZ_SESSION_TRACKS[0];
+  const safeMin = Math.max(1, Math.min(rangeStart, rangeEnd));
+  const safeMax = Math.max(safeMin, Math.max(rangeStart, rangeEnd));
+  const safeCurrentAyah = Math.max(safeMin, Math.min(safeMax, currentAyahNumber));
+  const arabicClass = scriptVariant === "indopak" ? "arabic-script-indopak" : "arabic-script";
 
   if (completed) {
     return (
@@ -110,8 +147,8 @@ export default function GuidedJourneyBar({
             </span>
             <h2 className={s.completionHeading}>Honest Practice Summary</h2>
             <p className={s.journeySummary}>
-              Range {rangeStart}–{rangeEnd} · {loopTarget}× target repetitions · skipped stages and
-              multiple-choice checks do not auto-mark verses Mastered.
+              Ayahs {safeMin}–{safeMax} · {loopTarget}× target repetitions · skipped stages and
+              multiple-choice checks never auto-mark ayahs Retained.
             </p>
           </div>
           <div className={s.toolbarGroup}>
@@ -129,10 +166,11 @@ export default function GuidedJourneyBar({
                   : "Log to Oasis Consistency (+2)"}
             </button>
             <button type="button" onClick={onStartSession} className={s.secondaryBtn}>
-              New Guided Range
+              <RotateCcw size={14} />
+              Practice Again
             </button>
             <button type="button" onClick={onExitGuided} className={s.secondaryBtn}>
-              Back to Adaptive Studio
+              Back to Studio
             </button>
           </div>
         </div>
@@ -152,20 +190,20 @@ export default function GuidedJourneyBar({
           </div>
           <div className={s.completionStat}>
             <span className={s.completionStatValue}>{outcome.revisionNeeded}</span>
-            <span className={s.completionStatLabel}>Revision Needed</span>
+            <span className={s.completionStatLabel}>Need More Practice</span>
           </div>
           <div className={s.completionStat}>
             <span className={s.completionStatValue}>
               {outcome.nextScheduledDays !== null ? `${outcome.nextScheduledDays}d` : "—"}
             </span>
-            <span className={s.completionStatLabel}>Next Scheduled Review</span>
+            <span className={s.completionStatLabel}>Next Review</span>
           </div>
         </div>
 
         {targetedCountForChapter > 0 ? (
           <p className={s.trackNote}>
-            {targetedCountForChapter} targeted practice item
-            {targetedCountForChapter === 1 ? "" : "s"} queued from missed checks for focused revisit.
+            {targetedCountForChapter} focused check
+            {targetedCountForChapter === 1 ? "" : "s"} queued in Memory Practice for extra reinforcement.
           </p>
         ) : null}
       </section>
@@ -177,26 +215,21 @@ export default function GuidedJourneyBar({
       <section className={s.journeyCard} aria-label="Guided memorisation session setup">
         <div className={s.journeyHeader}>
           <div>
-            <span className={s.sectionLabel}>GUIDED SIX-STAGE SESSION · SABAQ, SABQI &amp; MANZIL</span>
-            <h2 className={s.journeyTitle}>
-              Listen → Understand → Memorise → Recall → Verify → Retain
-            </h2>
+            <span className={s.sectionLabel}>GUIDED HIFZ FLOW · TRADITIONAL METHOD</span>
+            <h2 className={s.journeyTitle}>Listen → Repeat → Recall → Connect</h2>
             <p className={s.journeySummary}>
-              {activeTrackMeta.subtitle} Suggested editable defaults (3 ayahs, 5× loops) — adjust
-              freely.
+              Memorise one ayah at a time, then connect cumulative ayahs (1, then 2, then 1–2, then 3, then 1–3). Pause anytime without losing progress.
             </p>
           </div>
         </div>
 
-        <div className={s.trackRow} role="group" aria-label="Session track">
+        <div className={s.trackRow} role="group" aria-label="Session focus">
           {HIFZ_SESSION_TRACKS.map((track) => (
             <button
               key={track.id}
               type="button"
               onClick={() => onSelectTrack(track.id)}
-              className={`${s.modeTab} ${
-                sessionTrack === track.id ? s.modeTabActive : ""
-              }`}
+              className={`${s.modeTab} ${sessionTrack === track.id ? s.modeTabActive : ""}`}
             >
               {track.label}
             </button>
@@ -250,7 +283,7 @@ export default function GuidedJourneyBar({
             </div>
           </div>
           <div className={s.fieldGroup}>
-            <span className={s.fieldLabel}>Recall Method</span>
+            <span className={s.fieldLabel}>Recall Cue</span>
             <div className={s.pillGroup}>
               {(
                 [
@@ -273,25 +306,74 @@ export default function GuidedJourneyBar({
             </div>
           </div>
           <button type="button" onClick={onStartSession} className={s.primaryBtn}>
-            Begin 6-Stage Session
+            <Play size={14} />
+            Start Guided Memorisation
           </button>
         </div>
+
+        {pausedSessions.length > 0 ? (
+          <div className={s.pausedSessionsList} aria-label="Paused guided sessions">
+            <span className={s.fieldLabel}>Paused Guided Sessions (Saved on This Device)</span>
+            {pausedSessions.slice(0, 4).map((saved) => {
+              const meta = chapters.find((ch) => ch.id === saved.chapterId);
+              const stageMeta =
+                GUIDED_STAGES.find((st) => st.id === saved.stageId) ?? GUIDED_STAGES[0];
+              return (
+                <div key={saved.portionKey} className={s.pausedSessionItem}>
+                  <span>
+                    <strong>{meta?.nameSimple ?? `Surah ${saved.chapterId}`}</strong>{" "}
+                    {saved.rangeStart}–{saved.rangeEnd} · Ayah {saved.currentAyahNumber} ({stageMeta.label})
+                  </span>
+                  <div className={s.toolbarGroup}>
+                    <button
+                      type="button"
+                      onClick={() => onResumeSavedSession(saved)}
+                      className={s.secondaryBtn}
+                    >
+                      Resume
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDismissSavedSession(saved.portionKey)}
+                      className={s.ghostBtn}
+                      aria-label={`Dismiss paused session ${meta?.nameSimple ?? saved.chapterId}`}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
       </section>
     );
   }
 
   const currentStage = GUIDED_STAGES[stageIndex] ?? GUIDED_STAGES[0];
   const isFinalStage = stageIndex >= GUIDED_STAGES.length - 1;
+  const connectBounds = getCumulativeConnectBounds(safeMin, safeMax, safeCurrentAyah);
+  const hasMoreAyahsInGroup = safeCurrentAyah < safeMax;
+  const connectedVersesSlice =
+    currentStage.id === "connect"
+      ? verses.filter(
+          (v) => v.verseNumber >= connectBounds.from && v.verseNumber <= connectBounds.to,
+        )
+      : [];
 
   return (
-    <section className={s.journeyCard} aria-label="Active guided session stage">
+    <section className={s.journeyCard} aria-label="Active guided memorisation session">
       <div className={s.journeyHeader}>
         <div>
           <span className={s.sectionLabel}>
-            {activeTrackMeta.label.toUpperCase()} · STAGE {currentStage.order} OF{" "}
-            {GUIDED_STAGES.length} · AYAHS {rangeStart}–{rangeEnd}
+            {activeTrackMeta.label.toUpperCase()} · AYAH {safeCurrentAyah} OF {safeMin}–{safeMax} · STEP{" "}
+            {currentStage.order} OF {GUIDED_STAGES.length}
           </span>
-          <h2 className={s.journeyTitle}>{currentStage.label}</h2>
+          <h2 className={s.journeyTitle}>
+            {currentStage.id === "connect" && connectBounds.isRangeLink
+              ? `Connect Ayahs ${connectBounds.from}–${connectBounds.to}`
+              : currentStage.label}
+          </h2>
           <p className={s.journeySummary}>{currentStage.summary}</p>
         </div>
 
@@ -309,35 +391,47 @@ export default function GuidedJourneyBar({
             type="button"
             onClick={onSkipStage}
             className={s.secondaryBtn}
-            title="Skip this stage without recording recall credit"
+            title="Skip this step without losing progress or claiming mastery"
           >
             <FastForward size={14} />
-            Skip Stage
+            Skip Step
           </button>
-          {isFinalStage ? (
+          {currentStage.id === "connect" ? (
+            hasMoreAyahsInGroup ? (
+              <button type="button" onClick={onAdvanceNextAyah} className={s.primaryBtn}>
+                Next Ayah ({safeCurrentAyah + 1})
+                <ChevronRight size={14} />
+              </button>
+            ) : (
+              <button type="button" onClick={onFinishSession} className={s.primaryBtn}>
+                <Check size={14} />
+                Complete Session
+              </button>
+            )
+          ) : isFinalStage ? (
             <button type="button" onClick={onFinishSession} className={s.primaryBtn}>
               <Check size={14} />
               Complete Session
             </button>
           ) : (
             <button type="button" onClick={onNextStage} className={s.primaryBtn}>
-              Next Stage
+              Next Step
               <ChevronRight size={14} />
             </button>
           )}
           <button
             type="button"
-            onClick={onExitGuided}
+            onClick={onPauseSession}
             className={s.secondaryBtn}
-            aria-label="Exit guided journey"
+            aria-label="Pause guided session and keep progress"
           >
-            <LogOut size={14} />
-            Exit
+            <Pause size={14} />
+            Pause
           </button>
         </div>
       </div>
 
-      <div className={s.stepperTrack} role="list" aria-label="Guided session stages">
+      <div className={s.stepperTrack} role="list" aria-label="Guided memorisation steps">
         {GUIDED_STAGES.map((stage, idx) => {
           const isCurrent = idx === stageIndex;
           const isSkipped = skippedStages.includes(stage.id);
@@ -359,6 +453,76 @@ export default function GuidedJourneyBar({
           );
         })}
       </div>
+
+      {safeMax > safeMin ? (
+        <div className={s.toolbarGroup} role="group" aria-label="Ayahs in this guided group">
+          <span className={s.fieldLabel}>Group Ayahs:</span>
+          {Array.from({ length: Math.min(20, safeMax - safeMin + 1) }, (_, idx) => safeMin + idx).map(
+            (ayahNum) => (
+              <button
+                key={ayahNum}
+                type="button"
+                onClick={() => onJumpToAyah(ayahNum)}
+                className={`${s.pillBtn} ${safeCurrentAyah === ayahNum ? s.pillBtnActive : ""}`}
+              >
+                {chapter?.id ?? 1}:{ayahNum}
+              </button>
+            ),
+          )}
+        </div>
+      ) : null}
+
+      {currentStage.id === "repeat" ? (
+        <div className={s.guidedConnectBox}>
+          <div className={s.guidedConnectRow}>
+            <span className={s.journeySummary}>
+              Repetitions on {chapter?.nameSimple ?? "Ayah"} {safeCurrentAyah}:{" "}
+              <strong>
+                {repetitionsCompleted} / {loopTarget}
+              </strong>
+            </span>
+            <button type="button" onClick={onIncrementRepetition} className={s.secondaryBtn}>
+              <Plus size={14} />
+              Log Repetition
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {currentStage.id === "connect" ? (
+        <div className={s.guidedConnectBox}>
+          <div className={s.guidedConnectRow}>
+            <span className={s.journeySummary}>
+              {connectBounds.isRangeLink
+                ? `Cumulative connection: recite ayahs ${connectBounds.from} to ${connectBounds.to} together seamlessly.`
+                : `Ayah ${connectBounds.from} is complete. Continue to Ayah ${Math.min(
+                    safeMax,
+                    connectBounds.from + 1,
+                  )} next to connect verses in order.`}
+            </span>
+            {connectBounds.isRangeLink ? (
+              <button
+                type="button"
+                onClick={() => onPlayConnectedPassage(connectBounds.from, connectBounds.to)}
+                className={s.secondaryBtn}
+              >
+                <Play size={14} />
+                Listen {connectBounds.from}–{connectBounds.to}
+              </button>
+            ) : null}
+          </div>
+          {connectBounds.isRangeLink && connectedVersesSlice.length > 1 ? (
+            <div className={s.guidedConnectVerses}>
+              {connectedVersesSlice.map((v) => (
+                <div key={v.verseKey} className={arabicClass}>
+                  {scriptVariant === "indopak" ? v.textIndopak : v.textUthmani}{" "}
+                  <span className={s.ayahMarker}>({v.verseNumber})</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <ContextualExerciseCard
         key={`${sessionId}-${currentStage.id}-${activeVerseIndex}`}

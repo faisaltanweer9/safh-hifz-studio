@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 
 import ContextualRecallGrading from "@/components/hifz/ContextualRecallGrading";
+import { SCRIPT_PREFS_EVENT } from "@/lib/quran-script";
 import QuranPortionPicker from "@/components/hifz/QuranPortionPicker";
 import { getLocalDateKey, QURAN_SURAH_META } from "@/lib/hifz-analytics";
 import {
@@ -217,30 +218,35 @@ export default function RevisionWorkspace({
   useEffect(() => {
     setRevPrefs(loadRevisionPreferences());
     setPortionLogs(loadPortionRevisionLogs());
-    try {
-      const rawStudio = localStorage.getItem("safh_studio_prefs_v1");
-      if (rawStudio) {
-        const p = JSON.parse(rawStudio) as Partial<StudioPrefsLite>;
-        setStudioPrefs({
-          scriptVariant:
-            p.scriptVariant === "indopak" || p.scriptVariant === "uthmani"
-              ? p.scriptVariant
-              : "uthmani",
-          arabicFontRem:
-            typeof p.arabicFontRem === "number" && p.arabicFontRem >= 1.5 && p.arabicFontRem <= 3
-              ? p.arabicFontRem
-              : 2.15,
-          translationFontRem:
-            typeof p.translationFontRem === "number" &&
-            p.translationFontRem >= 0.8 &&
-            p.translationFontRem <= 1.5
-              ? p.translationFontRem
-              : 1.0,
-        });
+    const syncStudioPrefs = () => {
+      try {
+        const rawStudio = localStorage.getItem("safh_studio_prefs_v1");
+        if (rawStudio) {
+          const p = JSON.parse(rawStudio) as Partial<StudioPrefsLite>;
+          setStudioPrefs({
+            scriptVariant:
+              p.scriptVariant === "indopak" || p.scriptVariant === "uthmani"
+                ? p.scriptVariant
+                : "uthmani",
+            arabicFontRem:
+              typeof p.arabicFontRem === "number" && p.arabicFontRem >= 1.5 && p.arabicFontRem <= 3
+                ? p.arabicFontRem
+                : 2.15,
+            translationFontRem:
+              typeof p.translationFontRem === "number" &&
+              p.translationFontRem >= 0.8 &&
+              p.translationFontRem <= 1.5
+                ? p.translationFontRem
+                : 1.0,
+          });
+        }
+      } catch {
+        // Ignore
       }
-    } catch {
-      // Ignore
-    }
+    };
+    syncStudioPrefs();
+    window.addEventListener(SCRIPT_PREFS_EVENT, syncStudioPrefs);
+    return () => window.removeEventListener(SCRIPT_PREFS_EVENT, syncStudioPrefs);
   }, []);
 
   useEffect(() => {

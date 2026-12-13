@@ -53,7 +53,7 @@ function formatContributionTags(c: OasisContributions): string[] {
   if (c.hadith > 0) tags.push(`Hadith +${c.hadith}`);
   if (c.dhikr > 0) tags.push(`Dhikr +${c.dhikr}`);
   if (c.khatam > 0) tags.push(`Khatam +${c.khatam}`);
-  if (c.legacy > 0) tags.push(`Earlier Grove +${c.legacy}`);
+  if (c.legacy > 0) tags.push(`Saved earlier +${c.legacy}`);
   return tags;
 }
 
@@ -129,13 +129,13 @@ export default function MyForestPanel({
         onToggle={(e) => setShowCatalog((e.currentTarget as HTMLDetailsElement).open)}
       >
         <summary className={styles.disclosureSummary}>
-          <span>Botanical Collection ({discoveredSpeciesIds.size} of 15 species)</span>
+          <span>Tree Guide ({discoveredSpeciesIds.size} of 15 trees)</span>
           <span className={styles.detailNote}>Optional guide</span>
         </summary>
         <div className={styles.disclosureBody}>
           <p className={styles.honestyNote}>
-            Symbolic botanical artwork for personal reflection — not a literal depiction of
-            Paradise. A completed daily tree retains its assigned species in local device storage.
+            Peaceful artwork to reflect on — not a literal picture of Paradise. Each completed day
+            keeps its tree saved on your device.
           </p>
           <div className={styles.speciesGrid}>
             {OASIS_SPECIES_CATALOG.map((species) => {
@@ -190,7 +190,7 @@ export default function MyForestPanel({
               className={styles.secondaryActionBtn}
             >
               <Trees size={15} strokeWidth={1.75} />
-              <span>Preview a 30-day forest</span>
+              <span>Preview sample forest</span>
             </button>
           </div>
         </div>
@@ -255,10 +255,10 @@ export default function MyForestPanel({
       {!fullscreen && exampleMode ? (
         <div className={styles.exampleBanner} role="status" aria-label="Example Forest preview notice">
           <div>
-            <p className={styles.exampleBannerTitle}>Example Forest — illustrative preview</p>
+            <p className={styles.exampleBannerTitle}>Sample Forest Preview</p>
             <p className={styles.detailNote}>
-              30 sample trees across all 15 species. Does not modify your personal trees, streaks,
-              Quran records, or Circles.
+              30 example trees showing all 15 kinds. This preview does not change your real trees,
+              streaks, Quran records, or Circles.
             </p>
           </div>
           <button
@@ -298,7 +298,7 @@ export default function MyForestPanel({
               <span className={styles.fullscreenSub}>
                 {activeSlot.completionDate
                   ? formatOasisCalendarDate(activeSlot.completionDate)
-                  : "Earlier Grove"}{" "}
+                  : "Saved Earlier"}{" "}
                 · {historicalTrees.length} completed trees
               </span>
             </div>
@@ -359,7 +359,7 @@ export default function MyForestPanel({
                   className={styles.secondaryActionBtn}
                 >
                   <Trees size={15} strokeWidth={1.75} />
-                  <span>Preview a 30-day forest</span>
+                  <span>Preview sample forest</span>
                 </button>
               ) : null}
             </div>
@@ -385,7 +385,7 @@ export default function MyForestPanel({
 
               <span className={styles.treeMetaTag}>
                 {activeSlot.isLegacy || !activeSlot.completionDate
-                  ? "Earlier Grove"
+                  ? "Saved Earlier"
                   : formatOasisCalendarDate(activeSlot.completionDate)}
               </span>
             </div>
@@ -425,9 +425,9 @@ export default function MyForestPanel({
                     <Lock size={12} />
                     {activeSlot.privateIntention
                       ? isRevealed
-                        ? `Private intention: "${activeSlot.privateIntention}"`
-                        : "Private intention hidden"
-                      : "No private intention saved"}
+                        ? `Personal intention: "${activeSlot.privateIntention}"`
+                        : "Personal intention hidden"
+                      : "No personal intention saved"}
                   </span>
                   <div className={styles.actionRow}>
                     {activeSlot.privateIntention ? (
@@ -472,8 +472,8 @@ export default function MyForestPanel({
                       maxLength={60}
                       value={draftName}
                       onChange={(e) => setDraftName(e.target.value)}
-                      placeholder="Optional tree name"
-                      aria-label="Edit historical tree name"
+                      placeholder="Tree name (optional)"
+                      aria-label="Edit tree name"
                       className={styles.personalInput}
                     />
                     <input
@@ -481,8 +481,8 @@ export default function MyForestPanel({
                       maxLength={240}
                       value={draftIntention}
                       onChange={(e) => setDraftIntention(e.target.value)}
-                      placeholder="Private intention (stored on this device)"
-                      aria-label="Edit historical private intention"
+                      placeholder="Personal intention (saved on this device)"
+                      aria-label="Edit personal intention"
                       className={styles.personalInput}
                     />
                     <button type="submit" className={styles.primaryActionLink}>

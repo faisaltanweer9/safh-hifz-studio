@@ -41,30 +41,30 @@ export default function DailyActivitySummary({
       <div className={s.metricRow3}>
         <div className={s.metricMini}>
           <span className={s.metricValue}>{streak.current}d</span>
-          <span className={s.metricLabel}>Activity Streak</span>
+          <span className={s.metricLabel}>Day Streak</span>
         </div>
         <div className={s.metricMini}>
           <span className={s.metricValue}>{freezes.remaining}</span>
-          <span className={s.metricLabel}>Freezes Left</span>
+          <span className={s.metricLabel}>Rest Days Left</span>
         </div>
         {showPlanMetric ? (
           <div className={s.metricMini}>
             <span className={s.metricValue}>
               {planCompletedCount}/{planTotalCount}
             </span>
-            <span className={s.metricLabel}>Optional Plan</span>
+            <span className={s.metricLabel}>Daily Tasks</span>
           </div>
         ) : (
           <div className={s.metricMini}>
             <span className={s.metricValue}>{todayActivity.distinctAyahsStudiedCount}</span>
-            <span className={s.metricLabel}>Ayahs Today</span>
+            <span className={s.metricLabel}>Verses Today</span>
           </div>
         )}
       </div>
 
       <p className={s.mutedCopy} style={{ fontSize: "0.82rem" }}>
-        Today: {todayActivity.distinctAyahsStudiedCount} ayahs studied · {listenMins}m{" "}
-        {listenSecs}s listening · {todayActivity.dhikrTapsToday} Dhikr taps.
+        Today: {todayActivity.distinctAyahsStudiedCount} verses studied · {listenMins}m{" "}
+        {listenSecs}s listened · {todayActivity.dhikrTapsToday} Dhikr taps.
       </p>
     </section>
   );

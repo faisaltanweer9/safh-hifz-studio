@@ -270,7 +270,7 @@ export default function KnowledgeInspector({
               <div className={s.mutashabihatNotice}>
                 <div className={s.mutashabihatHeading}>
                   <AlertTriangle size={13} />
-                  Verified Mutashabihat · cf. {verse.mutashabihat.similarVerseKey}
+                  Verified Similar Verse · cf. {verse.mutashabihat.similarVerseKey}
                 </div>
                 <p className={s.mutashabihatBody}>{verse.mutashabihat.note}</p>
                 <p
@@ -401,14 +401,14 @@ export default function KnowledgeInspector({
 
             <div className={s.inspectorHairline} />
 
-            <span className={s.sectionLabel}>PERSONAL HIZB / HIFZ NOTE</span>
+            <span className={s.sectionLabel}>PERSONAL VERSE NOTE</span>
             <form onSubmit={handleNoteSubmit} className={s.inspectorBlock}>
               <textarea
                 aria-label={`Write note for ayah ${verse.verseKey}`}
                 className={s.noteTextarea}
                 value={noteDraft}
                 onChange={(e) => setNoteDraft(e.target.value)}
-                placeholder={`Write a retention cue for ${verse.verseKey}…`}
+                placeholder={`Write a helpful reminder for ${verse.verseKey}…`}
               />
               <button
                 type="submit"

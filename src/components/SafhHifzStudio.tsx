@@ -145,11 +145,11 @@ const fetchJson = async <T,>(url: string): Promise<T> => {
 };
 
 const ASSESSMENT_BADGE_COPY: Record<PracticeAssessmentState, string> = {
-  studied: "Studied",
-  "assisted-recall": "Assisted recall",
-  "independent-recall": "Independent recall",
-  "revision-needed": "Revision needed",
-  retained: "Retained",
+  studied: "Read",
+  "assisted-recall": "With hints",
+  "independent-recall": "From memory",
+  "revision-needed": "Needs review",
+  retained: "Memorised",
 };
 
 const createEmptyPracticeLog = (): GuidedPracticeLog => ({
@@ -1263,7 +1263,7 @@ export default function SafhHifzStudio({
                         <>
                           <span>·</span>
                           <span>
-                            {masteredInChapter} retained ({chapterMasteryPercent}%)
+                            {masteredInChapter} memorised ({chapterMasteryPercent}%)
                           </span>
                         </>
                       ) : null}
@@ -1380,14 +1380,14 @@ export default function SafhHifzStudio({
                       }`}
                     >
                       <span>
-                        Assistance:{" "}
+                        View:{" "}
                         {recallLevel === "visible"
                           ? "Full Verse"
                           : recallLevel === "first-words"
                             ? "First Words"
                             : recallLevel === "blur"
-                              ? "Masked"
-                              : "Full Recall"}
+                              ? "Mostly Hidden"
+                              : "From Memory"}
                       </span>
                       <ChevronDown size={13} />
                     </button>
@@ -1396,14 +1396,14 @@ export default function SafhHifzStudio({
                       <div
                         className={s.assistancePopover}
                         role="menu"
-                        aria-label="Recall assistance levels"
+                        aria-label="Verse visibility options"
                       >
                         {(
                           [
-                            ["visible", "Study (Full Verse)", "Complete verse visible for calm reading"],
-                            ["first-words", "First Words", "Opening words stay visible as a memory cue"],
-                            ["blur", "Masked", "Words hidden softly until you compare"],
-                            ["blindfold", "Full Recall", "No answer shown — recite from memory"],
+                            ["visible", "Show Full Verse", "Read and repeat the complete verse"],
+                            ["first-words", "First Words Only", "Keep opening words visible as a hint"],
+                            ["blur", "Hide Most Words", "Cover words lightly until you check"],
+                            ["blindfold", "Recite From Memory", "Hide the whole verse to test yourself"],
                           ] as Array<[RecallLevel, string, string]>
                         ).map(([key, label, hint]) => (
                           <button
@@ -1502,7 +1502,7 @@ export default function SafhHifzStudio({
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className={s.optionsPopoverHeader}>
-                    <span className={s.sectionLabel}>MUSHAF &amp; DISPLAY OPTIONS</span>
+                    <span className={s.sectionLabel}>SCRIPT &amp; DISPLAY SETTINGS</span>
                     <button
                       type="button"
                       onClick={() => setOptionsOpen(false)}
@@ -1591,12 +1591,12 @@ export default function SafhHifzStudio({
                       </div>
 
                       <div className={s.switchRow}>
-                        <span>Word-by-Word Gloss</span>
+                        <span>Word-by-Word Meaning</span>
                         <button
                           type="button"
                           role="switch"
                           aria-checked={showWbwGloss}
-                          aria-label="Toggle word by word gloss"
+                          aria-label="Toggle word by word meaning"
                           onClick={() => setShowWbwGloss((prev) => !prev)}
                           className={`${s.toggleSwitch} ${
                             showWbwGloss ? s.toggleSwitchOn : ""
@@ -1946,15 +1946,15 @@ export default function SafhHifzStudio({
                               <div className={s.recallPromptText}>
                                 <strong>
                                   {recallLevel === "first-words"
-                                    ? "First Words · Recite continuation from memory"
+                                    ? "First Words · Finish reciting from memory"
                                     : recallLevel === "blur"
-                                      ? "Masked · Recite the hidden words from memory"
-                                      : "Full Recall · Recite from memory"}
+                                      ? "Words Hidden · Recite from memory"
+                                      : "Recite From Memory"}
                                 </strong>
                                 <span>
                                   {recallLevel === "blindfold"
-                                    ? "No answer shown — tap Reveal and compare below when finished reciting."
-                                    : "Opening cues active — tap Reveal and compare below when finished."}
+                                    ? "Whole verse hidden — tap Reveal and compare below when done."
+                                    : "Hints shown — tap Reveal and compare below when done."}
                                 </span>
                               </div>
                             </div>

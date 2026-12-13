@@ -305,8 +305,8 @@ export default function TodayTreePanel({
                     style={{ color: "var(--status-success)", flexShrink: 0 }}
                   />
                   <span>
-                    Today&apos;s tree is complete (10/10) and enters <strong>My Forest</strong>{" "}
-                    tomorrow. Keep studying or practicing Dhikr anytime.
+                    Today&apos;s tree is fully grown (10/10) and joins <strong>My Forest</strong>{" "}
+                    tomorrow. Keep reading, learning, or saying Dhikr anytime.
                   </span>
                 </span>
               </div>
@@ -314,7 +314,7 @@ export default function TodayTreePanel({
               <p className={styles.detailNote}>
                 {metrics.dropsRemainingForTree} more{" "}
                 {metrics.dropsRemainingForTree === 1 ? "drop" : "drops"} today to reach{" "}
-                {metrics.nextStageInfo.nameEn} and complete today&apos;s tree.
+                {metrics.nextStageInfo.nameEn} and finish today&apos;s tree.
               </p>
             )}
           </div>
@@ -333,24 +333,24 @@ export default function TodayTreePanel({
 
             <aside className={styles.todaySideColumn} aria-label="Learning actions and tree details">
               <div className={styles.sideActionBlock}>
-                <span className={styles.detailEyebrow}>Nurture Through Quran Study</span>
+                <span className={styles.detailEyebrow}>Water With Quran</span>
                 <p className={styles.detailNote}>
-                  Every distinct ayah studied, word-covered, listened completely, or recalled waters
-                  Today&apos;s Tree (+1 drop, once per ayah/day), alongside Practice and Khatam.
+                  Reading, listening to complete verses, memorising, reviewing, and group Khatam
+                  all water today&apos;s tree automatically.
                 </p>
                 <div className={styles.actionStack}>
                   <Link href="/hifz" className={styles.primaryActionLink}>
                     <BookOpen size={15} strokeWidth={1.75} />
-                    <span>Memorise in Hifz</span>
+                    <span>Memorise Quran</span>
                   </Link>
                   <div className={styles.actionRow}>
                     <Link href="/revision" className={styles.secondaryActionBtn}>
                       <RotateCcw size={14} strokeWidth={1.75} />
-                      <span>Revise</span>
+                      <span>Review</span>
                     </Link>
                     <Link href="/exam" className={styles.secondaryActionBtn}>
                       <Sparkles size={14} strokeWidth={1.75} />
-                      <span>Practice</span>
+                      <span>Quick Quiz</span>
                     </Link>
                   </div>
                 </div>
@@ -359,9 +359,9 @@ export default function TodayTreePanel({
               <div className={styles.disclosureStack}>
                 <details className={styles.disclosureBox}>
                   <summary className={styles.disclosureSummary}>
-                    <span>Activity &amp; Streak Details</span>
+                    <span>Streak &amp; Today&apos;s Drops</span>
                     <span className={styles.detailNote}>
-                      {activityStreak.current}d streak · {activityStreak.freezesRemaining} freezes
+                      {activityStreak.current}d streak · {activityStreak.freezesRemaining} rest days left
                     </span>
                   </summary>
                   <div className={styles.disclosureBody}>
@@ -371,11 +371,11 @@ export default function TodayTreePanel({
                         style={{ display: "inline", verticalAlign: "-2px", marginRight: 5 }}
                       />
                       Best streak: {activityStreak.longest}d ·{" "}
-                      {activityStreak.freezesRemaining} freeze protection
-                      {activityStreak.freezesRemaining === 1 ? "" : "s"} remaining.
+                      {activityStreak.freezesRemaining} missed-day{" "}
+                      {activityStreak.freezesRemaining === 1 ? "protection" : "protections"} left.
                     </p>
                     <p className={styles.detailNote}>
-                      Verified audio today: {Math.floor(today.listeningSecondsToday / 60)}m{" "}
+                      Quran listened today: {Math.floor(today.listeningSecondsToday / 60)}m{" "}
                       {Math.round(today.listeningSecondsToday % 60)}s
                     </p>
                     {activeContributions.length > 0 ? (
@@ -387,7 +387,7 @@ export default function TodayTreePanel({
                         ))}
                       </div>
                     ) : (
-                      <p className={styles.detailNote}>No drops logged yet today.</p>
+                      <p className={styles.detailNote}>No drops earned yet today.</p>
                     )}
                   </div>
                 </details>
@@ -402,10 +402,10 @@ export default function TodayTreePanel({
                   >
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                       <Lock size={12} />
-                      <span>Tree Reflection &amp; Intention</span>
+                      <span>Tree Note &amp; Intention</span>
                     </span>
                     <span className={styles.detailNote}>
-                      {today.customName ? "Personalised" : "Optional"}
+                      {today.customName ? "Named" : "Optional"}
                     </span>
                   </summary>
                   <div className={styles.disclosureBody}>
@@ -414,8 +414,7 @@ export default function TodayTreePanel({
                       <span style={{ color: "var(--text-muted)" }}>{species.reference}</span>
                     </p>
                     <p className={styles.honestyNote}>
-                      Symbolic botanical artwork for personal reflection — not a literal depiction
-                      of Paradise.
+                      Peaceful artwork to reflect on — not a literal picture of Paradise.
                     </p>
 
                     <form onSubmit={handleSavePersonalization} className={styles.personalFormCompact}>
@@ -424,8 +423,8 @@ export default function TodayTreePanel({
                         maxLength={60}
                         value={draftName}
                         onChange={(e) => setDraftName(e.target.value)}
-                        placeholder="Optional tree name (stored locally)"
-                        aria-label="Optional tree name"
+                        placeholder="Name this tree (saved on this device)"
+                        aria-label="Tree name"
                         className={styles.personalInput}
                       />
                       <input
@@ -433,8 +432,8 @@ export default function TodayTreePanel({
                         maxLength={240}
                         value={draftIntention}
                         onChange={(e) => setDraftIntention(e.target.value)}
-                        placeholder="Private niyyah — never shared in Circles"
-                        aria-label="Private intention"
+                        placeholder="Personal intention (private, never shared)"
+                        aria-label="Personal intention"
                         className={styles.personalInput}
                       />
                       <button type="submit" className={styles.secondaryActionBtn}>

@@ -78,11 +78,11 @@ export default function ContextualRecallGrading({
             <span className={s.gradeConfirmedTitle}>
               <Check size={14} strokeWidth={2} style={{ color: "var(--status-success)" }} />
               <span>
-                Saved as <strong>{label}</strong> ({assistanceUsed ? "Assisted" : "Unaided"} self-assessment)
+                Saved: <strong>{label}</strong> ({assistanceUsed ? "With hints" : "From memory"})
               </span>
             </span>
             <span className={s.gradeInfo}>
-              Next review: <strong>{nextDateLabel}</strong> · Stored via self-assessment
+              Next review: <strong>{nextDateLabel}</strong> · Scheduled from your rating
             </span>
           </div>
 
@@ -119,8 +119,8 @@ export default function ContextualRecallGrading({
             <strong>Recite {verseKey} from memory</strong>
             <span className={s.gradeInfo}>
               {assistanceUsed
-                ? "Hints or opening cues shown during this attempt (will save as assisted recall)."
-                : "No hints used yet — reveal when ready to compare."}
+                ? "Hints were shown during this try (saved as practised with hints)."
+                : "No hints used — reveal when finished to check your recitation."}
             </span>
           </div>
 
@@ -144,9 +144,9 @@ export default function ContextualRecallGrading({
       <div className={s.gradeHeaderLine}>
         <span className={s.gradeInfo}>
           {recallLevel === "visible"
-            ? "Rate this ayah directly to send to your Revision queue:"
-            : `Compare carefully, then grade (${
-                assistanceUsed ? "Assisted recall" : "Unaided recall"
+            ? "How well did you remember this verse?"
+            : `Check your recitation carefully, then choose a rating (${
+                assistanceUsed ? "with hints" : "from memory"
               }):`}
         </span>
         {recallLevel === "visible" && onSwitchToRecall ? (

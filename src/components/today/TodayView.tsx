@@ -154,20 +154,20 @@ export default function TodayView({
             <p className={s.mutedCopy}>
               {coverage.dueForRevision > 0
                 ? `${coverage.dueForRevision} ${
-                    coverage.dueForRevision === 1 ? "ayah is" : "ayahs are"
-                  } scheduled for review today, or strengthen recall with a short mixed drill.`
-                : "Your due queue is clear right now — start a short mixed recall drill or pick any Surah."}
+                    coverage.dueForRevision === 1 ? "verse is" : "verses are"
+                  } ready to review today, or try a quick recall quiz.`
+                : "All caught up on scheduled reviews. Try a quick recall quiz or pick any Surah."}
             </p>
             <div className={s.controlRow}>
               <Link href="/revision" className={coverage.dueForRevision > 0 ? s.primaryBtn : s.secondaryBtn}>
                 <span>
                   {coverage.dueForRevision > 0
-                    ? `Start Revision (${coverage.dueForRevision})`
-                    : "Open Revision"}
+                    ? `Start Review (${coverage.dueForRevision})`
+                    : "Review Quran"}
                 </span>
               </Link>
               <Link href="/exam" className={s.secondaryBtn}>
-                <span>Start Practice</span>
+                <span>Quick Quiz</span>
               </Link>
               {!dailyPlanOptIn && onToggleDailyPlanOptIn ? (
                 <button
@@ -175,7 +175,7 @@ export default function TodayView({
                   onClick={() => onToggleDailyPlanOptIn(true)}
                   className={s.secondaryBtn}
                 >
-                  <span>Enable daily routine</span>
+                  <span>Turn on daily checklist</span>
                 </button>
               ) : null}
             </div>

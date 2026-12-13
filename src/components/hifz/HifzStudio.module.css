@@ -495,6 +495,62 @@
   gap: 14px;
 }
 
+.optionsSegGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.optionsFieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.optionsFieldGroup .pillGroup {
+  width: 100%;
+  min-height: 40px;
+  display: grid;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.optionsFieldGroup .pillBtn {
+  width: 100%;
+  min-height: 32px;
+  justify-content: center;
+  border-radius: 7px;
+}
+
+.optionsFieldLabel {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.optionsSelectFull {
+  width: 100%;
+  max-width: none;
+  min-height: 40px;
+  border-radius: 10px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+.optionsSwitchGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+}
+
 .assistanceWrap {
   position: relative;
   display: inline-flex;

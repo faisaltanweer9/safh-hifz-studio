@@ -12,7 +12,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 
-import { RECITER_OPTIONS, type ScriptVariant } from "@/lib/hifz-engine";
+import { RECITER_OPTIONS } from "@/lib/hifz-engine";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 
 import s from "./HifzStudio.module.css";
@@ -55,12 +55,6 @@ export interface HifzAudioDockProps {
   onChangeRangeStart: (start: number) => void;
   onChangeRangeEnd: (end: number) => void;
   onToggleRangeLoop: () => void;
-  showTranslation?: boolean;
-  onToggleTranslation?: () => void;
-  scriptVariant?: ScriptVariant;
-  onSelectScriptVariant?: (variant: ScriptVariant) => void;
-  arabicFontRem?: number;
-  onChangeArabicFontRem?: (rem: number) => void;
 }
 
 const formatAudioTime = (seconds: number): string => {
@@ -100,12 +94,6 @@ export default function HifzAudioDock({
   onChangeRangeStart,
   onChangeRangeEnd,
   onToggleRangeLoop,
-  showTranslation,
-  onToggleTranslation,
-  scriptVariant,
-  onSelectScriptVariant,
-  arabicFontRem = 2.15,
-  onChangeArabicFontRem,
 }: HifzAudioDockProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const dockRef = useRef<HTMLDivElement | null>(null);
@@ -373,100 +361,6 @@ export default function HifzAudioDock({
                     </div>
                   </div>
                 </div>
-
-                {(onToggleTranslation || onSelectScriptVariant || onChangeArabicFontRem) ? (
-                  <>
-                    <div className={s.audioSectionDivider} />
-                    <div className={s.audioSectionTitle}>Reading &amp; Display</div>
-                    <div className={s.audioDisplayGrid}>
-                      {onToggleTranslation ? (
-                        <div className={s.audioSettingGroup}>
-                          <span className={s.audioSettingLabel}>Translation</span>
-                          <div className={`${s.pillGroup} ${s.audioSegGrid2}`}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (showTranslation) onToggleTranslation();
-                              }}
-                              aria-pressed={!showTranslation}
-                              className={`${s.pillBtn} ${!showTranslation ? s.pillBtnActive : ""}`}
-                            >
-                              Hidden
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (!showTranslation) onToggleTranslation();
-                              }}
-                              aria-pressed={Boolean(showTranslation)}
-                              className={`${s.pillBtn} ${showTranslation ? s.pillBtnActive : ""}`}
-                            >
-                              Shown
-                            </button>
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {onSelectScriptVariant && scriptVariant ? (
-                        <div className={s.audioSettingGroup}>
-                          <span className={s.audioSettingLabel}>Script</span>
-                          <div className={`${s.pillGroup} ${s.audioSegGrid2}`}>
-                            <button
-                              type="button"
-                              onClick={() => onSelectScriptVariant("uthmani")}
-                              className={`${s.pillBtn} ${
-                                scriptVariant === "uthmani" ? s.pillBtnActive : ""
-                              }`}
-                            >
-                              Uthmani
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onSelectScriptVariant("indopak")}
-                              className={`${s.pillBtn} ${
-                                scriptVariant === "indopak" ? s.pillBtnActive : ""
-                              }`}
-                            >
-                              IndoPak
-                            </button>
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {onChangeArabicFontRem ? (
-                        <div className={s.audioSettingGroup}>
-                          <span className={s.audioSettingLabel}>Text</span>
-                          <div className={`${s.pillGroup} ${s.audioSegGrid2}`}>
-                            <button
-                              type="button"
-                              aria-label="Decrease Arabic font size"
-                              onClick={() =>
-                                onChangeArabicFontRem(
-                                  Math.max(1.6, Number((arabicFontRem - 0.15).toFixed(2))),
-                                )
-                              }
-                              className={s.pillBtn}
-                            >
-                              A-
-                            </button>
-                            <button
-                              type="button"
-                              aria-label="Increase Arabic font size"
-                              onClick={() =>
-                                onChangeArabicFontRem(
-                                  Math.min(2.8, Number((arabicFontRem + 0.15).toFixed(2))),
-                                )
-                              }
-                              className={s.pillBtn}
-                            >
-                              A+
-                            </button>
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  </>
-                ) : null}
               </div>
             </motion.div>
           ) : null}

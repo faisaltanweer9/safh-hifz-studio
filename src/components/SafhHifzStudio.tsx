@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence } from "framer-motion";
 import {
-  BarChart3,
   Bookmark,
   BookOpenText,
   ChevronDown,
@@ -35,7 +33,6 @@ import {
   loadActorGuidedSessionsMap,
   maskArabicForRecall,
   normalizeGuidedStageId,
-  RAMADAN_HIFZ_PRESETS,
   RECITER_OPTIONS,
   saveActorGuidedSessionsMap,
   selectBestGuidedSessionForChapter,
@@ -1603,36 +1600,26 @@ export default function SafhHifzStudio({
           {/* Compact Editorial Surah & Mode Header */}
           <header className={s.studioHeader}>
             <div className={s.headerTopRow}>
-              <div className={s.titleBlock}>
-                <div className={s.surahTitleRow}>
-                  <h1 className={s.surahHeading}>
-                    {currentChapterSummary?.nameSimple ?? `Surah ${activeChapterId}`}
-                  </h1>
-                  {currentChapterSummary?.nameArabic ? (
-                    <span className={`arabic-script ${s.surahArabicName}`}>
-                      {currentChapterSummary.nameArabic}
-                    </span>
-                  ) : null}
-                </div>
-                <p className={s.surahMetaLine}>
-                  {isHifzLoading && verses.length === 0 ? (
-                    <span>Loading Surah…</span>
-                  ) : hifzError && verses.length === 0 ? (
-                    <span>Unable to load Surah</span>
-                  ) : (
-                    <>
-                      <span>{verses.length || currentChapterSummary?.versesCount || 0} ayahs</span>
-                      {masteredInChapter > 0 ? (
-                        <>
-                          <span>·</span>
-                          <span>
-                            {masteredInChapter} memorised ({chapterMasteryPercent}%)
-                          </span>
-                        </>
-                      ) : null}
-                    </>
-                  )}
-                </p>
+              <div className={s.surahTitleRow}>
+                <h1 className={s.surahHeading}>
+                  {currentChapterSummary?.nameSimple ?? `Surah ${activeChapterId}`}
+                </h1>
+                {currentChapterSummary?.nameArabic ? (
+                  <span className={`arabic-script ${s.surahArabicName}`}>
+                    {currentChapterSummary.nameArabic}
+                  </span>
+                ) : null}
+                <span className={s.surahMetaLine}>
+                  {isHifzLoading && verses.length === 0
+                    ? "Loading…"
+                    : hifzError && verses.length === 0
+                      ? "Unavailable"
+                      : `${verses.length || currentChapterSummary?.versesCount || 0} ayahs${
+                          masteredInChapter > 0
+                            ? ` · ${masteredInChapter} memorised (${chapterMasteryPercent}%)`
+                            : ""
+                        }`}
+                </span>
               </div>
 
               <div className={s.headerControls}>
@@ -1852,7 +1839,7 @@ export default function SafhHifzStudio({
                       onClick={(e) => e.stopPropagation()}
                     >
                   <div className={s.optionsPopoverHeader}>
-                    <span className={s.sectionLabel}>SCRIPT &amp; DISPLAY SETTINGS</span>
+                    <span className={s.sectionLabel}>READING &amp; DISPLAY</span>
                     <button
                       type="button"
                       onClick={() => setOptionsOpen(false)}
@@ -1864,9 +1851,10 @@ export default function SafhHifzStudio({
                   </div>
 
                   <div className={s.optionsPanel}>
-                    <div className={s.optionsCol}>
-                      <div className={s.toolbarGroup}>
-                        <div className={s.pillGroup}>
+                    <div className={s.optionsSegGrid}>
+                      <div className={s.optionsFieldGroup}>
+                        <span className={s.optionsFieldLabel}>Script</span>
+                        <div className={`${s.pillGroup} ${s.audioSegGrid2}`}>
                           <button
                             type="button"
                             onClick={() => setScriptVariant("uthmani")}
@@ -1886,8 +1874,11 @@ export default function SafhHifzStudio({
                             IndoPak
                           </button>
                         </div>
+                      </div>
 
-                        <div className={s.pillGroup}>
+                      <div className={s.optionsFieldGroup}>
+                        <span className={s.optionsFieldLabel}>Layout</span>
+                        <div className={`${s.pillGroup} ${s.audioSegGrid2}`}>
                           <button
                             type="button"
                             onClick={() => setViewMode("focus")}
@@ -1909,11 +1900,13 @@ export default function SafhHifzStudio({
                           </button>
                         </div>
                       </div>
+                    </div>
 
+                    <div className={s.optionsFieldGroup}>
+                      <span className={s.optionsFieldLabel}>Translator</span>
                       <select
                         aria-label="Choose translation"
-                        className={s.selectCompact}
-                        style={{ maxWidth: "none" }}
+                        className={`${s.selectCompact} ${s.optionsSelectFull}`}
                         value={translationId}
                         onChange={(e) => setTranslationId(Number(e.target.value))}
                       >
@@ -1923,7 +1916,9 @@ export default function SafhHifzStudio({
                           </option>
                         ))}
                       </select>
+                    </div>
 
+                    <div className={s.optionsSwitchGroup}>
                       <div className={s.switchRow}>
                         <span>Translation Meaning</span>
                         <button
@@ -1957,12 +1952,12 @@ export default function SafhHifzStudio({
                       </div>
 
                       <div className={s.switchRow}>
-                        <span>Similar Verses Hint</span>
+                        <span>Verse Connection Hints</span>
                         <button
                           type="button"
                           role="switch"
                           aria-checked={showMutashabihat}
-                          aria-label="Toggle similar verses hint"
+                          aria-label="Toggle verse connection hints"
                           onClick={() => setShowMutashabihat((prev) => !prev)}
                           className={`${s.toggleSwitch} ${
                             showMutashabihat ? s.toggleSwitchOn : ""
@@ -1971,12 +1966,36 @@ export default function SafhHifzStudio({
                           <span className={s.toggleThumb} />
                         </button>
                       </div>
+
+                      {dueVerseCount > 0 ? (
+                        <div className={s.switchRow}>
+                          <span>Only Due Ayahs ({dueVerseCount})</span>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={filterDueOnly}
+                            aria-label="Filter to due ayahs only"
+                            onClick={() => {
+                              setFilterDueOnly((prev) => {
+                                const next = !prev;
+                                if (next) setViewMode("list");
+                                return next;
+                              });
+                            }}
+                            className={`${s.toggleSwitch} ${
+                              filterDueOnly ? s.toggleSwitchOn : ""
+                            }`}
+                          >
+                            <span className={s.toggleThumb} />
+                          </button>
+                        </div>
+                      ) : null}
                     </div>
 
-                    <div className={s.optionsCol}>
+                    <div className={s.optionsSegGrid}>
                       <div className={s.sliderBlock}>
                         <div className={s.sliderLabelRow}>
-                          <span>Arabic Font Size</span>
+                          <span>Arabic Size</span>
                           <span>{arabicFontRem.toFixed(2)}rem</span>
                         </div>
                         <input
@@ -1993,7 +2012,7 @@ export default function SafhHifzStudio({
 
                       <div className={s.sliderBlock}>
                         <div className={s.sliderLabelRow}>
-                          <span>Translation Font Size</span>
+                          <span>Translation Size</span>
                           <span>{translationFontRem.toFixed(2)}rem</span>
                         </div>
                         <input
@@ -2006,55 +2025,6 @@ export default function SafhHifzStudio({
                           onChange={(e) => setTranslationFontRem(Number(e.target.value))}
                           className={s.rangeSlider}
                         />
-                      </div>
-
-                      <div className={s.toolbarGroup}>
-                        {dueVerseCount > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setViewMode("list");
-                              setFilterDueOnly((prev) => !prev);
-                              setOptionsOpen(false);
-                            }}
-                            className={`${s.secondaryBtn} ${
-                              filterDueOnly ? s.secondaryBtnActive : ""
-                            }`}
-                          >
-                            <Clock size={13} />
-                            {filterDueOnly ? "Show All" : `${dueVerseCount} Due for Review`}
-                          </button>
-                        ) : null}
-                        <Link href="/progress#quran-coverage" className={s.secondaryBtn}>
-                          <BarChart3 size={13} />
-                          Quran Coverage
-                        </Link>
-                        <Link href="/exam" className={s.secondaryBtn}>
-                          Practice
-                        </Link>
-                      </div>
-
-                      <div className={s.presetRow}>
-                        {RAMADAN_HIFZ_PRESETS.slice(0, 6).map((preset) => (
-                          <button
-                            key={preset.chapterId}
-                            type="button"
-                            onClick={() => {
-                              pendingResumeVerseRef.current = 1;
-                              if (onSelectPortion) {
-                                onSelectPortion(buildPortionFromSurah(preset.chapterId));
-                              } else {
-                                onSelectChapter(preset.chapterId);
-                              }
-                              setOptionsOpen(false);
-                            }}
-                            className={`${s.pillBtn} ${
-                              activeChapterId === preset.chapterId ? s.pillBtnActive : ""
-                            }`}
-                          >
-                            {preset.chapterId}. {preset.title}
-                          </button>
-                        ))}
                       </div>
                     </div>
                   </div>
@@ -2677,12 +2647,6 @@ export default function SafhHifzStudio({
         onChangeRangeStart={setRangeStart}
         onChangeRangeEnd={setRangeEnd}
         onToggleRangeLoop={() => setRangeLoopEnabled((prev) => !prev)}
-        showTranslation={showTranslation}
-        onToggleTranslation={() => setShowTranslation((prev) => !prev)}
-        scriptVariant={scriptVariant}
-        onSelectScriptVariant={setScriptVariant}
-        arabicFontRem={arabicFontRem}
-        onChangeArabicFontRem={setArabicFontRem}
       />
     </div>
   );

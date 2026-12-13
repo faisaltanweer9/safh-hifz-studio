@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import React, { forwardRef, useState } from "react";
-import { Maximize2, Moon, Search, Sun } from "lucide-react";
+import { Maximize2, Moon, Search, Sun, Users } from "lucide-react";
 
 import type { AccountPanelState } from "./nav-types";
 import shellStyles from "./shell.module.css";
@@ -75,6 +75,15 @@ const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHead
             className={shellStyles.headerSearchInput}
           />
         </form>
+
+        <Link
+          href="/circles"
+          aria-label="Circles"
+          title="Learning Circles"
+          className={`${shellStyles.headerIconBtn} ${shellStyles.mobileSearchIconLink}`}
+        >
+          <Users size={17} strokeWidth={1.75} />
+        </Link>
 
         <Link
           href="/search"

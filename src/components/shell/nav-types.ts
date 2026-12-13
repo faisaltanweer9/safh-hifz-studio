@@ -50,8 +50,8 @@ export const PRIMARY_NAV_ITEMS: NavDestinationItem[] = [
     routeKey: "hifz",
     matchRoutes: ["hifz", "reader"],
   },
-  { key: "revision", href: "/revision", label: "Revise", routeKey: "revision" },
   { key: "exam", href: "/exam", label: "Tests", routeKey: "exam" },
+  { key: "revision", href: "/revision", label: "Revise", routeKey: "revision" },
   { key: "progress", href: "/progress", label: "Progress", routeKey: "progress" },
   { key: "oasis", href: "/oasis", label: "Jannah Tree", routeKey: "oasis" },
   { key: "circles", href: "/circles", label: "Circles", routeKey: "circles" },
@@ -100,6 +100,13 @@ export const MOBILE_PRIMARY_TABS: Array<{
     matchRoutes: ["hifz", "reader"],
   },
   {
+    key: "exam",
+    href: "/exam",
+    label: "Tests",
+    mobileLabel: "Tests",
+    matchRoutes: ["exam"],
+  },
+  {
     key: "revision",
     href: "/revision",
     label: "Revise",
@@ -119,7 +126,6 @@ export const MOBILE_PRIMARY_TABS: Array<{
     label: "More destinations and account",
     mobileLabel: "More",
     matchRoutes: [
-      "exam",
       "circles",
       "progress",
       "library",

@@ -1020,7 +1020,7 @@
     background: var(--bg-navigation);
     border-top: 1px solid var(--border-subtle);
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     align-items: center;
     gap: 2px;
     transition:
@@ -1112,6 +1112,11 @@
 }
 
 @media (max-width: 359px) {
+  .bottomNavItem {
+    font-size: 9.5px;
+    padding: 4px 1px;
+  }
+
   .appHeader {
     padding: 0 8px;
   }

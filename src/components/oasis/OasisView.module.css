@@ -104,7 +104,7 @@
   background: var(--bg-navigation);
 }
 
-.stageFrameFullscreen {
+.stageFrame.stageFrameFullscreen {
   height: 100vh;
   height: 100dvh;
   border-radius: 0;
@@ -1376,7 +1376,7 @@
     height: 390px;
   }
 
-  .stageFrameFullscreen {
+  .stageFrame.stageFrameFullscreen {
     height: 100vh;
     height: 100dvh;
   }
@@ -1416,7 +1416,7 @@
     height: 232px;
   }
 
-  .stageFrameFullscreen {
+  .stageFrame.stageFrameFullscreen {
     height: 100vh;
     height: 100dvh;
     border-radius: 0;

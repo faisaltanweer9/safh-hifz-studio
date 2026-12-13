@@ -1118,12 +1118,16 @@
 
 .flashcardFirstWordPreview {
   margin: 2px 0;
-  padding: 6px 14px;
-  border-radius: 12px;
+  max-width: 100%;
+  padding: 10px 16px;
+  border-radius: 14px;
   background: var(--bg-soft);
-  border: 1px solid var(--border-review);
+  border: 1.5px solid var(--border-review);
   color: var(--text-primary);
   direction: rtl;
+  line-height: 1.9;
+  text-align: center;
+  word-break: break-word;
 }
 
 .flashcardHintStack {
@@ -1172,8 +1176,13 @@
   border: 1.5px solid var(--border-review);
 }
 
-.flashcardBtnWord:hover {
+.flashcardBtnWord:hover:not(:disabled) {
   background: var(--status-review-soft);
+}
+
+.flashcardBtnWord:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .flashcardBtnVoice {

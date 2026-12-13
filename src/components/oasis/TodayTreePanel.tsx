@@ -137,8 +137,8 @@ export default function TodayTreePanel({
       ) : null}
 
       <div
-        className={`${styles.stageFrame} ${styles.stageFrameToday} ${
-          fullscreen ? styles.stageFrameFullscreen : ""
+        className={`${styles.stageFrame} ${
+          fullscreen ? styles.stageFrameFullscreen : styles.stageFrameToday
         }`}
       >
         {fullscreen ? (

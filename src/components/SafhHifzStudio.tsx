@@ -85,6 +85,16 @@ import QuranPortionPicker from "./hifz/QuranPortionPicker";
 import s from "./hifz/HifzStudio.module.css";
 import type legacyStyles from "./starter-shell.module.css";
 
+function getVerseWordTokens(verse: HifzVerseItem, scriptVariant: ScriptVariant): string[] {
+  if (verse.words && verse.words.length > 0) {
+    return verse.words
+      .map((w) => (scriptVariant === "indopak" ? w.textIndopak : w.textUthmani).trim())
+      .filter(Boolean);
+  }
+  const raw = (scriptVariant === "indopak" ? verse.textIndopak : verse.textUthmani) ?? "";
+  return raw.split(/\s+/).filter(Boolean);
+}
+
 interface SafhHifzStudioProps {
   activeChapterId: number;
   actorKey?: string | null;
@@ -211,7 +221,7 @@ export default function SafhHifzStudio({
 
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
   const [assistedKeys, setAssistedKeys] = useState<Record<string, boolean>>({});
-  const [firstWordHintKeys, setFirstWordHintKeys] = useState<Record<string, boolean>>({});
+  const [wordHintCounts, setWordHintCounts] = useState<Record<string, number>>({});
   const [voiceHintPlayingKey, setVoiceHintPlayingKey] = useState<string | null>(null);
   const [activeVerseIndex, setActiveVerseIndex] = useState(0);
   const [activeWordPosition, setActiveWordPosition] = useState<number | null>(null);
@@ -637,7 +647,7 @@ export default function SafhHifzStudio({
     prevPortionKeyRef.current = effectivePortionKey;
     setRevealedKeys({});
     setAssistedKeys({});
-    setFirstWordHintKeys({});
+    setWordHintCounts({});
 
     const targetVerseNum = pendingResumeVerseRef.current ?? effectivePortion.startVerse;
     const targetIdx = Math.max(0, Math.min(verses.length - 1, (targetVerseNum || 1) - 1));
@@ -1009,19 +1019,32 @@ export default function SafhHifzStudio({
     [persistLastStudiedAt, verses],
   );
 
-  const revealFirstWordHint = useCallback((verseKey: string) => {
-    setAssistedKeys((prev) => ({ ...prev, [verseKey]: true }));
-    setFirstWordHintKeys((prev) => ({ ...prev, [verseKey]: true }));
-  }, []);
+  const revealFirstWordHint = useCallback(
+    (verse: HifzVerseItem) => {
+      const totalWords = getVerseWordTokens(verse, scriptVariant).length;
+      if (totalWords === 0) return;
+      setAssistedKeys((prev) => ({ ...prev, [verse.verseKey]: true }));
+      setWordHintCounts((prev) => {
+        const current = prev[verse.verseKey] ?? 0;
+        if (current >= totalWords) return prev;
+        return { ...prev, [verse.verseKey]: current + 1 };
+      });
+    },
+    [scriptVariant],
+  );
 
   const playFirstWordHintAudio = useCallback(
     (verse: HifzVerseItem) => {
       setAssistedKeys((prev) => ({ ...prev, [verse.verseKey]: true }));
-      const wbwUrl = verse.words?.[0]?.audioUrl ?? null;
-      const targetUrl = wbwUrl || verse.audioUrl;
+      const totalWords = verse.words?.length ?? 0;
+      const revealedCount = wordHintCounts[verse.verseKey] ?? 0;
+      const wordIdx =
+        totalWords > 0 ? Math.min(revealedCount, totalWords - 1) : 0;
+      const wbwUrl = verse.words?.[wordIdx]?.audioUrl ?? null;
+      const targetUrl = wbwUrl || (wordIdx === 0 ? verse.audioUrl : null);
       const wbwAudio = wbwAudioRef.current;
       if (!targetUrl || !wbwAudio) {
-        onNotice("First-word voice hint unavailable for this ayah.", "error");
+        onNotice("Word voice hint unavailable for this ayah.", "error");
         return;
       }
 
@@ -1047,7 +1070,7 @@ export default function SafhHifzStudio({
         setVoiceHintPlayingKey(null);
       }
     },
-    [onNotice],
+    [onNotice, wordHintCounts],
   );
 
   const startFreshAttemptForVerse = useCallback((verseKey: string) => {
@@ -1061,7 +1084,7 @@ export default function SafhHifzStudio({
       delete next[verseKey];
       return next;
     });
-    setFirstWordHintKeys((prev) => {
+    setWordHintCounts((prev) => {
       const next = { ...prev };
       delete next[verseKey];
       return next;
@@ -1308,7 +1331,7 @@ export default function SafhHifzStudio({
         }
         setActiveVerseIndex(ratedIdx + 1);
         setRevealedKeys({});
-        setFirstWordHintKeys({});
+        setWordHintCounts({});
         setInspectedWord(null);
         setActiveWordPosition(null);
         onNotice(`Saved ${verseKey} · ${ratingLabel}`);
@@ -1395,7 +1418,7 @@ export default function SafhHifzStudio({
       }
       pendingResumeVerseRef.current = nextSurahOrJuzPortion.startVerse;
       setRevealedKeys({});
-      setFirstWordHintKeys({});
+      setWordHintCounts({});
       setInspectedWord(null);
       setActiveWordPosition(null);
 
@@ -1979,6 +2002,17 @@ export default function SafhHifzStudio({
                   !isRecallLocked && verse.words && verse.words.length > 0;
                 const assessmentState: PracticeAssessmentState =
                   review?.lastPracticeType ?? "studied";
+                const wordTokens = getVerseWordTokens(verse, scriptVariant);
+                const totalWords = wordTokens.length;
+                const hintWordCount = Math.min(
+                  wordHintCounts[verse.verseKey] ?? 0,
+                  totalWords,
+                );
+                const hintPreviewText =
+                  hintWordCount > 0 ? wordTokens.slice(0, hintWordCount).join(" ") : "";
+                const allWordsShown = totalWords > 0 && hintWordCount >= totalWords;
+                const nextVoiceWordNumber =
+                  totalWords > 0 ? Math.min(hintWordCount + 1, totalWords) : 1;
 
                 return (
                   <article
@@ -2176,7 +2210,7 @@ export default function SafhHifzStudio({
                                 Recite from memory first
                               </strong>
 
-                              {firstWordHintKeys[verse.verseKey] ? (
+                              {hintPreviewText ? (
                                 <p
                                   className={`${
                                     scriptVariant === "indopak"
@@ -2185,12 +2219,8 @@ export default function SafhHifzStudio({
                                   } ${s.flashcardFirstWordPreview}`}
                                   style={{ fontSize: `${arabicFontRem}rem` }}
                                 >
-                                  {verse.words?.[0]
-                                    ? scriptVariant === "indopak"
-                                      ? verse.words[0].textIndopak
-                                      : verse.words[0].textUthmani
-                                    : arabicRaw.split(/\s+/)[0]}{" "}
-                                  …
+                                  {hintPreviewText}
+                                  {!allWordsShown ? " …" : ""}
                                 </p>
                               ) : null}
 
@@ -2209,17 +2239,20 @@ export default function SafhHifzStudio({
 
                                 <button
                                   type="button"
+                                  disabled={allWordsShown}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    revealFirstWordHint(verse.verseKey);
+                                    revealFirstWordHint(verse);
                                   }}
                                   className={s.flashcardBtnWord}
                                 >
                                   <Lightbulb size={15} />
                                   <span>
-                                    {firstWordHintKeys[verse.verseKey]
-                                      ? "First word hint shown"
-                                      : "First word hint"}
+                                    {allWordsShown
+                                      ? `All words shown (${totalWords}/${totalWords})`
+                                      : hintWordCount === 0
+                                        ? "First word hint"
+                                        : `Next word hint (${hintWordCount}/${totalWords})`}
                                   </span>
                                 </button>
 
@@ -2234,8 +2267,10 @@ export default function SafhHifzStudio({
                                   <Volume2 size={15} />
                                   <span>
                                     {voiceHintPlayingKey === verse.verseKey
-                                      ? "Playing first word…"
-                                      : "Voice hint (first word)"}
+                                      ? `Playing word ${nextVoiceWordNumber}…`
+                                      : hintWordCount === 0
+                                        ? "Voice hint (first word)"
+                                        : `Voice hint (word ${nextVoiceWordNumber})`}
                                   </span>
                                 </button>
                               </div>

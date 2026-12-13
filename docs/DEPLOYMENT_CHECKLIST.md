@@ -10,7 +10,7 @@ Configure all of the following in your hosting provider (e.g., Vercel Environmen
 
 | Variable | Requirement | Exact Role in Codebase |
 |---|---|---|
-| `APP_BASE_URL` | **Required** | Canonical origin without trailing slash (e.g., `https://safh-hifz-studio.vercel.app`). Used to construct `${APP_BASE_URL}/callback`, post-logout redirects (`${APP_BASE_URL}/`), and Next.js `metadataBase`. |
+| `APP_BASE_URL` | **Required** | Canonical origin without trailing slash (e.g., `https://safh-hifz.vercel.app`). Used to construct `${APP_BASE_URL}/callback`, post-logout redirects (`${APP_BASE_URL}/callback`), and Next.js `metadataBase`. |
 | `CLIENT_ID` | **Required** | Confidential Server App client ID from Quran Foundation Console. |
 | `CLIENT_SECRET` | **Required** | Confidential client secret used server-side by `@quranjs/api/server` during `/callback` token exchange and `/api/session/refresh`. Never exposed to browser code. |
 | `SESSION_SECRET` | **Required** | High-entropy secret (minimum 32 random bytes recommended) used to derive AES-256-GCM encryption keys (`qf.oauth` and `qf.sdata` stateless cookie fallbacks) and sign session identifiers. |
@@ -49,7 +49,7 @@ In the **Quran Foundation Developer Console** (`Production` environment for Safh
    - Local dev: `http://localhost:3000/callback`
    - Production: `https://<your-production-domain>/callback` (must match `${APP_BASE_URL}/callback` verbatim; **do not** register `/api/auth/callback` unless overriding the canonical route — `/callback` is the active code-exchange handler).
 3. **Post-Logout Redirect URI:**
-   - `https://<your-production-domain>/` (used by `buildLogoutUrl` in `/api/auth/logout`).
+   - `https://<your-production-domain>/callback` (used by `getLogoutRedirectUrl()` in `/api/auth/logout`).
 4. **OAuth Flows & Security Invariants:**
    - Authorization Code with **PKCE (`S256`)** is enforced in `/api/auth/start`.
    - `state` and `nonce` are validated on `/callback` via Redis/session store or sealed `qf.oauth` fallback cookie (`10-min` TTL).

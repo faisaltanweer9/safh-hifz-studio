@@ -1,19 +1,21 @@
 # Safh Hifz Studio
 
 > **A calm Quran memorisation, revision, and daily consistency workspace powered by the Quran Foundation APIs.**
+>
+> **Live Application:** [https://safh-hifz.vercel.app](https://safh-hifz.vercel.app) · **Public Research Summary:** [/research](https://safh-hifz.vercel.app/research)
 
-Safh is built on Next.js (`16.5.1`), TypeScript, and `@quranjs/api` (`v4.0.0`). It combines authentic script-faithful Quran reading (`Uthmani` & `Indo-Pak`), guided recall & self-assessment (`Again` / `Hard` / `Good` / `Easy`), contextual interactive memory drills, daily consistency reflection (**Jannah Tree** + **Dhikr**), and private invite-only **Circles & 30-Juz Khatam**, while keeping Quran Foundation's strict client/server OAuth2 + PKCE security boundary intact.
+Safh is built on Next.js (`16.5.1`), TypeScript, and `@quranjs/api` (`v4.0.0`). It combines script-faithful Quran reading (`Uthmani` & `Indo-Pak`), interactive word-by-word listening, 1-tap Flashcard recall (`Hide` / `Reveal`) with SM-2 revision scheduling (`Again` / `Hard` / `Good` / `Easy`), Surah-grouped **Revision** queues, a unified **Tests** workspace (`Verse Builder`, `Missing Words`, `Recite from Memory`, `Listen & Select`, `Identify Surah`, `Next Ayah`, `Similar Verses`, `Mistake Recovery`), daily **Jannah Tree** botanical growth + **Dhikr**, and private invite-only **Circles & 30-Juz / Parah Khatam** backed by Redis, while preserving Quran Foundation's client/server OAuth2 + PKCE security boundary.
 
 ---
 
 ## Core Experiences
 
-- **Today (`/`, `/today`)** — Immediate first-visit entry point starting calmly from Al-Fatihah `1:1` (no forced onboarding wizard), showing the learner's next memorisation step, review prompt, and today's Jannah Tree progress.
-- **Hifz Studio (`/hifz`) & Reader (`/read/[chapterId]`)** — Focus-first Quran canvas with authentic Uthmani and Indo-Pak font rendering, synced word-by-word audio recitation, steady vertical recall grading controls, Tafsir & similar-verse (`Mutashabihat`) insights, and Quran Foundation bookmarks/notes sync.
-- **Review (`/revision`) & Quick Quiz (`/exam`)** — Scheduled review queue and interactive Quran recall exercises (Verse Builder, Listen & Select, Continue the Ayah, Similar Verses, Complete the Missing Words, Identify the Surah, Ayah Match) that route mistakes to targeted practice cleanly without fabricating SM-2 mastery.
-- **Jannah Tree (`/oasis`)** — Unified daily botanical Sanctuary (`One day. One seed. One tree.`) rendered in Canvas 2D with automatic drops earned through genuine Quran reading, listening, memorising, reviewing, quizzes, Hadith insights, group Khatam, and Dhikr (`33` taps = `+1` drop, capped at `10/10` per day), plus historical **My Forest** and **Activity Calendar**.
-- **Private Circles & Khatam (`/circles`)** — Invite-only family/study groups stored in Redis supporting shared daily presence (opt-in) and atomic 30-Juz Khatam claims.
-- **Personal Progress (`/progress`) & Backup (`/signin`)** — 30-Juz coverage map, account-isolated storage, and real-time account snapshot backup/restore for signed-in Quran ID users.
+- **Today (`/`, `/today`)** — Immediate first-visit entry point starting calmly from Al-Fatihah `1:1` (no compulsory onboarding wizard), showing the learner's active Surah/Juz/Parah action, due review summary, and today's Jannah Tree growth.
+- **Hifz Studio (`/hifz`) & Reader (`/read/[chapterId]`)** — Focus-first Flashcard Quran canvas with authentic Uthmani and Indo-Pak font rendering, synced word-by-word pronunciation (`Al-Husary` default), a direct 1-tap `Hide` / `Reveal` card toggle, First Word & Voice Hints, instant next-ayah grading advance, Tafsir & similar-verse insights, and Quran Foundation bookmarks/notes sync.
+- **Revision (`/revision`) & Tests (`/exam`)** — Plain-English **Revision** tabs (`Due Today`, `Recently Studied`, `Long-Term Review`, `Needs Practice`, `Mistakes`, `Custom Range`, `Already Memorised`) grouped cleanly once per Surah with inline **Revision Settings**, genuine in-page Revision sessions, and a focused single-list **Tests** workspace (`Quick Mixed Test`, `Verse Builder`, `Missing Words`, `Recite from Memory`, `Listen & Select`, `Identify Surah`, `Next Ayah`, `Similar Verses`, `Mistake Recovery`).
+- **Jannah Tree (`/oasis`)** — Unified daily botanical Sanctuary (`One day. One seed. One tree.`) rendered in Canvas 2D with automatic drops earned through genuine Quran reading, listening, memorising, reviewing, tests, Hadith insights, group Khatam, and Dhikr (`33` taps = `+1` drop, capped at `10/10` per day), plus historical **My Forest** and **Activity Calendar**.
+- **Private Circles & Khatam (`/circles`)** — Invite-only family/study groups stored in Redis supporting shared daily presence (opt-in) and atomic 30-Juz / Parah Khatam claims.
+- **Personal Progress (`/progress`) & Backup (`/signin`)** — 30-Juz / Parah coverage heatmap, account-isolated local persistence, and real-time snapshot backup/restore for signed-in Quran ID users.
 
 ---
 
@@ -99,6 +101,14 @@ npm test
 npm run smoke:config
 npm run smoke:routes
 ```
+
+## Known Limitations & Honesty Disclosures
+
+- **No External Audio Tajweed Verification:** Self-assessment ratings (`Again`, `Hard`, `Good`, `Easy`) and browser speech recognition in `Recite from Memory` are personal practice aids — Safh never represents them as certified Tajweed or teacher verification.
+- **Local-First Review & Oasis Logs with Cloud Backup:** Per-ayah SM-2 schedules and Jannah Tree logs persist locally (`localStorage`, actor-isolated by Quran ID) with manual/realtime cloud backup snapshots via `/api/account-backup` when signed in with Quran ID, alongside live Redis storage for shared **Circles / Khatam**, OAuth sessions, and **Feedback**.
+- **Scope of Early Beta Data:** Quantitative SUS/satisfaction metrics above (`n = 6` participants) belong strictly to `beta-round-1` (`0.7.0-beta`) before the post-beta UX simplification commits.
+
+---
 
 ## Architecture & Documentation
 

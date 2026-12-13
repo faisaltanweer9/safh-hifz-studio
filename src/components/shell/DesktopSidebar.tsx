@@ -48,6 +48,7 @@ const MORE_DRAWER_ROUTES = new Set<StarterRoute>([
   "feedback-research",
   "feedback-thanks",
   "beta",
+  "research",
   "search",
 ]);
 

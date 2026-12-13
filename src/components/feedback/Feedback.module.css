@@ -542,7 +542,9 @@
 @media (max-width: 720px) {
   .pillarGrid,
   .twoCol,
-  .compactChecks {
+  .compactChecks,
+  .researchStatsGrid,
+  .beforeAfterPair {
     grid-template-columns: 1fr;
   }
 
@@ -557,5 +559,122 @@
 
   .likertGridWithNa {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.researchStatsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.researchStatCard {
+  padding: 16px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.researchStatNum {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.researchStatLabel {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.researchStatSub {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.researchTableWrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--bg-surface);
+}
+
+.researchTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  text-align: left;
+}
+
+.researchTable th,
+.researchTable td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: top;
+}
+
+.researchTable th {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background: var(--bg-soft);
+}
+
+.researchTable tr:last-child td {
+  border-bottom: none;
+}
+
+.commitChip {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-interactive);
+  background: var(--bg-canvas);
+  font-size: 0.76rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.beforeAfterPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.evidenceFigure {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.evidenceImg {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  object-fit: cover;
+}
+
+.evidenceCaption {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 960px) {
+  .researchStatsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

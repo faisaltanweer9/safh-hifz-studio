@@ -14,6 +14,7 @@ import BetaIntroView from "@/components/beta/BetaIntroView";
 import CirclesWorkspace from "@/components/circles/CirclesWorkspace";
 import FeedbackThanksView from "@/components/feedback/FeedbackThanksView";
 import FeedbackView from "@/components/feedback/FeedbackView";
+import PublicResearchSummaryView from "@/components/feedback/PublicResearchSummaryView";
 import ResearchSurveyView from "@/components/feedback/ResearchSurveyView";
 import PersonalProgressView from "@/components/progress/PersonalProgressView";
 import RevisionWorkspace, { type RevisionTab } from "@/components/revision/RevisionWorkspace";
@@ -208,6 +209,7 @@ const getRouteFromPathname = (pathname: string): StarterRoute => {
   if (pathname.startsWith("/oasis")) return "oasis";
   if (pathname.startsWith("/circles")) return "circles";
   if (pathname.startsWith("/beta")) return "beta";
+  if (pathname.startsWith("/research")) return "research";
   if (pathname.startsWith("/feedback/research")) return "feedback-research";
   if (pathname.startsWith("/feedback/thanks")) return "feedback-thanks";
   if (pathname.startsWith("/feedback")) return "feedback";
@@ -3078,6 +3080,10 @@ export default function StarterShell() {
       return <BetaIntroView />;
     }
 
+    if (route === "research") {
+      return <PublicResearchSummaryView />;
+    }
+
     if (route === "feedback-research") {
       return <ResearchSurveyView theme={theme} onNotice={pushNotice} />;
     }
@@ -3305,6 +3311,8 @@ export default function StarterShell() {
                 ? "Circles"
                 : route === "beta"
                   ? "Early Access"
+                  : route === "research"
+                    ? "User Research"
                   : route === "feedback-research"
                     ? "Usability Research"
                     : route === "feedback-thanks"

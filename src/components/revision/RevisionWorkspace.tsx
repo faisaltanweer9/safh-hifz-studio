@@ -1857,28 +1857,28 @@ export default function RevisionWorkspace({
               />
             </div>
 
-            {/* Recall visibility controls */}
-            <div className={r.controlRow} role="group" aria-label="Recall masking level">
-              {RECALL_DESCRIPTIONS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  title={item.hint}
-                  onClick={() => {
-                    const prevWasAssisted = didModeProvideAssistance(recallLevel) || revealed;
-                    setRecallLevel(item.id);
-                    setRevealed(item.id === "visible");
-                    if (prevWasAssisted || didModeProvideAssistance(item.id)) {
-                      setAssistedInVerse(true);
-                    }
-                  }}
-                  className={`${r.secondaryBtn} ${
-                    recallLevel === item.id ? r.secondaryBtnActive : ""
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+            {/* Minimal Recall & Study Controls */}
+            <div className={r.sessionControlRow}>
+              <select
+                aria-label="Flashcard view mode"
+                className={r.sessionSelect}
+                value={recallLevel}
+                onChange={(e) => {
+                  const nextMode = e.target.value as RecallLevel;
+                  const prevWasAssisted = didModeProvideAssistance(recallLevel) || revealed;
+                  setRecallLevel(nextMode);
+                  setRevealed(nextMode === "visible");
+                  if (prevWasAssisted || didModeProvideAssistance(nextMode)) {
+                    setAssistedInVerse(true);
+                  }
+                }}
+              >
+                {RECALL_DESCRIPTIONS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
 
               <button
                 type="button"
@@ -1889,19 +1889,11 @@ export default function RevisionWorkspace({
                 <Volume2 size={15} />
                 <span>
                   {audioStatus === "loading"
-                    ? "Loading Audio…"
+                    ? "Loading…"
                     : audioStatus === "playing"
-                      ? "Stop Audio"
+                      ? "Stop"
                       : "Listen"}
                 </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowTranslation((prev) => !prev)}
-                className={`${r.secondaryBtn} ${showTranslation ? r.secondaryBtnActive : ""}`}
-              >
-                <span>{showTranslation ? "Hide Translation" : "Translation"}</span>
               </button>
 
               {!isChapterLoading && Boolean(arabicText) ? (
@@ -1937,6 +1929,14 @@ export default function RevisionWorkspace({
                   )}
                 </button>
               ) : null}
+
+              <button
+                type="button"
+                onClick={() => setShowTranslation((prev) => !prev)}
+                className={`${r.secondaryBtn} ${showTranslation ? r.secondaryBtnActive : ""}`}
+              >
+                <span>{showTranslation ? "Hide Translation" : "Translation"}</span>
+              </button>
             </div>
 
             {audioStatus === "error" && audioErrorMsg ? (

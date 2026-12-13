@@ -154,12 +154,15 @@
 
 .subtleContextLink {
   padding: 2px 0;
+  border: none;
+  background: transparent;
   color: var(--text-muted);
   font-size: 0.78rem;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  cursor: pointer;
   transition: color var(--motion-micro) var(--ease-standard);
 }
 

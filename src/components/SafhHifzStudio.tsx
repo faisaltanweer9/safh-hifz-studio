@@ -5,7 +5,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { AnimatePresence } from "framer-motion";
 import {
-  AlertTriangle,
   BarChart3,
   Bookmark,
   BookOpenText,
@@ -17,6 +16,7 @@ import {
   EyeOff,
   LayoutList,
   Lightbulb,
+  Link2,
   Maximize2,
   PanelRightOpen,
   RefreshCw,
@@ -2325,12 +2325,11 @@ export default function SafhHifzStudio({
                                 openInspectorForVerse(verse.verseKey, "tafsir");
                               }}
                             >
-                              <AlertTriangle size={12} />
+                              <Link2 size={13} />
                               <span>
                                 {verse.mutashabihat.kind === "transition"
-                                  ? `Transition · ${verse.verseKey} → ${verse.mutashabihat.similarVerseKey}`
-                                  : `Similar verse · cf. ${verse.mutashabihat.similarVerseKey}`}
-                                {" · Open Verse Insights"}
+                                  ? `Next verse connection (${verse.verseKey} → ${verse.mutashabihat.similarVerseKey})`
+                                  : `Similar verse phrasing (${verse.mutashabihat.similarVerseKey})`}
                               </span>
                             </button>
                           </div>

@@ -514,3 +514,41 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.sessionControlRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sessionSelect {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-interactive);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.sessionControlRow .secondaryBtn {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 0.84rem;
+}
+
+@media (max-width: 520px) {
+  .sessionControlRow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .sessionSelect,
+  .sessionControlRow .secondaryBtn {
+    width: 100%;
+    justify-content: center;
+  }
+}

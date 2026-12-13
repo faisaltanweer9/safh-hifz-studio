@@ -647,8 +647,9 @@ button.heatCell:focus-visible,
 }
 
 .roadmapArabicName {
-  font-family: var(--font-quran-uthmani, var(--font-arabic));
-  font-size: 1.45rem;
+  font-family: var(--font-uthmanic-hafs), var(--font-noto-arabic), serif;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  font-size: 1.55rem;
   line-height: 1.3;
   color: var(--accent-primary);
 }

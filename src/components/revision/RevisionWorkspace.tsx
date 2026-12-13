@@ -1464,30 +1464,38 @@ export default function RevisionWorkspace({
                 <span>{showTranslation ? "Hide Translation" : "Translation"}</span>
               </button>
 
-              {!isChapterLoading &&
-              continuousVerses.length > 0 &&
-              (continuousSession.recallMode === "visible" ||
-                continuousSession.revealedForCompare) ? (
+              {!isChapterLoading && continuousVerses.length > 0 ? (
                 <button
                   type="button"
                   onClick={() =>
-                    setContinuousSession((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            recallMode:
-                              prev.recallMode === "visible" ? "blindfold" : prev.recallMode,
-                            revealedForCompare: false,
-                          }
-                        : prev,
-                    )
+                    setContinuousSession((prev) => {
+                      if (!prev) return prev;
+                      const currentlyHidden =
+                        prev.recallMode !== "visible" && !prev.revealedForCompare;
+                      if (currentlyHidden) {
+                        return { ...prev, revealedForCompare: true };
+                      }
+                      return {
+                        ...prev,
+                        recallMode: prev.recallMode === "visible" ? "blindfold" : prev.recallMode,
+                        revealedForCompare: false,
+                      };
+                    })
                   }
                   className={r.secondaryBtn}
                 >
-                  <EyeOff size={15} />
-                  <span>
-                    {continuousSession.recallMode === "visible" ? "Hide & test" : "Hide passage"}
-                  </span>
+                  {continuousSession.recallMode !== "visible" &&
+                  !continuousSession.revealedForCompare ? (
+                    <>
+                      <Eye size={15} />
+                      <span>Reveal</span>
+                    </>
+                  ) : (
+                    <>
+                      <EyeOff size={15} />
+                      <span>Hide</span>
+                    </>
+                  )}
                 </button>
               ) : null}
             </div>
@@ -1780,11 +1788,13 @@ export default function RevisionWorkspace({
                 <span>{showTranslation ? "Hide Translation" : "Translation"}</span>
               </button>
 
-              {!isChapterLoading && Boolean(arabicText) && !maskedView.isHidden ? (
+              {!isChapterLoading && Boolean(arabicText) ? (
                 <button
                   type="button"
                   onClick={() => {
-                    if (recallLevel === "visible") {
+                    if (maskedView.isHidden) {
+                      handleRevealCheck();
+                    } else if (recallLevel === "visible") {
                       setRecallLevel("blindfold");
                       setRevealed(false);
                     } else {
@@ -1793,13 +1803,22 @@ export default function RevisionWorkspace({
                   }}
                   className={r.secondaryBtn}
                   aria-label={
-                    recallLevel === "visible"
-                      ? `Hide ayah ${currentTarget?.verseKey} and test from memory`
-                      : `Hide ayah ${currentTarget?.verseKey} back into flashcard`
+                    maskedView.isHidden
+                      ? `Reveal ayah ${currentTarget?.verseKey}`
+                      : `Hide ayah ${currentTarget?.verseKey}`
                   }
                 >
-                  <EyeOff size={15} />
-                  <span>{recallLevel === "visible" ? "Hide & test" : "Hide card"}</span>
+                  {maskedView.isHidden ? (
+                    <>
+                      <Eye size={15} />
+                      <span>Reveal</span>
+                    </>
+                  ) : (
+                    <>
+                      <EyeOff size={15} />
+                      <span>Hide</span>
+                    </>
+                  )}
                 </button>
               ) : null}
             </div>

@@ -1935,33 +1935,33 @@ export default function SafhHifzStudio({
                       </div>
 
                       <div className={s.ayahActionsRow}>
-                        {!isRecallLocked ? (
-                          <button
-                            type="button"
-                            className={`${s.actionBtn} ${recallLevel !== "visible" ? s.actionBtnActive : ""}`}
-                            aria-label={
-                              recallLevel === "visible"
-                                ? `Hide ayah ${verse.verseKey} and test from memory`
-                                : `Hide ayah ${verse.verseKey} back into flashcard`
-                            }
-                            onClick={(e) => {
-                              e.stopPropagation();
+                        <button
+                          type="button"
+                          className={`${s.actionBtn} ${isRecallLocked ? s.actionBtnActive : ""}`}
+                          aria-label={
+                            isRecallLocked
+                              ? `Reveal ayah ${verse.verseKey}`
+                              : `Hide ayah ${verse.verseKey}`
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (isRecallLocked) {
+                              revealForCompare(verse.verseKey);
+                            } else {
                               if (recallLevel === "visible") {
                                 if (revealed) {
                                   setAssistedKeys((prev) => ({ ...prev, [verse.verseKey]: true }));
                                 }
                                 setRecallLevel("blindfold");
-                                setRevealedKeys({});
-                                setActiveVerseIndex(actualIndex);
-                              } else {
-                                setRevealedKeys({});
                               }
-                            }}
-                          >
-                            <EyeOff size={13} />
-                            <span>{recallLevel === "visible" ? "Hide & test" : "Hide card"}</span>
-                          </button>
-                        ) : null}
+                              setRevealedKeys({});
+                              setActiveVerseIndex(actualIndex);
+                            }
+                          }}
+                        >
+                          {isRecallLocked ? <Eye size={13} /> : <EyeOff size={13} />}
+                          <span>{isRecallLocked ? "Reveal" : "Hide"}</span>
+                        </button>
                         <button
                           type="button"
                           className={`${s.actionBtn} ${showTranslation ? s.actionBtnActive : ""}`}

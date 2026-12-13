@@ -104,12 +104,48 @@ export const DROPS_PER_TREE = 10;
 export const DEFAULT_RECITER_ID = "6";
 
 export const RECITER_OPTIONS = [
-  { id: "6", name: "Mahmoud Khalil Al-Husary", style: "Tajweed Classic · Default" },
-  { id: "12", name: "Al-Husary (Muallim)", style: "Teacher Pace · Kids & Hifz" },
-  { id: "7", name: "Mishary Rashid Alafasy", style: "Clear Hifz Pace" },
-  { id: "2", name: "AbdulBaset AbdulSamad", style: "Murattal · Precision" },
-  { id: "9", name: "Al-Minshawi", style: "Murattal · Classic" },
-  { id: "5", name: "Hani ar-Rifai", style: "Warm · Reflective" },
+  {
+    id: "6",
+    name: "Shaykh Mahmoud Khalil Al-Husary",
+    shortName: "Shaykh Al-Husary",
+    style: "Tajweed Classic · Default",
+  },
+  {
+    id: "12",
+    name: "Shaykh Mahmoud Khalil Al-Husary (Muallim)",
+    shortName: "Shaykh Al-Husary (Muallim)",
+    style: "Teacher Pace · Kids & Hifz",
+  },
+  {
+    id: "yasser-dosari",
+    name: "Shaykh Yasser Al-Dosari",
+    shortName: "Shaykh Yasser Al-Dosari",
+    style: "Haramain Recitation",
+  },
+  {
+    id: "7",
+    name: "Shaykh Mishary Rashid Alafasy",
+    shortName: "Shaykh Alafasy",
+    style: "Clear Hifz Pace",
+  },
+  {
+    id: "2",
+    name: "Shaykh Abdul Basit Abdul Samad",
+    shortName: "Shaykh Abdul Basit",
+    style: "Murattal · Precision",
+  },
+  {
+    id: "9",
+    name: "Shaykh Muhammad Siddiq Al-Minshawi",
+    shortName: "Shaykh Al-Minshawi",
+    style: "Murattal · Classic",
+  },
+  {
+    id: "5",
+    name: "Shaykh Hani Ar-Rifai",
+    shortName: "Shaykh Ar-Rifai",
+    style: "Warm · Reflective",
+  },
 ] as const;
 
 export const TRANSLATION_OPTIONS = [

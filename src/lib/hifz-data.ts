@@ -92,6 +92,7 @@ const RECITER_FOLDER_FALLBACK: Record<string, string> = {
   "7": "https://verses.quran.com/Alafasy/mp3/",
   "9": "https://verses.quran.com/Minshawi/Murattal/mp3/",
   "12": "https://mirrors.quranicaudio.com/everyayah/Husary_Muallim_128kbps/",
+  "yasser-dosari": "https://mirrors.quranicaudio.com/everyayah/Yasser_Ad-Dussary_128kbps/",
 };
 
 const FALLBACK_CHAPTERS: ChapterSummary[] = [
@@ -308,11 +309,14 @@ export async function loadHifzChapterData(
     const totalPages = Math.max(1, Math.min(6, Math.ceil((chapter.versesCount || 30) / perPage)));
     const pageIndexes = Array.from({ length: totalPages }, (_, i) => i + 1);
 
+    const isNumericApiReciter = /^\d+$/.test(recitationId);
+    const apiRecitationId = isNumericApiReciter ? recitationId : "6";
+
     const [verseResponses, audioResponse] = await Promise.all([
       Promise.all(
         pageIndexes.map((page) => {
           const queryOptions = {
-            audio: recitationId,
+            audio: apiRecitationId,
             fields: {
               textImlaei: true,
               textIndopak: true,
@@ -341,9 +345,11 @@ export async function loadHifzChapterData(
             : serverClient.content.v4.verses.byChapter(String(safeChapterId), queryOptions);
         }),
       ),
-      serverClient.content.v4.audio.verseRecitation
-        .byChapter(safeChapterId, recitationId, { perPage: 300 })
-        .catch(() => null),
+      isNumericApiReciter
+        ? serverClient.content.v4.audio.verseRecitation
+            .byChapter(safeChapterId, apiRecitationId, { perPage: 300 })
+            .catch(() => null)
+        : Promise.resolve(null),
     ]);
 
     const audioMap = new Map<string, string>();
@@ -467,10 +473,11 @@ export async function loadHifzChapterData(
           textUthmani,
           textIndopak,
           translationText: rawText,
-          audioUrl:
-            audioMap.get(verseKey) ??
-            normalizeAudioUrl(rawAudioObj?.url, verseKey, recitationId),
-          segments,
+          audioUrl: isNumericApiReciter
+            ? audioMap.get(verseKey) ??
+              normalizeAudioUrl(rawAudioObj?.url, verseKey, recitationId)
+            : normalizeAudioUrl(null, verseKey, recitationId),
+          segments: isNumericApiReciter ? segments : [],
           words,
           pageNumber: Number(verse.pageNumber ?? verse.page_number ?? 0) || null,
           juzNumber: Number(verse.juzNumber ?? verse.juz_number ?? 0) || null,

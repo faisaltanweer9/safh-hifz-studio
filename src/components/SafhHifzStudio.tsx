@@ -924,9 +924,7 @@ export default function SafhHifzStudio({
 
   const activeReciterShort = useMemo(() => {
     const found = RECITER_OPTIONS.find((r) => r.id === reciterId);
-    if (!found) return "Al-Husary";
-    if (found.id === "12") return "Al-Husary (Muallim)";
-    return found.name.split(" ").slice(-1)[0] || found.name;
+    return found?.shortName ?? "Shaykh Al-Husary";
   }, [reciterId]);
 
   const loadTafsir = useCallback(

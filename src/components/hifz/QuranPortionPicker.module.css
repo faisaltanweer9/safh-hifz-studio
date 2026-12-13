@@ -78,7 +78,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    z-index: 79;
+    z-index: 90;
     background: var(--bg-backdrop);
   }
 
@@ -89,8 +89,9 @@
     left: 0;
     right: 0;
     bottom: 0;
+    z-index: 91;
     width: 100%;
-    max-height: min(84dvh, 600px);
+    max-height: min(82dvh, 580px);
     padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
     border-radius: 18px 18px 0 0;
     border-bottom: none;

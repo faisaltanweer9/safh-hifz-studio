@@ -781,17 +781,15 @@
 
 @keyframes safhRouteEnter {
   from {
-    opacity: 0.72;
-    transform: translateY(4px);
+    opacity: 0.78;
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 .routeEnter {
-  animation: safhRouteEnter 200ms var(--ease-standard) both;
+  animation: safhRouteEnter 180ms var(--ease-standard);
 }
 
 .sheetHandle {

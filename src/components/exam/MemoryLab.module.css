@@ -416,7 +416,7 @@
   width: 100%;
   max-width: 680px;
   margin: 0 auto;
-  min-height: calc(100vh - 44px);
+  min-height: calc(100dvh - 110px);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -647,9 +647,6 @@
 
 .choiceBtn {
   width: 100%;
-  min-height: 60px;
-  padding: 12px 16px;
-  border-radius: var(--radius-panel);
   min-height: 48px;
   padding: 10px 14px;
   border-radius: var(--radius-panel);
@@ -894,8 +891,33 @@
   }
 
   .sessionShell {
-    min-height: calc(100vh - 28px);
-    gap: 14px;
+    min-height: 0;
+    gap: 12px;
+  }
+
+  .sessionStage {
+    flex: 0 1 auto;
+    gap: 12px;
+    padding: 2px 0 8px;
+  }
+
+  .sessionFooter {
+    position: sticky;
+    bottom: 0;
+    z-index: 15;
+    margin-top: 4px;
+    padding: 10px 0 calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .footerActionsRow .primaryBtn {
+    min-width: 128px;
+    min-height: 46px;
+  }
+
+  .choiceBtn {
+    min-height: 44px;
+    padding: 9px 12px;
+    gap: 10px;
   }
 
   .summaryStatsGrid {

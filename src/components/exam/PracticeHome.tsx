@@ -165,7 +165,7 @@ export default function PracticeHome({
             onClick={() => onStartSession("mixed")}
             className={m.primaryBtn}
           >
-            <span>Start Test</span>
+            <span>{isLoadingChapter ? "Loading Surah…" : "Start Test"}</span>
             <ArrowRight size={16} />
           </button>
         </div>

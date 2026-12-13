@@ -10,16 +10,20 @@ interface ProgressOverviewProps {
 }
 
 export default function ProgressOverview({ overview }: ProgressOverviewProps) {
+  const TOTAL_QURAN_AYAHS = 6236;
+  const studiedPct = ((overview.uniqueAyahsStudied / TOTAL_QURAN_AYAHS) * 100).toFixed(1);
+  const retainedPct = ((overview.ayahsRetained / TOTAL_QURAN_AYAHS) * 100).toFixed(1);
+
   const tiles = [
     {
-      label: "Unique Ayahs Studied",
-      value: `${overview.uniqueAyahsStudied}`,
-      note: "Of 6,236 total Quran ayahs",
+      label: "Quran Covered",
+      value: `${studiedPct}%`,
+      note: `${overview.uniqueAyahsStudied} of ${TOTAL_QURAN_AYAHS.toLocaleString()} ayahs studied`,
     },
     {
       label: "Validated Retained",
-      value: `${overview.ayahsRetained}`,
-      note: ">=80% recall strength & spaced reviews",
+      value: `${retainedPct}%`,
+      note: `${overview.ayahsRetained} ayahs (>=80% recall strength & spaced reviews)`,
     },
     {
       label: "Self-Reported Memorised",

@@ -48,9 +48,11 @@ export const PRIMARY_NAV_ITEMS: NavDestinationItem[] = [
     href: "/hifz",
     label: "Hifz",
     routeKey: "hifz",
-    matchRoutes: ["hifz", "exam", "reader"],
+    matchRoutes: ["hifz", "reader"],
   },
   { key: "revision", href: "/revision", label: "Revise", routeKey: "revision" },
+  { key: "exam", href: "/exam", label: "Tests", routeKey: "exam" },
+  { key: "progress", href: "/progress", label: "Progress", routeKey: "progress" },
   { key: "oasis", href: "/oasis", label: "Jannah Tree", routeKey: "oasis" },
   { key: "circles", href: "/circles", label: "Circles", routeKey: "circles" },
 ];
@@ -60,7 +62,6 @@ export const DESKTOP_NAV_SECTIONS: DesktopNavSection[] = [
     id: "personal",
     label: "Personal",
     items: [
-      { key: "progress", href: "/progress", label: "Progress", routeKey: "progress" },
       { key: "library", href: "/library", label: "Library", routeKey: "library", requiresLogin: true },
       { key: "goals", href: "/goals", label: "Goals", routeKey: "goals", requiresLogin: true },
       { key: "reflect", href: "/reflect", label: "Reflections", routeKey: "reflect", requiresLogin: true },
@@ -96,7 +97,7 @@ export const MOBILE_PRIMARY_TABS: Array<{
     href: "/hifz",
     label: "Hifz",
     mobileLabel: "Hifz",
-    matchRoutes: ["hifz", "exam", "reader"],
+    matchRoutes: ["hifz", "reader"],
   },
   {
     key: "revision",
@@ -104,6 +105,13 @@ export const MOBILE_PRIMARY_TABS: Array<{
     label: "Revise",
     mobileLabel: "Revise",
     matchRoutes: ["revision"],
+  },
+  {
+    key: "exam",
+    href: "/exam",
+    label: "Tests",
+    mobileLabel: "Tests",
+    matchRoutes: ["exam"],
   },
   {
     key: "oasis",

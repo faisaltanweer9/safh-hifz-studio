@@ -23,7 +23,7 @@ export default function MemoryPerformance({ memoryLab }: MemoryPerformanceProps)
         </div>
 
         <Link href="/exam" className={p.actionBtn}>
-          <span>Open Practice</span>
+          <span>Take a Test</span>
           <ArrowRight size={14} />
         </Link>
       </div>

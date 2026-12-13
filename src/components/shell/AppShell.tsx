@@ -244,11 +244,17 @@ export default function AppShell({
                   <Link
                     href="/exam"
                     aria-current={route === "exam" ? "page" : undefined}
-                    className={`${shellStyles.hifzSubTab} ${shellStyles.hifzSubTabSecondary} ${
+                    className={`${shellStyles.hifzSubTab} ${
                       route === "exam" ? shellStyles.hifzSubTabActive : ""
                     }`}
                   >
-                    Practice
+                    Tests
+                  </Link>
+                  <Link
+                    href="/progress#quran-coverage"
+                    className={`${shellStyles.hifzSubTab} ${shellStyles.hifzSubTabSecondary}`}
+                  >
+                    Progress
                   </Link>
                 </nav>
               ) : null}

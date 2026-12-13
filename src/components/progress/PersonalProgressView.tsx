@@ -101,7 +101,7 @@ export default function PersonalProgressView({
             activeTab === "overview" ? p.progressTabBtnActive : ""
           }`}
         >
-          Overview
+          Overview &amp; Heatmap
         </button>
         <button
           type="button"
@@ -123,7 +123,7 @@ export default function PersonalProgressView({
             activeTab === "coverage" ? p.progressTabBtnActive : ""
           }`}
         >
-          Quran Coverage
+          30-Juz Heatmap
         </button>
       </div>
 
@@ -131,16 +131,23 @@ export default function PersonalProgressView({
         <>
           <ProgressOverview overview={snapshot.overview} />
 
+          <QuranCoverageMap
+            coverage={snapshot.coverage}
+            analytics={snapshot.quranAnalytics}
+            activeChapterId={activeChapterId}
+            onOpenSurahInStudio={onOpenSurahInStudio}
+          />
+
+          <MemoryPerformance memoryLab={snapshot.memoryLab} />
+
           <LearningActivityChart oasisState={oasisState} activityLog={activityLog} />
 
           <details className={p.disclosurePanel}>
             <summary className={p.disclosureSummary}>
-              <span>Listening, Practice Accuracy &amp; Jannah Tree Details</span>
+              <span>Listening &amp; Jannah Tree Details</span>
               <ChevronDown size={16} aria-hidden="true" />
             </summary>
             <div className={p.disclosureBody}>
-              <MemoryPerformance memoryLab={snapshot.memoryLab} />
-
               <div className={p.splitRow}>
                 <section className={p.panel} aria-label="Listening summary">
                   <h2 className={p.panelTitle}>Quran Listening</h2>

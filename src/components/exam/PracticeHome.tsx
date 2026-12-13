@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import Link from "next/link";
+import React from "react";
 import {
   ArrowRight,
+  BarChart3,
   BookOpen,
   Brain,
-  ChevronDown,
   ChevronRight,
-  ChevronUp,
   GitBranch,
   Headphones,
   ListOrdered,
@@ -155,7 +155,6 @@ export default function PracticeHome({
   onRetryLoad,
   onStartSession,
 }: PracticeHomeProps) {
-  const [showCustomControls, setShowCustomControls] = useState(false);
   const chapterName = currentChapter?.nameSimple ?? `Surah ${activeChapterId}`;
   const verseCount = verses.length || currentChapter?.versesCount || 0;
 
@@ -164,10 +163,10 @@ export default function PracticeHome({
       {/* Editorial Header */}
       <header className={m.homeHeader}>
         <div className={m.homeTitleCol}>
-          <span className={m.eyebrow}>Practice</span>
-          <h1 className={m.homeTitle}>Strengthen what you remember.</h1>
+          <span className={m.eyebrow}>Hifz Tests &amp; Practice</span>
+          <h1 className={m.homeTitle}>Test what you remember.</h1>
           <p className={m.homeSubtitle}>
-            Short recall drills built strictly from authentic Quran Foundation verses. Accuracy here reflects quiz performance, separate from memorisation mastery.
+            Short recall quizzes using authentic Quran verses — Quiz scores stay tracked in Progress alongside your Quran Heatmap.
           </p>
         </div>
 
@@ -177,22 +176,26 @@ export default function PracticeHome({
             <span className={m.accuracyStrong}>{lifetimeAccuracy.displayValue}</span>
             <span>· {lifetimeAccuracy.caption}</span>
           </div>
+          <Link href="/progress" className={m.secondaryBtn}>
+            <BarChart3 size={14} />
+            <span>Progress &amp; Heatmap</span>
+          </Link>
         </div>
       </header>
 
-      {/* One Clear Recommended Practice Session */}
-      <section className={m.dailyCard} aria-label="Recommended practice">
+      {/* Recommended Test + Portion & Length Controls (Immediately Visible) */}
+      <section className={m.dailyCard} aria-label="Mixed Hifz test">
         <div className={m.dailyTopRow}>
           <div className={m.dailyIntro}>
             <div className={m.dailyIconBox} aria-hidden="true">
               <Brain size={21} strokeWidth={1.75} />
             </div>
             <div>
-              <h2 className={m.dailyHeading}>Recommended practice</h2>
+              <h2 className={m.dailyHeading}>Quick Mixed Test</h2>
               <p className={m.dailyDesc}>
-                Mixed recall session in <strong>{selectedPortion.label}</strong> ({verseCount}{" "}
-                ayah{verseCount === 1 ? "" : "s"} in scope · {questionCount} questions) with
-                immediate feedback.
+                Random mix of recall, Next Ayah, audio &amp; Surah checks in{" "}
+                <strong>{selectedPortion.label}</strong> ({verseCount} ayah
+                {verseCount === 1 ? "" : "s"} · {questionCount} questions).
               </p>
             </div>
           </div>
@@ -203,7 +206,7 @@ export default function PracticeHome({
             onClick={() => onStartSession("mixed")}
             className={m.primaryBtn}
           >
-            <span>Start practice</span>
+            <span>Start Test</span>
             <ArrowRight size={16} />
           </button>
         </div>
@@ -211,7 +214,7 @@ export default function PracticeHome({
         {hasLoadError && verses.length === 0 ? (
           <div className={m.mistakeStrip} role="alert">
             <div className={m.mistakeText}>
-              <strong>Could not load Surah {activeChapterId} for practice.</strong>
+              <strong>Could not load Surah {activeChapterId} for testing.</strong>
               <span className={m.mistakeSub}>Check your connection and retry.</span>
             </div>
             <button type="button" onClick={onRetryLoad} className={m.secondaryBtn}>
@@ -221,19 +224,28 @@ export default function PracticeHome({
         ) : null}
 
         <div className={m.dailyControlsRow}>
-          <button
-            type="button"
-            onClick={() => setShowCustomControls((prev) => !prev)}
-            aria-expanded={showCustomControls}
-            className={m.secondaryBtn}
-          >
-            <span>
-              {showCustomControls
-                ? "Hide portion & exercise options"
-                : "Choose portion, length, or specific exercise"}
-            </span>
-            {showCustomControls ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-          </button>
+          <div className={m.dailyMetaGroup}>
+            <QuranPortionPicker
+              portion={selectedPortion}
+              allowRange
+              onChange={onSelectPortion}
+              triggerAriaLabel="Choose Surah, Juz, or ayah range for practice"
+            />
+
+            <div className={m.countGroup} role="group" aria-label="Number of questions">
+              {([5, 10, 15] as const).map((cnt) => (
+                <button
+                  key={cnt}
+                  type="button"
+                  aria-pressed={questionCount === cnt}
+                  onClick={() => onChangeQuestionCount(cnt)}
+                  className={`${m.countBtn} ${questionCount === cnt ? m.countBtnActive : ""}`}
+                >
+                  {cnt} Qs
+                </button>
+              ))}
+            </div>
+          </div>
 
           <span className={m.mistakeSub}>
             {isLoadingChapter && verses.length === 0
@@ -266,37 +278,8 @@ export default function PracticeHome({
         </section>
       ) : null}
 
-      {/* Secondary Controls: Portion Picker, Session Length & All 8 Exercises */}
-      {showCustomControls ? (
-        <>
-          <section className={m.dailyCard} aria-label="Customise practice portion and length">
-            <div className={m.dailyControlsRow}>
-              <div className={m.dailyMetaGroup}>
-                <QuranPortionPicker
-                  portion={selectedPortion}
-                  allowRange
-                  onChange={onSelectPortion}
-                  triggerAriaLabel="Choose Surah, Juz, or ayah range for practice"
-                />
-
-                <div className={m.countGroup} role="group" aria-label="Number of questions">
-                  {([5, 10, 15] as const).map((cnt) => (
-                    <button
-                      key={cnt}
-                      type="button"
-                      aria-pressed={questionCount === cnt}
-                      onClick={() => onChangeQuestionCount(cnt)}
-                      className={`${m.countBtn} ${questionCount === cnt ? m.countBtnActive : ""}`}
-                    >
-                      {cnt} Qs
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section aria-label="Practise a specific skill" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      {/* All 8 Interactive Test Modes (Immediately Discoverable) */}
+      <section aria-label="Choose a specific test type" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         {OBJECTIVE_GROUPS.map((group) => {
           const groupRows = SKILL_ROWS.filter((s) => s.group === group.id);
           return (
@@ -358,9 +341,7 @@ export default function PracticeHome({
             </div>
           );
         })}
-          </section>
-        </>
-      ) : null}
+      </section>
     </div>
   );
 }

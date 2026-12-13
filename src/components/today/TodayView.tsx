@@ -145,9 +145,9 @@ export default function TodayView({
 
           <section className={s.sectionPanel} aria-label="Revision and practice actions">
             <div className={s.sectionHeader}>
-              <span className={s.sectionEyebrow}>Revision &amp; Practice</span>
+              <span className={s.sectionEyebrow}>Revision &amp; Tests</span>
               <Link href="/progress" className={s.secondaryBtn}>
-                <span>Full Progress</span>
+                <span>Progress &amp; Heatmap</span>
                 <ArrowRight size={14} />
               </Link>
             </div>
@@ -155,8 +155,8 @@ export default function TodayView({
               {coverage.dueForRevision > 0
                 ? `${coverage.dueForRevision} ${
                     coverage.dueForRevision === 1 ? "verse is" : "verses are"
-                  } ready to review today, or try a quick recall quiz.`
-                : "All caught up on scheduled reviews. Try a quick recall quiz or pick any Surah."}
+                  } ready to review today, or take a quick recall test.`
+                : "All caught up on scheduled reviews. Take a Hifz test or pick any Surah."}
             </p>
             <div className={s.controlRow}>
               <Link href="/revision" className={coverage.dueForRevision > 0 ? s.primaryBtn : s.secondaryBtn}>
@@ -167,7 +167,7 @@ export default function TodayView({
                 </span>
               </Link>
               <Link href="/exam" className={s.secondaryBtn}>
-                <span>Quick Quiz</span>
+                <span>Hifz Tests</span>
               </Link>
               {!dailyPlanOptIn && onToggleDailyPlanOptIn ? (
                 <button
@@ -252,7 +252,20 @@ export default function TodayView({
                 ))}
               </div>
             </section>
-          ) : null}
+          ) : (
+            <section className={s.sectionPanel} aria-label="Quran Circles">
+              <div className={s.sectionHeader}>
+                <span className={s.sectionEyebrow}>Quran Circles</span>
+                <Link href="/circles" className={s.secondaryBtn}>
+                  <span>Open Circles</span>
+                  <ArrowRight size={14} />
+                </Link>
+              </div>
+              <p className={s.mutedCopy}>
+                Learn with family or friends through a shared 30-Juz Khatam or daily circle.
+              </p>
+            </section>
+          )}
         </div>
       </div>
     </div>

@@ -1015,13 +1015,13 @@
     bottom: 0;
     z-index: 40;
     height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
-    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    padding: 4px 2px calc(4px + env(safe-area-inset-bottom));
     background: var(--bg-navigation);
     border-top: 1px solid var(--border-subtle);
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     align-items: center;
-    gap: 2px;
+    gap: 1px;
     transition:
       transform var(--motion-standard) var(--ease-standard),
       opacity var(--motion-micro) var(--ease-standard);
@@ -1037,7 +1037,7 @@
     position: relative;
     min-height: 44px;
     min-width: 0;
-    padding: 4px 2px;
+    padding: 4px 1px;
     border: 1px solid transparent;
     background: transparent;
     border-radius: var(--radius-button);
@@ -1045,8 +1045,9 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    font-size: 10px;
+    gap: 2px;
+    font-size: 9.5px;
+    white-space: nowrap;
     font-weight: 500;
     color: var(--text-muted);
     cursor: pointer;

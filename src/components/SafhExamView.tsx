@@ -3,10 +3,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   RefreshCw,
   SlidersHorizontal,
-  X,
   XCircle,
 } from "lucide-react";
 import useSWR from "swr";
@@ -918,10 +918,10 @@ export function SafhExamView({
           type="button"
           className={m.ghostBtn}
           onClick={requestExitSession}
-          aria-label="Exit practice session"
+          aria-label="Back to tests"
         >
-          <X size={17} />
-          Exit
+          <ArrowLeft size={16} />
+          <span>Back</span>
         </button>
 
         <div className={m.progressCluster}>

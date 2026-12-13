@@ -262,20 +262,57 @@ export default function HifzAudioDock({
               <div className={s.audioSettingsDrawer}>
                 <div className={s.audioSectionTitle}>Recitation</div>
 
-                <div className={s.audioSettingRow}>
-                  <span className={s.audioSettingLabel}>Reciter</span>
-                  <select
-                    aria-label="Select Qari reciter"
-                    className={`${s.selectCompact} ${s.audioReciterSelect}`}
-                    value={reciterId}
-                    onChange={(e) => onSelectReciter(e.target.value)}
-                  >
-                    {RECITER_OPTIONS.map((reciter) => (
-                      <option key={reciter.id} value={reciter.id}>
-                        {reciter.name}
-                      </option>
-                    ))}
-                  </select>
+                <div className={s.audioSettingSplitRow}>
+                  <div className={s.audioSettingGroup}>
+                    <span className={s.audioSettingLabel}>Reciter</span>
+                    <select
+                      aria-label="Select Qari reciter"
+                      className={`${s.selectCompact} ${s.audioReciterSelect}`}
+                      value={reciterId}
+                      onChange={(e) => onSelectReciter(e.target.value)}
+                    >
+                      {RECITER_OPTIONS.map((reciter) => (
+                        <option key={reciter.id} value={reciter.id}>
+                          {reciter.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className={s.audioSettingGroup}>
+                    <span className={s.audioSettingLabel}>Range</span>
+                    <div className={s.audioRangeControls}>
+                      <input
+                        aria-label="Audio range start ayah"
+                        className={s.rangeInput}
+                        type="number"
+                        min={1}
+                        max={Math.max(1, totalVerses)}
+                        value={rangeStart}
+                        onChange={(e) => onChangeRangeStart(Number(e.target.value) || 1)}
+                      />
+                      <span className={s.audioRangeSep}>to</span>
+                      <input
+                        aria-label="Audio range end ayah"
+                        className={s.rangeInput}
+                        type="number"
+                        min={1}
+                        max={Math.max(1, totalVerses)}
+                        value={rangeEnd}
+                        onChange={(e) => onChangeRangeEnd(Number(e.target.value) || 1)}
+                      />
+                      <button
+                        type="button"
+                        onClick={onToggleRangeLoop}
+                        className={`${s.pillBtn} ${s.audioRangeLoopBtn} ${
+                          rangeLoopEnabled ? s.pillBtnActive : ""
+                        }`}
+                        aria-pressed={rangeLoopEnabled}
+                      >
+                        <Repeat size={12} /> Loop
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <div className={s.audioSettingSplitRow}>
@@ -316,41 +353,6 @@ export default function HifzAudioDock({
                   </div>
                 </div>
 
-                <div className={s.audioSettingGroup}>
-                  <span className={s.audioSettingLabel}>Range</span>
-                  <div className={s.audioRangeControls}>
-                    <input
-                      aria-label="Audio range start ayah"
-                      className={s.rangeInput}
-                      type="number"
-                      min={1}
-                      max={Math.max(1, totalVerses)}
-                      value={rangeStart}
-                      onChange={(e) => onChangeRangeStart(Number(e.target.value) || 1)}
-                    />
-                    <span className={s.audioRangeSep}>to</span>
-                    <input
-                      aria-label="Audio range end ayah"
-                      className={s.rangeInput}
-                      type="number"
-                      min={1}
-                      max={Math.max(1, totalVerses)}
-                      value={rangeEnd}
-                      onChange={(e) => onChangeRangeEnd(Number(e.target.value) || 1)}
-                    />
-                    <button
-                      type="button"
-                      onClick={onToggleRangeLoop}
-                      className={`${s.pillBtn} ${s.audioRangeLoopBtn} ${
-                        rangeLoopEnabled ? s.pillBtnActive : ""
-                      }`}
-                      aria-pressed={rangeLoopEnabled}
-                    >
-                      <Repeat size={12} /> Loop
-                    </button>
-                  </div>
-                </div>
-
                 {(onToggleTranslation || onSelectScriptVariant || onChangeArabicFontRem) ? (
                   <>
                     <div className={s.audioSectionDivider} />
@@ -359,14 +361,26 @@ export default function HifzAudioDock({
                       {onToggleTranslation ? (
                         <div className={s.audioSettingGroup}>
                           <span className={s.audioSettingLabel}>Translation</span>
-                          <div className={`${s.pillGroup} ${s.audioSegGrid1}`}>
+                          <div className={`${s.pillGroup} ${s.audioSegGrid2}`}>
                             <button
                               type="button"
-                              onClick={onToggleTranslation}
+                              onClick={() => {
+                                if (showTranslation) onToggleTranslation();
+                              }}
+                              aria-pressed={!showTranslation}
+                              className={`${s.pillBtn} ${!showTranslation ? s.pillBtnActive : ""}`}
+                            >
+                              Hidden
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!showTranslation) onToggleTranslation();
+                              }}
                               aria-pressed={Boolean(showTranslation)}
                               className={`${s.pillBtn} ${showTranslation ? s.pillBtnActive : ""}`}
                             >
-                              {showTranslation ? "Shown" : "Hidden"}
+                              Shown
                             </button>
                           </div>
                         </div>

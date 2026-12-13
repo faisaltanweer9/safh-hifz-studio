@@ -981,9 +981,6 @@ export default function RevisionWorkspace({
       <header className={r.pageHeader}>
         <div>
           <h1 className={r.title}>Ready to Review</h1>
-          <p className={r.subtitle}>
-            Practise what you memorised and strengthen weaker ayahs at your own pace.
-          </p>
         </div>
 
         <div className={r.controlRow}>

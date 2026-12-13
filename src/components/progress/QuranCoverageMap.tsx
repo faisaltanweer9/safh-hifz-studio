@@ -48,9 +48,6 @@ export default function QuranCoverageMap({
       <div className={p.panelHeader}>
         <div>
           <h2 className={p.panelTitle}>Quran Coverage ({coverage.totalAyahs} Ayahs)</h2>
-          <p className={p.statNote}>
-            Verses studied, recalled, and memorised across all 30 Juz / Parah and 114 Surahs.
-          </p>
         </div>
 
         <div className={p.rangeGroup} role="group" aria-label="Coverage view scope">

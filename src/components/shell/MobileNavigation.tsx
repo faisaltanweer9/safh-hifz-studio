@@ -116,7 +116,7 @@ export default function MobileNavigation({
 
   return (
     <>
-      {/* Fixed Bottom Navigation (< 768px): Today, Learn, Practice, Oasis, More */}
+      {/* Fixed Bottom Navigation (< 768px): Today, Hifz, Revise, Tree, More */}
       {!focusMode ? (
         <nav
           aria-label="Mobile workspace navigation"
@@ -133,14 +133,20 @@ export default function MobileNavigation({
                   ref={moreButtonRef}
                   key={item.key}
                   type="button"
-                  onClick={onOpenDrawer}
+                  onClick={() => {
+                    if (drawerOpen) {
+                      onCloseDrawer();
+                    } else {
+                      onOpenDrawer();
+                    }
+                  }}
                   aria-expanded={drawerOpen}
                   aria-label={item.label}
                   className={`${shellStyles.bottomNavItem} ${
-                    isCurrent || drawerOpen ? shellStyles.bottomNavItemActive : ""
+                    (isCurrent || drawerOpen) ? shellStyles.bottomNavItemActive : ""
                   }`}
                 >
-                  <span className={shellStyles.bottomNavIcon}>{renderNavIcon(item.key, 19)}</span>
+                  <span className={shellStyles.bottomNavIcon}>{renderNavIcon(item.key, 20)}</span>
                   <span>{item.mobileLabel}</span>
                 </button>
               );
@@ -150,13 +156,14 @@ export default function MobileNavigation({
               <Link
                 key={item.key}
                 href={item.href}
-                aria-current={isCurrent ? "page" : undefined}
+                onClick={onCloseDrawer}
+                aria-current={isCurrent && !drawerOpen ? "page" : undefined}
                 aria-label={item.label}
                 className={`${shellStyles.bottomNavItem} ${
-                  isCurrent ? shellStyles.bottomNavItemActive : ""
+                  isCurrent && !drawerOpen ? shellStyles.bottomNavItemActive : ""
                 }`}
               >
-                <span className={shellStyles.bottomNavIcon}>{renderNavIcon(item.key, 19)}</span>
+                <span className={shellStyles.bottomNavIcon}>{renderNavIcon(item.key, 20)}</span>
                 <span>{item.mobileLabel}</span>
               </Link>
             );
@@ -164,7 +171,7 @@ export default function MobileNavigation({
         </nav>
       ) : null}
 
-      {/* Accessible Navigation & Account Drawer */}
+      {/* Accessible Navigation & Account Page (Mobile) / Slide-Over Drawer (Tablet) */}
       <AnimatePresence>
         {drawerOpen ? (
           <motion.div
@@ -174,7 +181,7 @@ export default function MobileNavigation({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: MOTION_DURATION.micro, ease: MOTION_EASE.standard }}
-            onClick={onCloseDrawer}
+            onClick={isMobileViewport ? undefined : onCloseDrawer}
           >
             <motion.div
               ref={drawerPanelRef}
@@ -183,13 +190,12 @@ export default function MobileNavigation({
               aria-modal="true"
               aria-label="Safh navigation, personal tools, and Quran ID account"
               className={shellStyles.drawerPanel}
-              initial={isMobileViewport ? { y: "100%", x: 0 } : { x: "-100%", y: 0 }}
-              animate={{ x: 0, y: 0 }}
-              exit={isMobileViewport ? { y: "100%", x: 0 } : { x: "-100%", y: 0 }}
-              transition={{ duration: MOTION_DURATION.standard, ease: MOTION_EASE.standard }}
+              initial={isMobileViewport ? { opacity: 0.92 } : { x: "-100%", y: 0 }}
+              animate={isMobileViewport ? { opacity: 1 } : { x: 0, y: 0 }}
+              exit={isMobileViewport ? { opacity: 0 } : { x: "-100%", y: 0 }}
+              transition={{ duration: MOTION_DURATION.micro, ease: MOTION_EASE.standard }}
               onClick={(event) => event.stopPropagation()}
             >
-              <span className={shellStyles.sheetHandle} aria-hidden="true" />
               <div className={shellStyles.drawerHeader}>
                 <Link href="/" onClick={onCloseDrawer} className={shellStyles.sidebarBrandLink}>
                   <span className={shellStyles.brandMark}>
@@ -203,8 +209,7 @@ export default function MobileNavigation({
                     />
                   </span>
                   <span className={shellStyles.wordmarkText}>
-                    <span className={shellStyles.wordmarkPrimary}>Safh</span>
-                    <span className={shellStyles.wordmarkSub}>Quran Memorisation</span>
+                    <span className={shellStyles.wordmarkPrimary}>More</span>
                   </span>
                 </Link>
 

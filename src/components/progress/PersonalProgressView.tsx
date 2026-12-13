@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowRight, ChevronDown, Cloud, HardDrive } from "lucide-react";
+import { ArrowRight, ChevronDown, Cloud } from "lucide-react";
 
 import type { VerseReviewRecord } from "@/lib/hifz-engine";
 import type { ExerciseAttemptRecord } from "@/lib/hifz-exam";
@@ -70,24 +70,14 @@ export default function PersonalProgressView({
       <header className={p.pageHeader}>
         <div>
           <h1 className={p.editorialHeading}>Personal Progress</h1>
-          <p className={p.subCopy}>
-            Memorised verses, 30-Juz / Parah coverage, and test accuracy.
-          </p>
         </div>
 
-        <span className={p.statNote} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-          {isLoggedIn ? (
-            <>
-              <Cloud size={14} style={{ color: "var(--status-success)" }} />
-              <span>Quran ID Connected · Learning history &amp; Jannah Tree saved on this device</span>
-            </>
-          ) : (
-            <>
-              <HardDrive size={14} />
-              <span>Guest Mode · Local browser persistence only</span>
-            </>
-          )}
-        </span>
+        {isLoggedIn ? (
+          <span className={p.statNote} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <Cloud size={14} style={{ color: "var(--status-success)" }} />
+            <span>Quran ID Connected</span>
+          </span>
+        ) : null}
       </header>
 
       <div className={p.progressTabs} role="tablist" aria-label="Personal Progress sections">
@@ -100,7 +90,7 @@ export default function PersonalProgressView({
             activeTab === "overview" ? p.progressTabBtnActive : ""
           }`}
         >
-          Overview &amp; Heatmap
+          Overview
         </button>
         <button
           type="button"
@@ -122,7 +112,7 @@ export default function PersonalProgressView({
             activeTab === "coverage" ? p.progressTabBtnActive : ""
           }`}
         >
-          30-Juz / Parah Heatmap
+          30-Juz Map
         </button>
       </div>
 

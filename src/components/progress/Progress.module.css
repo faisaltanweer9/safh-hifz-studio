@@ -440,13 +440,17 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
+    overflow: hidden;
   }
 
   .progressTabBtn {
     min-height: 44px;
-    padding: 0 8px;
-    font-size: 0.8rem;
+    min-width: 0;
+    padding: 0 6px;
+    font-size: 0.78rem;
     text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .rangeBtn,

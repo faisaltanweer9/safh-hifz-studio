@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import React from "react";
 import {
   ArrowRight,
-  BarChart3,
   BookOpen,
   Brain,
   ChevronRight,
@@ -127,9 +125,6 @@ export default function PracticeHome({
       <header className={m.homeHeader}>
         <div className={m.homeTitleCol}>
           <h1 className={m.homeTitle}>Tests</h1>
-          <p className={m.homeSubtitle}>
-            Short quizzes across any Surah or Juz / Parah.
-          </p>
         </div>
 
         <div className={m.homeStatusCluster}>
@@ -137,10 +132,6 @@ export default function PracticeHome({
             <span>Accuracy</span>
             <span className={m.accuracyStrong}>{lifetimeAccuracy.displayValue}</span>
           </div>
-          <Link href="/progress" className={m.secondaryBtn}>
-            <BarChart3 size={14} />
-            <span>Progress</span>
-          </Link>
         </div>
       </header>
 
@@ -153,9 +144,6 @@ export default function PracticeHome({
             </div>
             <div>
               <h2 className={m.dailyHeading}>Quick Mixed Test</h2>
-              <p className={m.dailyDesc}>
-                Mixed quiz across {selectedPortion.label}.
-              </p>
             </div>
           </div>
 

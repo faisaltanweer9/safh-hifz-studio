@@ -85,7 +85,6 @@ export default function CirclesWorkspace({
   selectedCircleId,
   isLoading,
   loadError,
-  persistence,
   persistenceAvailable,
   defaultDisplayName,
   mySharedSnapshot,
@@ -178,9 +177,7 @@ export default function CirclesWorkspace({
 
   const persistenceBadge = !persistenceAvailable
     ? "Shared sync unavailable (missing persistence config)"
-    : persistence === "redis"
-      ? "Synced across devices"
-      : "Local shared mode";
+    : null;
 
   // ---------------------------------------------------------------------------
   // Detail View (selected authorized circle)
@@ -248,7 +245,7 @@ export default function CirclesWorkspace({
                 </p>
               ) : null}
             </div>
-            <span className={c.metaText}>{persistenceBadge}</span>
+            {persistenceBadge ? <span className={c.metaText}>{persistenceBadge}</span> : null}
           </div>
 
           <div className={c.tabBar} role="tablist" aria-label="Circle sections">

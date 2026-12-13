@@ -107,13 +107,6 @@ export const MOBILE_PRIMARY_TABS: Array<{
     matchRoutes: ["revision"],
   },
   {
-    key: "exam",
-    href: "/exam",
-    label: "Tests",
-    mobileLabel: "Tests",
-    matchRoutes: ["exam"],
-  },
-  {
     key: "oasis",
     href: "/oasis",
     label: "Jannah Tree",
@@ -121,18 +114,13 @@ export const MOBILE_PRIMARY_TABS: Array<{
     matchRoutes: ["oasis"],
   },
   {
-    key: "circles",
-    href: "/circles",
-    label: "Circles",
-    mobileLabel: "Circles",
-    matchRoutes: ["circles"],
-  },
-  {
     key: "more",
     href: null,
-    label: "More tools and account",
+    label: "More destinations and account",
     mobileLabel: "More",
     matchRoutes: [
+      "exam",
+      "circles",
       "progress",
       "library",
       "goals",
@@ -142,6 +130,7 @@ export const MOBILE_PRIMARY_TABS: Array<{
       "feedback-research",
       "feedback-thanks",
       "beta",
+      "research",
       "search",
     ],
   },

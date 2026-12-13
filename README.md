@@ -73,7 +73,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 UI:
 - `/` and `/today` — Today workspace
-- `/hifz`, `/revision`, `/exam`, `/read/[chapterId]` — Memorise, Review, Quick Quiz, Reader
+- `/hifz`, `/revision`, `/exam`, `/read/[chapterId]` — Memorise, Revision, Tests, Reader
 - `/oasis` — Jannah Tree, My Forest & Activity Calendar
 - `/circles` — Private Learning & Khatam Circles
 - `/progress`, `/library`, `/goals`, `/reflect`, `/settings`, `/signin`

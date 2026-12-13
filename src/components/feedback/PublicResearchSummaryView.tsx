@@ -50,6 +50,13 @@ const EVOLUTION_LOG: ImprovementRow[] = [
       "Built /signin (Sign in & Create Quran ID flow) paired with server-side snapshot backup and non-destructive merge.",
     commits: ["ea72b61", "b672458"],
   },
+  {
+    finding: "Flashcard toggle clarity, Juz / Parah continuity, Surah-grouped Revision & unified Tests",
+    source: "Continuous Build-Week testing (Dec 13)",
+    change:
+      "Added direct 1-tap Hide/Reveal card flipping, instant flicker-free grading, Juz / Parah starting-ayah preservation, Surah-grouped Revision with inline Revision settings, and one clean list of all 8 Tests.",
+    commits: ["97cad21", "a09d969", "5d215b8"],
+  },
 ];
 
 export default function PublicResearchSummaryView() {

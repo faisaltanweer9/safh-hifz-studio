@@ -172,6 +172,55 @@ const RECALL_DESCRIPTIONS: Array<{ id: RecallLevel; label: string; hint: string 
   { id: "visible", label: "Full Verse", hint: "Complete verse visible" },
 ];
 
+const RANDOM_REVISION_POOL: Array<{
+  chapterId: number;
+  startVerse: number;
+  endVerse: number;
+}> = [
+  { chapterId: 1, startVerse: 1, endVerse: 7 },
+  { chapterId: 67, startVerse: 1, endVerse: 10 },
+  { chapterId: 36, startVerse: 1, endVerse: 12 },
+  { chapterId: 55, startVerse: 1, endVerse: 16 },
+  { chapterId: 18, startVerse: 1, endVerse: 10 },
+  { chapterId: 78, startVerse: 1, endVerse: 16 },
+  { chapterId: 87, startVerse: 1, endVerse: 19 },
+  { chapterId: 93, startVerse: 1, endVerse: 11 },
+  { chapterId: 94, startVerse: 1, endVerse: 8 },
+  { chapterId: 95, startVerse: 1, endVerse: 8 },
+  { chapterId: 97, startVerse: 1, endVerse: 5 },
+  { chapterId: 99, startVerse: 1, endVerse: 8 },
+  { chapterId: 102, startVerse: 1, endVerse: 8 },
+  { chapterId: 103, startVerse: 1, endVerse: 3 },
+  { chapterId: 105, startVerse: 1, endVerse: 5 },
+  { chapterId: 108, startVerse: 1, endVerse: 3 },
+  { chapterId: 109, startVerse: 1, endVerse: 6 },
+  { chapterId: 112, startVerse: 1, endVerse: 4 },
+  { chapterId: 113, startVerse: 1, endVerse: 5 },
+  { chapterId: 114, startVerse: 1, endVerse: 6 },
+];
+
+function pickRandomRevisionBlock(
+  reviews: Record<string, VerseReviewRecord>,
+  excludeChapterId?: number,
+): { chapterId: number; startVerse: number; endVerse: number } {
+  const studiedChapters = Array.from(
+    new Set(
+      Object.values(reviews)
+        .map((r) => Number(r.verseKey.split(":")[0]))
+        .filter((id) => id >= 1 && id <= 114),
+    ),
+  );
+  const dynamicEntries = studiedChapters.map((ch) => {
+    const count = QURAN_SURAH_META[ch - 1]?.versesCount ?? 7;
+    return { chapterId: ch, startVerse: 1, endVerse: Math.min(count, 10) };
+  });
+  const combined = [...dynamicEntries, ...RANDOM_REVISION_POOL];
+  const candidates = combined.filter((item) => item.chapterId !== excludeChapterId);
+  const source = candidates.length > 0 ? candidates : RANDOM_REVISION_POOL;
+  const idx = Math.floor(Math.random() * source.length);
+  return source[idx] ?? { chapterId: 67, startVerse: 1, endVerse: 10 };
+}
+
 export default function RevisionWorkspace({
   reviews,
   inventory,
@@ -188,7 +237,8 @@ export default function RevisionWorkspace({
   onNotice,
 }: RevisionWorkspaceProps) {
   // Deterministic initial state on SSR and CSR to prevent React hydration mismatch (#418)
-  const [activeTab, setActiveTab] = useState<RevisionTab>(initialTab ?? "due");
+  const [manualTabSelected, setManualTabSelected] = useState<boolean>(Boolean(initialTab));
+  const [manualTabState, setManualTabState] = useState<RevisionTab>(initialTab ?? "due");
   const [revPrefs, setRevPrefs] = useState<RevisionPreferences>(DEFAULT_REVISION_PREFERENCES);
   const [revisionSettingsOpen, setRevisionSettingsOpen] = useState(false);
   const [defaultRevisionRecall, setDefaultRevisionRecall] = useState<RecallLevel>("first-words");
@@ -224,16 +274,19 @@ export default function RevisionWorkspace({
         urlTab === "custom" ||
         urlTab === "inventory"
       ) {
-        setActiveTab(urlTab);
+        setManualTabSelected(true);
+        setManualTabState(urlTab);
       } else if (initialTab) {
-        setActiveTab(initialTab);
+        setManualTabSelected(true);
+        setManualTabState(initialTab);
       }
       const urlCh = Number(search.get("chapter") ?? search.get("surah"));
       if (urlCh >= 1 && urlCh <= 114) {
         setCustomChapterId(urlCh);
       }
     } else if (initialTab) {
-      setActiveTab(initialTab);
+      setManualTabSelected(true);
+      setManualTabState(initialTab);
     }
   }, [initialTab]);
 
@@ -332,6 +385,23 @@ export default function RevisionWorkspace({
       }),
     [reviews, inventory, targetedTasks, revPrefs],
   );
+
+  // Automatic queue prioritization unless the user manually picked a specific View
+  const autoRecommendedTab = useMemo<RevisionTab>(() => {
+    if (counts.dueCount > 0) return "due";
+    if (counts.mistakeCount > 0) return "mistake-recovery";
+    if (counts.weakCount > 0) return "weak";
+    if (counts.sabqiCount > 0) return "sabqi";
+    if (counts.manzilAssessedCount + counts.declaredPortionCount > 0) return "manzil";
+    return "custom";
+  }, [counts]);
+
+  const activeTab: RevisionTab = manualTabSelected ? manualTabState : autoRecommendedTab;
+
+  const setActiveTab = (nextTab: RevisionTab) => {
+    setManualTabSelected(true);
+    setManualTabState(nextTab);
+  };
 
   const recommendedPortions = useMemo(
     () => getRecommendedPortionsFromLogs(portionLogs),
@@ -857,20 +927,21 @@ export default function RevisionWorkspace({
         `Revision session (${nextRatedKeys.length} ayah${nextRatedKeys.length === 1 ? "" : "s"})`,
         nextRatedKeys,
       );
+      onRecordRevisedVerses?.(nextRatedKeys);
     }
 
     if (isLast) {
-      setSession({
-        ...session,
-        ratedKeys: nextRatedKeys,
-        stepSavedRating: rating,
-        independentCount: nextIndependent,
-        assistedCount: nextAssisted,
-        againCount: nextAgain,
-        minScheduledDays: nextMinDays,
-        rewardDispatched: session.rewardDispatched || qualifiesForOasis,
-        completed: true,
-      });
+      const finishedMode = session.mode;
+      setSession(null);
+      if (finishedMode !== "custom") {
+        setManualTabSelected(false);
+      }
+      onNotice(
+        `Revision complete · ${nextRatedKeys.length} ayah${nextRatedKeys.length === 1 ? "" : "s"} updated${
+          nextAgain > 0 ? ` (${nextAgain} kept for extra practice)` : ""
+        }.`,
+        "success",
+      );
       return;
     }
 
@@ -895,7 +966,15 @@ export default function RevisionWorkspace({
     stopAudio();
     const isLast = session.cursor + 1 >= session.targets.length;
     if (isLast) {
-      setSession({ ...session, completed: true });
+      const finishedMode = session.mode;
+      const count = session.ratedKeys.length;
+      setSession(null);
+      if (finishedMode !== "custom") {
+        setManualTabSelected(false);
+      }
+      if (count > 0) {
+        onNotice(`Revision complete · ${count} ayah${count === 1 ? "" : "s"} updated.`, "success");
+      }
       return;
     }
     setRevealed(recallLevel === "visible");
@@ -920,12 +999,52 @@ export default function RevisionWorkspace({
         `Revision session (${session.ratedKeys.length} ayah${session.ratedKeys.length === 1 ? "" : "s"})`,
         session.ratedKeys,
       );
+      onRecordRevisedVerses?.(session.ratedKeys);
     }
-    setSession({
-      ...session,
-      completed: true,
-      rewardDispatched: session.rewardDispatched || qualifiesForOasis,
-    });
+    const ratedCount = session.ratedKeys.length;
+    const finishedMode = session.mode;
+    setSession(null);
+    if (ratedCount > 0 && finishedMode !== "custom") {
+      setManualTabSelected(false);
+    }
+    if (ratedCount > 0) {
+      onNotice(`Saved ${ratedCount} reviewed ayah${ratedCount === 1 ? "" : "s"}.`, "success");
+    }
+  };
+
+  const handleApplyRandomPlan = (launchImmediately = false) => {
+    const picked = pickRandomRevisionBlock(reviews, customChapterId);
+    const portion = buildPortionFromSurah(picked.chapterId, picked.startVerse, picked.endVerse);
+    setCustomKind("surah");
+    setCustomChapterId(picked.chapterId);
+    setCustomStartVerse(picked.startVerse);
+    setCustomEndVerse(picked.endVerse);
+    onSelectPortion?.(portion);
+    setManualTabSelected(true);
+    setManualTabState("custom");
+
+    if (launchImmediately) {
+      const built = buildRevisionSessionTargets({
+        mode: "custom",
+        reviews,
+        inventory,
+        targetedTasks,
+        prefs: revPrefs,
+        customSelection: {
+          kind: "surah",
+          chapterId: picked.chapterId,
+          startVerse: picked.startVerse,
+          endVerse: picked.endVerse,
+        },
+      });
+      startRevisionSession("custom", picked.chapterId, built.targets);
+    } else {
+      const name = QURAN_SURAH_META[picked.chapterId - 1]?.nameSimple ?? `Surah ${picked.chapterId}`;
+      onNotice(
+        `Random plan ready · ${name} ${picked.startVerse}–${picked.endVerse}`,
+        "success",
+      );
+    }
   };
 
   const handleAddPortion = () => {
@@ -1947,7 +2066,7 @@ export default function RevisionWorkspace({
                   },
                   { id: "weak", label: "Needs Practice", count: counts.weakCount },
                   { id: "mistake-recovery", label: "Mistakes", count: counts.mistakeCount },
-                  { id: "custom", label: "Custom Range", count: 0 },
+                  { id: "custom", label: "Custom & Random Plan", count: 0 },
                   { id: "inventory", label: "Already Memorised", count: counts.declaredPortionCount },
                 ] as Array<{ id: RevisionTab; label: string; count: number }>
               ).map((q) => (
@@ -1956,6 +2075,18 @@ export default function RevisionWorkspace({
                 </option>
               ))}
             </select>
+            {!manualTabSelected ? (
+              <span className={r.eyebrow}>Auto-selected</span>
+            ) : activeTab !== autoRecommendedTab ? (
+              <button
+                type="button"
+                onClick={() => setManualTabSelected(false)}
+                className={r.secondaryBtn}
+                style={{ minHeight: 34, padding: "0 10px", fontSize: "0.8rem" }}
+              >
+                Auto Plan
+              </button>
+            ) : null}
           </div>
 
           {/* Inventory Manager Tab */}
@@ -2138,6 +2269,14 @@ export default function RevisionWorkspace({
                       }}
                       triggerAriaLabel="Choose Surah, Juz / Parah, or ayah range for revision"
                     />
+                    <button
+                      type="button"
+                      onClick={() => handleApplyRandomPlan(false)}
+                      className={r.secondaryBtn}
+                    >
+                      <Shuffle size={15} />
+                      <span>Random Plan</span>
+                    </button>
                   </div>
                 </div>
               ) : null}
@@ -2212,14 +2351,14 @@ export default function RevisionWorkspace({
                         onClick={() =>
                           startRevisionSession(
                             activeTab,
-                            surahGroups[0]!.chapterId,
-                            surahGroups[0]!.targets,
+                            allQueueTargets[0]!.chapterId,
+                            allQueueTargets,
                           )
                         }
                         className={r.secondaryBtn}
                       >
                         <RotateCcw size={15} />
-                        <span>Revise All</span>
+                        <span>Start Revision</span>
                       </button>
                     </div>
                   </div>
@@ -2380,6 +2519,14 @@ export default function RevisionWorkspace({
                       <span>Open Memorise</span>
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => handleApplyRandomPlan(true)}
+                    className={r.primaryBtn}
+                  >
+                    <Shuffle size={15} />
+                    <span>Random Revision</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setActiveTab("custom")}

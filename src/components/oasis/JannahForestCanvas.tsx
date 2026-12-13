@@ -61,6 +61,7 @@ export default function JannahForestCanvas({
   const backdropCacheRef = useRef(createBackdropCache());
   const sizeRef = useRef({ width: 800, height: 420, dpr: 1 });
   const initialFramedRef = useRef(false);
+  const lastWaterKeyRef = useRef<number | null>(null);
   const [canvasFailed, setCanvasFailed] = useState(false);
 
   // Refs holding latest React props so requestAnimationFrame reads them without React setState
@@ -96,11 +97,16 @@ export default function JannahForestCanvas({
     controllerRef.current.animateTo(targetX, bounds);
   }, [focusRequest, slots]);
 
-  // Trigger droplet & optional growth animation when caller triggers water/step
+  // Trigger droplet & optional growth animation strictly once per unique waterSignal key
   useEffect(() => {
-    if (!waterSignal) return;
+    if (!waterSignal) {
+      lastWaterKeyRef.current = null;
+      return;
+    }
+    if (lastWaterKeyRef.current === waterSignal.key) return;
     const slot = slots.find((s) => s.slotIndex === waterSignal.slotIndex);
     if (!slot) return;
+    lastWaterKeyRef.current = waterSignal.key;
     const { width } = sizeRef.current;
     const bounds = computeCameraBounds(slots, width);
     const targetX = getCenteredCameraForSlot(slot, width, bounds);

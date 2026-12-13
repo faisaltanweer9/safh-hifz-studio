@@ -1859,8 +1859,18 @@ export default function SafhHifzStudio({
                       </div>
                     </div>
 
-                    {/* Sacred Arabic Stage (unanimated glyphs, script-faithful presentation) */}
-                    <div className={s.arabicCanvas}>
+                    {/* Sacred Arabic & Context Stage (steady height in focus view keeps grading stationary) */}
+                    <div
+                      className={
+                        viewMode !== "list" ? s.ayahReadingStage : s.ayahListBody
+                      }
+                    >
+                      <div
+                        className={
+                          viewMode !== "list" ? s.ayahReadingStageInner : s.ayahListBody
+                        }
+                      >
+                        <div className={s.arabicCanvas}>
                       {showWbwWords ? (
                         <div className={s.wordFlow}>
                           {verse.words.map((word, wordIdx) => {
@@ -2014,6 +2024,8 @@ export default function SafhHifzStudio({
                         ) : null}
                       </>
                     )}
+                      </div>
+                    </div>
 
                     {/* Contextual 5-Step Self-Assessment */}
                     <ContextualRecallGrading

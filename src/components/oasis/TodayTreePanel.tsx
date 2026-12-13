@@ -10,6 +10,7 @@ import {
   Maximize2,
   Minimize2,
   Moon,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -93,6 +94,11 @@ export default function TodayTreePanel({
       ? (state.dhikr.countsByPhrase?.[activeDhikrPhrase.id] ?? dhikrHistoryForPhrase)
       : 0;
   const shortDhikrTitle = activeDhikrPhrase.transliteration.split(" ")[0] || "Dhikr";
+  const handleCyclePhrase = () => {
+    const currentIndex = DHIKR_PHRASES.findIndex((p) => p.id === activeDhikrPhrase.id);
+    const nextPhrase = DHIKR_PHRASES[(currentIndex + 1) % DHIKR_PHRASES.length] ?? DHIKR_PHRASES[0]!;
+    onSelectDhikrPhrase(nextPhrase.id);
+  };
 
   const [draftName, setDraftName] = useState(today.customName ?? "");
   const [draftIntention, setDraftIntention] = useState(today.privateIntention ?? "");
@@ -198,30 +204,24 @@ export default function TodayTreePanel({
             type="button"
             onClick={onTapDhikr}
             className={styles.canvasDhikrFab}
-            aria-label={`Quick count ${activeDhikrPhrase.transliteration} (${activeDhikrCount} today, ${state.dhikr.currentCycleTaps} of ${OASIS_DHIKR_REPS_PER_DROP} toward next drop)`}
-            title={`${activeDhikrPhrase.transliteration} · Tap to count`}
+            aria-label={`Quick count ${activeDhikrPhrase.transliteration} (${state.dhikr.currentCycleTaps} of ${OASIS_DHIKR_REPS_PER_DROP} toward next drop)`}
+            title={`${activeDhikrPhrase.transliteration} (${activeDhikrCount} today) · Tap to count`}
           >
             <Droplets size={14} strokeWidth={2} className={styles.canvasDhikrIcon} />
             <span className={styles.canvasDhikrLabel}>{shortDhikrTitle}</span>
             <span className={styles.canvasDhikrBadge}>
-              {activeDhikrCount}
-              <span className={styles.canvasDhikrCycle}>
-                {" "}
-                · {state.dhikr.currentCycleTaps}/{OASIS_DHIKR_REPS_PER_DROP}
-              </span>
+              {state.dhikr.currentCycleTaps}/{OASIS_DHIKR_REPS_PER_DROP}
             </span>
           </button>
-          {state.dhikr.todayCount > 0 ? (
-            <button
-              type="button"
-              onClick={onUndoDhikr}
-              className={styles.canvasDhikrUndo}
-              aria-label="Undo last Dhikr tap"
-              title="Undo last tap"
-            >
-              <RotateCcw size={13} strokeWidth={2} />
-            </button>
-          ) : null}
+          <button
+            type="button"
+            onClick={handleCyclePhrase}
+            className={styles.canvasDhikrUndo}
+            aria-label={`Switch Azkar phrase (currently ${activeDhikrPhrase.transliteration})`}
+            title="Switch Azkar phrase"
+          >
+            <RefreshCw size={13} strokeWidth={2} />
+          </button>
         </div>
 
         {fullscreen ? (

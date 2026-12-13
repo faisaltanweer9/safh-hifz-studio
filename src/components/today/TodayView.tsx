@@ -141,30 +141,7 @@ export default function TodayView({
                 </div>
               ) : null}
             </>
-          ) : (
-            <section className={s.sectionPanel} aria-label="Explore Quran workspaces">
-              <div className={s.sectionHeader}>
-                <span className={s.sectionEyebrow}>Go Deeper Anytime</span>
-              </div>
-              <div className={s.controlRow}>
-                <Link href="/revision" className={s.secondaryBtn}>
-                  <span>Revise memorised Quran</span>
-                </Link>
-                <Link href="/exam" className={s.secondaryBtn}>
-                  <span>Practice</span>
-                </Link>
-                {onToggleDailyPlanOptIn ? (
-                  <button
-                    type="button"
-                    onClick={() => onToggleDailyPlanOptIn(true)}
-                    className={s.secondaryBtn}
-                  >
-                    <span>Optional daily routine</span>
-                  </button>
-                ) : null}
-              </div>
-            </section>
-          )}
+          ) : null}
 
           <section className={s.sectionPanel} aria-label="Revision and practice actions">
             <div className={s.sectionHeader}>
@@ -192,6 +169,15 @@ export default function TodayView({
               <Link href="/exam" className={s.secondaryBtn}>
                 <span>Start Practice</span>
               </Link>
+              {!dailyPlanOptIn && onToggleDailyPlanOptIn ? (
+                <button
+                  type="button"
+                  onClick={() => onToggleDailyPlanOptIn(true)}
+                  className={s.secondaryBtn}
+                >
+                  <span>Enable daily routine</span>
+                </button>
+              ) : null}
             </div>
           </section>
         </div>

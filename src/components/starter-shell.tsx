@@ -475,6 +475,14 @@ export default function StarterShell() {
         );
         setSelectedPortion(parsedPortion);
         setActiveHifzChapterId(parsedPortion.chapterId);
+        if (
+          !hydratedLast ||
+          hydratedLast.chapterId !== parsedPortion.chapterId ||
+          hydratedLast.verseNumber < parsedPortion.startVerse ||
+          hydratedLast.verseNumber > parsedPortion.endVerse
+        ) {
+          setResumeTargetVerse(parsedPortion.startVerse);
+        }
       }
 
       const todayForVerseActivity = getLocalDateKey();
@@ -970,6 +978,9 @@ export default function StarterShell() {
         );
         setSelectedPortion(portion);
         setActiveHifzChapterId(portion.chapterId);
+        if (restoredLastChapter !== portion.chapterId) {
+          setResumeTargetVerse(portion.startVerse);
+        }
       } else if (restoredLastChapter >= 1) {
         setSelectedPortion(buildPortionFromSurah(restoredLastChapter));
         setActiveHifzChapterId(restoredLastChapter);
@@ -1449,6 +1460,7 @@ export default function StarterShell() {
   const handleSelectSharedPortion = useCallback((portion: SharedQuranPortion) => {
     setSelectedPortion(portion);
     setActiveHifzChapterId(portion.chapterId);
+    setResumeTargetVerse(portion.startVerse);
     try {
       localStorage.setItem(STORAGE_KEYS.selectedPortion, JSON.stringify(portion));
     } catch {
@@ -1839,6 +1851,14 @@ export default function StarterShell() {
       }
     });
 
+    const softLabel =
+      rating === "again"
+        ? "Again"
+        : rating === "hard"
+          ? "Hard"
+          : rating === "good"
+            ? "Good"
+            : "Easy";
     if (dropsEarned > 0) {
       const [chStr, vStr] = verseKey.split(":");
       if (rating === "good" || rating === "mastered") {
@@ -1846,10 +1866,10 @@ export default function StarterShell() {
       }
       markDailyStreakActive();
       recordDailyActivity(1);
-      pushNotice(`${verseKey} rated "${rating}" (next review in ${updatedRecord.intervalDays}d).`, "success");
+      pushNotice(`Saved ${verseKey} · ${softLabel} (next in ${updatedRecord.intervalDays}d)`, "success");
     } else {
       recordDailyActivity(1);
-      pushNotice(`${verseKey} scheduled for quick re-test tomorrow.`, "success");
+      pushNotice(`Saved ${verseKey} · ${softLabel} (re-test tomorrow)`, "success");
     }
   };
 
@@ -2026,9 +2046,9 @@ export default function StarterShell() {
           eventId: result.khatamEventId,
           category: "khatam",
           meaningfulUnits: 1,
-          summaryLabel: `Juz ${juzNumber} completed`,
+          summaryLabel: `Juz / Parah ${juzNumber} completed`,
         },
-        `Juz ${juzNumber} completed (+3 daily Jannah Tree drops).`,
+        `Juz / Parah ${juzNumber} completed (+3 daily Jannah Tree drops).`,
         true,
       );
     }
@@ -2047,7 +2067,7 @@ export default function StarterShell() {
     const juzPortion = buildPortionFromJuz(juzNumber, startChapterId);
     handleSelectSharedPortion(juzPortion);
     setResumeTargetVerse(juzPortion.startVerse);
-    pushNotice(`Opened Juz ${juzNumber} in Hifz Studio.`, "success");
+    pushNotice(`Opened Juz / Parah ${juzNumber} in Hifz Studio.`, "success");
     router.push(`/hifz?juz=${juzNumber}&chapter=${juzPortion.chapterId}`, { scroll: false });
   };
 
@@ -3391,8 +3411,23 @@ export default function StarterShell() {
       noticeBanner={
         notice ? (
           <div
+            role="status"
+            aria-live="polite"
             className={cx(styles.notice, notice.type === "error" ? styles.error : styles.success)}
-            style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}
+            style={{
+              position: "fixed",
+              top: 66,
+              right: 18,
+              zIndex: 60,
+              maxWidth: "min(400px, calc(100vw - 32px))",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 12,
+              boxShadow: "0 10px 28px rgba(15, 23, 42, 0.14)",
+              backdropFilter: "blur(8px)",
+              margin: 0,
+            }}
           >
             <span>{notice.message}</span>
             <button

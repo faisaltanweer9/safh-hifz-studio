@@ -71,7 +71,7 @@ export default function PersonalProgressView({
         <div>
           <h1 className={p.editorialHeading}>Personal Progress</h1>
           <p className={p.subCopy}>
-            Memorised verses, 30-Juz coverage, and test accuracy.
+            Memorised verses, 30-Juz / Parah coverage, and test accuracy.
           </p>
         </div>
 
@@ -122,7 +122,7 @@ export default function PersonalProgressView({
             activeTab === "coverage" ? p.progressTabBtnActive : ""
           }`}
         >
-          30-Juz Heatmap
+          30-Juz / Parah Heatmap
         </button>
       </div>
 

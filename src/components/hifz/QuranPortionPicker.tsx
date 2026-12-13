@@ -38,7 +38,7 @@ export default function QuranPortionPicker({
   onChange,
   allowRange = true,
   align = "left",
-  triggerAriaLabel = "Choose Quran portion (Surah, Juz, or ayah range)",
+  triggerAriaLabel = "Choose Quran portion (Surah, Juz / Parah, or ayah range)",
 }: QuranPortionPickerProps) {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<"surah" | "juz">(portion.kind);
@@ -202,12 +202,21 @@ export default function QuranPortionPicker({
                 type="button"
                 role="tab"
                 aria-selected={kind === "juz"}
-                onClick={() => setKind("juz")}
+                onClick={() => {
+                  setKind("juz");
+                  const segs = getJuzVerseSegments(draftJuz);
+                  if (segs.length > 0 && !segs.some((seg) => seg.chapterId === draftChapterId)) {
+                    const first = segs[0]!;
+                    setDraftChapterId(first.chapterId);
+                    setDraftStartVerse(first.startVerse);
+                    setDraftEndVerse(first.endVerse);
+                  }
+                }}
                 className={`${styles.kindTabBtn} ${
                   kind === "juz" ? styles.kindTabBtnActive : ""
                 }`}
               >
-                Juz (1–30)
+                Juz / Parah (1–30)
               </button>
             </div>
 
@@ -341,18 +350,18 @@ export default function QuranPortionPicker({
               <>
                 <div className={styles.fieldGroup}>
                   <label className={styles.fieldLabel} htmlFor="safh-portion-juz">
-                    Choose Juz (1–30)
+                    Choose Juz / Parah (1–30)
                   </label>
                   <select
                     id="safh-portion-juz"
-                    aria-label="Choose Juz (1 to 30)"
+                    aria-label="Choose Juz / Parah (1 to 30)"
                     value={draftJuz}
                     onChange={(e) => handleSelectJuzImmediate(Number(e.target.value))}
                     className={styles.inputControl}
                   >
                     {JUZ_SUMMARY_RANGES.map(([range, title], idx) => (
                       <option key={idx + 1} value={idx + 1}>
-                        Juz {idx + 1} · {title} ({range})
+                        Juz / Parah {idx + 1} · {title} ({range})
                       </option>
                     ))}
                   </select>
@@ -360,11 +369,11 @@ export default function QuranPortionPicker({
 
                 <div className={styles.fieldGroup}>
                   <label className={styles.fieldLabel} htmlFor="safh-portion-juz-surah">
-                    Surah within Juz {draftJuz}
+                    Surah within Juz / Parah {draftJuz}
                   </label>
                   <select
                     id="safh-portion-juz-surah"
-                    aria-label={`Choose Surah inside Juz ${draftJuz}`}
+                    aria-label={`Choose Surah inside Juz / Parah ${draftJuz}`}
                     value={draftChapterId}
                     onChange={(e) => {
                       const ch = Number(e.target.value);
@@ -396,12 +405,11 @@ export default function QuranPortionPicker({
                 type="button"
                 onClick={() => {
                   setSearchQuery("");
-                  const chMeta = QURAN_SURAH_META[draftChapterId - 1] ?? QURAN_SURAH_META[0]!;
-                  setDraftStartVerse(1);
-                  setDraftEndVerse(chMeta.versesCount);
-                  if (kind === "surah") {
-                    onChange(buildPortionFromSurah(draftChapterId, 1, chMeta.versesCount));
-                  }
+                  setKind(portion.kind);
+                  setDraftChapterId(portion.chapterId);
+                  setDraftStartVerse(portion.startVerse);
+                  setDraftEndVerse(portion.endVerse);
+                  if (portion.juzNumber) setDraftJuz(portion.juzNumber);
                   setOpen(false);
                 }}
                 className={styles.resetBtn}

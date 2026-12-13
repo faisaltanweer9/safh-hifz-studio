@@ -54,6 +54,28 @@ describe("Checkpoint B shared Quran portions and 7-day Circle progress helpers",
     const juz30Ikhlas = buildPortionFromJuz(30, 112);
     expect(juz30Ikhlas.chapterId).toBe(112);
     expect(juz30Ikhlas.endVerse).toBe(4);
+    expect(juz30Ikhlas.label).toContain("Juz / Parah 30");
+
+    const juz22 = buildPortionFromJuz(22);
+    expect(juz22.kind).toBe("juz");
+    expect(juz22.juzNumber).toBe(22);
+    expect(juz22.chapterId).toBe(33);
+    expect(juz22.startVerse).toBe(31);
+    expect(juz22.endVerse).toBe(73);
+    expect(juz22.label).toContain("Juz / Parah 22");
+
+    const juz13 = buildPortionFromJuz(13);
+    expect(juz13.kind).toBe("juz");
+    expect(juz13.juzNumber).toBe(13);
+    expect(juz13.chapterId).toBe(12);
+    expect(juz13.startVerse).toBe(53);
+    expect(juz13.endVerse).toBe(111);
+
+    const yasin = buildPortionFromSurah(36);
+    expect(yasin.kind).toBe("surah");
+    expect(yasin.chapterId).toBe(36);
+    expect(yasin.startVerse).toBe(1);
+    expect(yasin.endVerse).toBe(83);
   });
 
   it("matches verses strictly within chapter and optional verse range bounds", () => {

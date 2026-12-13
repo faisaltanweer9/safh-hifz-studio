@@ -33,7 +33,7 @@ export default function ProgressOverview({ overview }: ProgressOverviewProps) {
           ? `${overview.declaredPortionsCount} declared portion${
               overview.declaredPortionsCount === 1 ? "" : "s"
             } (separate)`
-          : "Declare past Juz/Surahs in Revision",
+          : "Declare past Juz / Parah or Surahs in Revision",
     },
     {
       label: "Reviews Due",

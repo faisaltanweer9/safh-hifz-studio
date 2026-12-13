@@ -71,7 +71,7 @@ export default function ContextualRecallGrading({
 }: ContextualRecallGradingProps) {
   const assistanceUsed = isAssistedAttempt || didModeProvideAssistance(recallLevel);
 
-  // Step 5: Completed & saved confirmation (prevents duplicate grade clicks on same attempt)
+  // Soft, unobtrusive confirmation when revisiting an already-rated ayah or finishing last ayah
   if (savedRating) {
     const label = getReviewChoiceLabel(savedRating);
     const nextDateLabel = formatReviewDueDate(reviewRecord?.dueAt, reviewRecord?.intervalDays);
@@ -80,14 +80,13 @@ export default function ContextualRecallGrading({
       <div className={s.gradeSection} onClick={(e) => e.stopPropagation()}>
         <div className={s.gradeConfirmedRow} role="status" aria-live="polite">
           <div className={s.gradeConfirmedMeta}>
-            <span className={s.gradeConfirmedTitle}>
-              <Check size={14} strokeWidth={2} style={{ color: "var(--status-success)" }} />
-              <span>
-                Saved: <strong>{label}</strong> ({assistanceUsed ? "With hints" : "From memory"})
-              </span>
-            </span>
             <span className={s.gradeInfo}>
-              Next review: <strong>{nextDateLabel}</strong> · Scheduled from your rating
+              <Check
+                size={13}
+                strokeWidth={2}
+                style={{ color: "var(--status-success)", verticalAlign: "text-bottom", marginRight: 5 }}
+              />
+              Rated <strong>{label}</strong> · Next review {nextDateLabel}
             </span>
           </div>
 
@@ -97,16 +96,16 @@ export default function ContextualRecallGrading({
               onClick={onStartFreshAttempt}
               className={s.ghostBtn}
             >
-              Try again
+              Rate again
             </button>
             {hasNextAyah && onContinueNext ? (
               <button
                 type="button"
                 onClick={onContinueNext}
-                className={s.primaryBtn}
+                className={s.secondaryBtn}
               >
-                <span>Next ayah</span>
-                <ArrowRight size={14} />
+                <span>Next</span>
+                <ArrowRight size={13} />
               </button>
             ) : null}
           </div>

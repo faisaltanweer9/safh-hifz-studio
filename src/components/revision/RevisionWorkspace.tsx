@@ -789,10 +789,29 @@ export default function RevisionWorkspace({
       );
     }
 
+    if (isLast) {
+      setSession({
+        ...session,
+        ratedKeys: nextRatedKeys,
+        stepSavedRating: rating,
+        independentCount: nextIndependent,
+        assistedCount: nextAssisted,
+        againCount: nextAgain,
+        minScheduledDays: nextMinDays,
+        rewardDispatched: session.rewardDispatched || qualifiesForOasis,
+        completed: true,
+      });
+      return;
+    }
+
+    setRevealed(recallLevel === "visible");
+    setAssistedInVerse(didModeProvideAssistance(recallLevel));
+    setShowTranslation(false);
     setSession({
       ...session,
+      cursor: session.cursor + 1,
       ratedKeys: nextRatedKeys,
-      stepSavedRating: rating,
+      stepSavedRating: null,
       independentCount: nextIndependent,
       assistedCount: nextAssisted,
       againCount: nextAgain,
@@ -1248,9 +1267,9 @@ export default function RevisionWorkspace({
             {continuousSession.selection.juzNumber ? (
               <div className={r.controlRow}>
                 <label className={r.mutedCopy}>
-                  Surah within Juz {continuousSession.selection.juzNumber}:{" "}
+                  Surah within Juz / Parah {continuousSession.selection.juzNumber}:{" "}
                   <select
-                    aria-label="Choose Surah within Juz"
+                    aria-label="Choose Surah within Juz / Parah"
                     value={continuousSession.selection.chapterId}
                     onChange={(e) =>
                       startContinuousSession(
@@ -1697,6 +1716,7 @@ export default function RevisionWorkspace({
                 savedRating={session.stepSavedRating}
                 reviewRecord={reviews[currentTarget.verseKey]}
                 hasNextAyah={true}
+                onHideCard={() => setRevealed(false)}
                 onSwitchToRecall={() => {
                   setRecallLevel("blindfold");
                   setRevealed(false);
@@ -1751,7 +1771,7 @@ export default function RevisionWorkspace({
                 <div>
                   <h2 className={r.panelTitle}>Previously Memorised Quran Inventory</h2>
                   <p className={r.mutedCopy}>
-                    Declare full Juz, Surahs, or ayah ranges you already memorised before using
+                    Declare full Juz / Parah, Surahs, or ayah ranges you already memorised before using
                     Safh. Stored separately from assessed retention — never fabricates historical
                     reviews or dumps thousands of overdue tasks.
                   </p>
@@ -1769,7 +1789,7 @@ export default function RevisionWorkspace({
                     }`}
                   >
                     {kind === "juz"
-                      ? "Full Juz"
+                      ? "Full Juz / Parah"
                       : kind === "surah"
                         ? "Complete Surah"
                         : "Partial Surah Range"}
@@ -1780,14 +1800,14 @@ export default function RevisionWorkspace({
               <div className={r.controlRow}>
                 {invAddKind === "juz" ? (
                   <select
-                    aria-label="Choose Juz to declare memorised"
+                    aria-label="Choose Juz / Parah to declare memorised"
                     value={invJuz}
                     onChange={(e) => setInvJuz(Number(e.target.value))}
                     className={r.selectInput}
                   >
                     {JUZ_SUMMARY_RANGES.map(([, title], idx) => (
                       <option key={idx + 1} value={idx + 1}>
-                        Juz {idx + 1} · {title}
+                        Juz / Parah {idx + 1} · {title}
                       </option>
                     ))}
                   </select>
@@ -1954,7 +1974,7 @@ export default function RevisionWorkspace({
                         if (next.juzNumber) setCustomJuz(next.juzNumber);
                         onSelectPortion?.(next);
                       }}
-                      triggerAriaLabel="Choose Surah, Juz, or ayah range for revision"
+                      triggerAriaLabel="Choose Surah, Juz / Parah, or ayah range for revision"
                     />
                   </div>
                 </div>
@@ -2080,7 +2100,7 @@ export default function RevisionWorkspace({
                 <div className={r.controlRow}>
                   <span className={r.mutedCopy}>
                     {activeTab === "manzil"
-                      ? "No long-term items yet. Add a Juz or Surah under Memorised Surahs, or complete reviews in Hifz."
+                      ? "No long-term items yet. Add a Juz / Parah or Surah under Memorised Surahs, or complete reviews in Hifz."
                       : activeTab === "mistake-recovery"
                         ? "No unresolved Practice mistakes queued right now."
                         : "No ayahs currently waiting in this queue."}

@@ -83,7 +83,7 @@ export function buildPortionFromJuz(
     startVerse,
     endVerse,
     juzNumber: safeJuz,
-    label: `Juz ${safeJuz} · ${meta.nameSimple} (${startVerse}–${endVerse})`,
+    label: `Juz / Parah ${safeJuz} · ${meta.nameSimple} (${startVerse}–${endVerse})`,
   };
 }
 

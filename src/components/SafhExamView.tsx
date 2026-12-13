@@ -876,8 +876,9 @@ export function SafhExamView({
         isLoadingChapter={isLoadingChapter}
         hasLoadError={Boolean(hifzError && !verses.length)}
         onSelectPortion={(nextPortion) => {
-          onSelectPortion?.(nextPortion);
-          if (nextPortion.chapterId !== activeChapterId) {
+          if (onSelectPortion) {
+            onSelectPortion(nextPortion);
+          } else if (nextPortion.chapterId !== activeChapterId) {
             onSelectChapter(nextPortion.chapterId);
           }
         }}

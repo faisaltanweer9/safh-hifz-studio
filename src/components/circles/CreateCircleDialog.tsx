@@ -123,7 +123,7 @@ export default function CreateCircleDialog({
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 600 }}>
                   <BookOpen size={15} /> Khatam Circle
                 </span>
-                <span className={c.metaText}>Share all 30 Juz cooperatively</span>
+                <span className={c.metaText}>Share all 30 Juz / Parah cooperatively</span>
               </button>
               <button
                 type="button"
@@ -179,7 +179,7 @@ export default function CreateCircleDialog({
               className={c.textInput}
               placeholder={
                 type === "khatam"
-                  ? "e.g. Complete 1 Juz per person before Eid"
+                  ? "e.g. Complete 1 Juz / Parah per person before Eid"
                   : "e.g. 15 minutes of daily revision together"
               }
               value={goalLabel}

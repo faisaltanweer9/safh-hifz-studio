@@ -30,9 +30,7 @@ import {
   buildGuidedPortionKey,
   didModeProvideAssistance,
   getGuidedStageIndex,
-  getReviewChoiceLabel,
   GUIDED_STAGES,
-  HIFZ_SESSION_TRACKS,
   isVerseDueForReview,
   loadActorGuidedSessionsMap,
   maskArabicForRecall,
@@ -274,8 +272,10 @@ export default function SafhHifzStudio({
     emittedCompleteForKey: null,
   });
   const pendingResumeVerseRef = useRef<number | null>(initialVerseNumber ?? null);
+  const lastAppliedInitialVerseRef = useRef<number | null>(null);
   const prefsLoadedRef = useRef(false);
   const prevChapterIdRef = useRef<number | null>(null);
+  const prevPortionKeyRef = useRef<string | null>(null);
   const exerciseAttemptsRef = useRef<ExerciseAttemptRecord[]>([]);
 
   const { data: chaptersData } = useSWR<{ chapters: ChapterSummary[]; source: string }>(
@@ -297,8 +297,22 @@ export default function SafhHifzStudio({
     { keepPreviousData: true, revalidateOnFocus: false },
   );
 
-  const verses = useMemo(() => hifzData?.verses ?? [], [hifzData?.verses]);
+  const loadedChapterId = hifzData?.chapter?.id ?? null;
+  const verses = useMemo(
+    () => (loadedChapterId === activeChapterId ? (hifzData?.verses ?? []) : []),
+    [hifzData?.verses, loadedChapterId, activeChapterId],
+  );
   const chapters = useMemo(() => chaptersData?.chapters ?? [], [chaptersData?.chapters]);
+
+  const effectivePortion = useMemo<SharedQuranPortion>(
+    () =>
+      selectedPortion && selectedPortion.chapterId === activeChapterId
+        ? selectedPortion
+        : buildPortionFromSurah(activeChapterId),
+    [selectedPortion, activeChapterId],
+  );
+
+  const effectivePortionKey = `${effectivePortion.kind}:${effectivePortion.juzNumber ?? 0}:${effectivePortion.chapterId}:${effectivePortion.startVerse}:${effectivePortion.endVerse}`;
 
   const dueVerseCount = useMemo(
     () => verses.filter((v) => isVerseDueForReview(reviews[v.verseKey])).length,
@@ -576,82 +590,87 @@ export default function SafhHifzStudio({
     translationFontRem,
   ]);
 
-  // Sync late deep-link or resume verse navigation updates into the active verse cursor
+  // Sync late deep-link or portion navigation updates into the active verse cursor
   useEffect(() => {
     if (!initialVerseNumber || initialVerseNumber < 1) return;
+    if (lastAppliedInitialVerseRef.current === initialVerseNumber) return;
+    lastAppliedInitialVerseRef.current = initialVerseNumber;
     pendingResumeVerseRef.current = initialVerseNumber;
-    if (verses.length > 0) {
+    if (loadedChapterId === activeChapterId && verses.length > 0) {
       const idx = Math.max(0, Math.min(verses.length - 1, initialVerseNumber - 1));
       setActiveVerseIndex(idx);
       pendingResumeVerseRef.current = null;
     }
-  }, [initialVerseNumber, verses.length]);
+  }, [initialVerseNumber, activeChapterId, loadedChapterId, verses.length]);
 
-  // Reset chapter-specific cursors cleanly on actual Surah switch
+  // Reset chapter & portion cursors cleanly once the target Surah verses actually finish loading
   useEffect(() => {
-    const isInitialSameChapter = prevChapterIdRef.current === activeChapterId;
-    if (prevChapterIdRef.current === null) {
-      prevChapterIdRef.current = activeChapterId;
-      if (verses.length > 0 && pendingResumeVerseRef.current) {
-        const idx = Math.max(0, Math.min(verses.length - 1, pendingResumeVerseRef.current - 1));
-        setActiveVerseIndex(idx);
-        pendingResumeVerseRef.current = null;
-      }
-      if (verses.length > 0) {
-        setRangeEnd((prev) => Math.max(1, Math.min(prev, verses.length)));
-      }
+    if (loadedChapterId !== activeChapterId || verses.length === 0) {
       return;
     }
 
-    if (isInitialSameChapter) {
-      if (verses.length > 0 && pendingResumeVerseRef.current) {
-        const idx = Math.max(0, Math.min(verses.length - 1, pendingResumeVerseRef.current - 1));
+    const isInitialMount = prevChapterIdRef.current === null;
+    const isChapterSwitch = !isInitialMount && prevChapterIdRef.current !== activeChapterId;
+    const isPortionSwitch =
+      prevPortionKeyRef.current !== null && prevPortionKeyRef.current !== effectivePortionKey;
+
+    if (isInitialMount || (!isChapterSwitch && !isPortionSwitch)) {
+      prevChapterIdRef.current = activeChapterId;
+      prevPortionKeyRef.current = effectivePortionKey;
+      const targetVerse = pendingResumeVerseRef.current;
+      if (targetVerse) {
+        const idx = Math.max(0, Math.min(verses.length - 1, targetVerse - 1));
         setActiveVerseIndex(idx);
         pendingResumeVerseRef.current = null;
+      } else if (isInitialMount && effectivePortion.startVerse > 1) {
+        const idx = Math.max(0, Math.min(verses.length - 1, effectivePortion.startVerse - 1));
+        setActiveVerseIndex(idx);
       }
-      if (verses.length > 0) {
-        setRangeEnd((prev) => Math.max(1, Math.min(prev, verses.length)));
-      }
+      setRangeStart(Math.max(1, Math.min(verses.length, effectivePortion.startVerse)));
+      setRangeEnd(Math.max(1, Math.min(verses.length, effectivePortion.endVerse)));
       return;
     }
 
     prevChapterIdRef.current = activeChapterId;
+    prevPortionKeyRef.current = effectivePortionKey;
     setRevealedKeys({});
     setAssistedKeys({});
-    const targetVerseNum = pendingResumeVerseRef.current;
-    if (targetVerseNum && verses.length > 0) {
-      const idx = Math.max(0, Math.min(verses.length - 1, targetVerseNum - 1));
-      setActiveVerseIndex(idx);
-      pendingResumeVerseRef.current = null;
-    } else {
-      setActiveVerseIndex(0);
-    }
+    setFirstWordHintKeys({});
+
+    const targetVerseNum = pendingResumeVerseRef.current ?? effectivePortion.startVerse;
+    const targetIdx = Math.max(0, Math.min(verses.length - 1, (targetVerseNum || 1) - 1));
+    setActiveVerseIndex(targetIdx);
+    pendingResumeVerseRef.current = null;
+
     setActiveWordPosition(null);
     setInspectedWord(null);
     setFilterDueOnly(false);
-    setRangeStart(1);
-    const trackMeta =
-      HIFZ_SESSION_TRACKS.find((t) => t.id === sessionTrack) ?? HIFZ_SESSION_TRACKS[0];
-    setRangeEnd(
-      Math.min(
-        studioMode === "guided" ? trackMeta.suggestedAyahs : 7,
-        verses.length || 7,
-      ),
-    );
-    setAudioStatus("idle");
-    setAudioError(null);
-    setCurrentTimeSec(0);
-    setDurationSec(0);
-    setCurrentLoopCount(1);
-    setGuidedRunning(false);
-    setGuidedCompleted(false);
-    setGuidedStageIdx(0);
-    setPracticeLog(createEmptyPracticeLog());
-    setConsistencyLogged(false);
-    if (audioRef.current) {
-      audioRef.current.pause();
+    setRangeStart(Math.max(1, Math.min(verses.length, effectivePortion.startVerse)));
+    setRangeEnd(Math.max(1, Math.min(verses.length, effectivePortion.endVerse)));
+
+    if (isChapterSwitch) {
+      setAudioStatus("idle");
+      setAudioError(null);
+      setCurrentTimeSec(0);
+      setDurationSec(0);
+      setCurrentLoopCount(1);
+      setGuidedRunning(false);
+      setGuidedCompleted(false);
+      setGuidedStageIdx(0);
+      setPracticeLog(createEmptyPracticeLog());
+      setConsistencyLogged(false);
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
     }
-  }, [activeChapterId, verses.length, sessionTrack, studioMode]);
+  }, [
+    activeChapterId,
+    loadedChapterId,
+    verses.length,
+    effectivePortion.startVerse,
+    effectivePortion.endVerse,
+    effectivePortionKey,
+  ]);
 
   const activeVerse: HifzVerseItem | undefined = verses[activeVerseIndex] ?? verses[0];
   const isPlaying = audioStatus === "playing";
@@ -718,25 +737,20 @@ export default function SafhHifzStudio({
     }
   }, [activeVerse?.verseKey, recallLevel, lastRated, revealedKeys]);
 
-  const effectivePortion = useMemo<SharedQuranPortion>(
-    () =>
-      selectedPortion && selectedPortion.chapterId === activeChapterId
-        ? selectedPortion
-        : buildPortionFromSurah(activeChapterId),
-    [selectedPortion, activeChapterId],
-  );
-
   // Sync portion boundaries cleanly into studio audio/guided bounds when portion changes
   useEffect(() => {
     if (!selectedPortion || selectedPortion.chapterId !== activeChapterId) return;
-    setRangeStart(selectedPortion.startVerse);
-    setRangeEnd(selectedPortion.endVerse);
+    if (loadedChapterId !== activeChapterId || verses.length === 0) return;
+    setRangeStart(Math.max(1, Math.min(verses.length, selectedPortion.startVerse)));
+    setRangeEnd(Math.max(1, Math.min(verses.length, selectedPortion.endVerse)));
   }, [
     selectedPortion,
     selectedPortion?.chapterId,
     selectedPortion?.startVerse,
     selectedPortion?.endVerse,
     activeChapterId,
+    loadedChapterId,
+    verses.length,
   ]);
 
   // Persist last viewed position cleanly without fabricating studied learning progress
@@ -1285,7 +1299,17 @@ export default function SafhHifzStudio({
       setFirstWordHintKeys({});
       setInspectedWord(null);
       setActiveWordPosition(null);
-      onNotice(`Saved ${verseKey} (${getReviewChoiceLabel(rating)})`);
+      onNotice(
+        `Saved ${verseKey} · ${
+          rating === "again"
+            ? "Again"
+            : rating === "hard"
+              ? "Hard"
+              : rating === "good"
+                ? "Good"
+                : "Easy"
+        }`,
+      );
     }
   };
 
@@ -1316,7 +1340,8 @@ export default function SafhHifzStudio({
     activeVerse && recallLevel !== "visible" && !revealedKeys[activeVerse.verseKey],
   );
   const currentChapterSummary =
-    hifzData?.chapter ?? chapters.find((ch) => ch.id === activeChapterId);
+    (hifzData?.chapter?.id === activeChapterId ? hifzData.chapter : undefined) ??
+    chapters.find((ch) => ch.id === activeChapterId);
 
   return (
     <div className={`${s.studioRoot} ${isQuietCanvas ? s.studioRootQuiet : ""}`}>
@@ -1406,13 +1431,17 @@ export default function SafhHifzStudio({
                   align="right"
                   onChange={(nextPortion) => {
                     pendingResumeVerseRef.current = nextPortion.startVerse;
-                    setRangeStart(nextPortion.startVerse);
-                    setRangeEnd(nextPortion.endVerse);
-                    onSelectPortion?.(nextPortion);
-                    if (nextPortion.chapterId === activeChapterId) {
-                      setActiveVerseIndex(Math.max(0, nextPortion.startVerse - 1));
+                    if (loadedChapterId === nextPortion.chapterId && verses.length > 0) {
+                      setRangeStart(Math.max(1, Math.min(verses.length, nextPortion.startVerse)));
+                      setRangeEnd(Math.max(1, Math.min(verses.length, nextPortion.endVerse)));
+                      setActiveVerseIndex(
+                        Math.max(0, Math.min(verses.length - 1, nextPortion.startVerse - 1)),
+                      );
                       pendingResumeVerseRef.current = null;
-                    } else {
+                    }
+                    if (onSelectPortion) {
+                      onSelectPortion(nextPortion);
+                    } else if (nextPortion.chapterId !== activeChapterId) {
                       onSelectChapter(nextPortion.chapterId);
                     }
                   }}
@@ -1800,7 +1829,12 @@ export default function SafhHifzStudio({
                             key={preset.chapterId}
                             type="button"
                             onClick={() => {
-                              onSelectChapter(preset.chapterId);
+                              pendingResumeVerseRef.current = 1;
+                              if (onSelectPortion) {
+                                onSelectPortion(buildPortionFromSurah(preset.chapterId));
+                              } else {
+                                onSelectChapter(preset.chapterId);
+                              }
                               setOptionsOpen(false);
                             }}
                             className={`${s.pillBtn} ${

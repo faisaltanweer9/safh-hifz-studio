@@ -221,8 +221,8 @@ export default function TodayView({
                       <div className={s.metricLabel}>
                         {item.circleType === "khatam"
                           ? item.myNextAssignedJuz !== null
-                            ? `Assigned: Juz ${item.myNextAssignedJuz} · ${item.khatamCompletedCount}/30 round done`
-                            : `${item.khatamCompletedCount}/30 Juz completed in round`
+                            ? `Assigned: Juz / Parah ${item.myNextAssignedJuz} · ${item.khatamCompletedCount}/30 done`
+                            : `${item.khatamCompletedCount}/30 Juz / Parah completed`
                           : item.goalLabel}
                       </div>
                     </div>
@@ -235,7 +235,7 @@ export default function TodayView({
                         className={s.secondaryBtn}
                         onClick={() => onResumeStudio(item.myAssignedStartChapterId!, 1)}
                       >
-                        <span>Open Juz {item.myNextAssignedJuz}</span>
+                        <span>Open Juz / Parah {item.myNextAssignedJuz}</span>
                         <ArrowRight size={13} />
                       </button>
                     ) : (
@@ -261,7 +261,7 @@ export default function TodayView({
                 </Link>
               </div>
               <p className={s.mutedCopy}>
-                Share a 30-Juz Khatam or daily rhythm with family and friends.
+                Share a 30-Juz / Parah Khatam or daily rhythm with family and friends.
               </p>
             </section>
           )}

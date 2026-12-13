@@ -49,7 +49,7 @@ export default function QuranCoverageMap({
         <div>
           <h2 className={p.panelTitle}>Quran Coverage ({coverage.totalAyahs} Ayahs)</h2>
           <p className={p.statNote}>
-            Verses studied, recalled, and memorised across all 30 Juz and 114 Surahs.
+            Verses studied, recalled, and memorised across all 30 Juz / Parah and 114 Surahs.
           </p>
         </div>
 
@@ -59,7 +59,7 @@ export default function QuranCoverageMap({
             onClick={() => setScope("juz")}
             className={`${p.rangeBtn} ${scope === "juz" ? p.rangeBtnActive : ""}`}
           >
-            30 Juz
+            30 Juz / Parah
           </button>
           <button
             type="button"
@@ -124,14 +124,14 @@ export default function QuranCoverageMap({
                         : ""
                 }`}
               >
-                <strong>Juz {juz.juzNumber}</strong>
+                <strong>Juz / Parah {juz.juzNumber}</strong>
                 <span>{juz.touchedCount > 0 ? `${juz.coveragePercent}%` : "Not started"}</span>
               </button>
             ))}
           </div>
           <div className={p.panelHeader}>
             <span className={p.statNote}>
-              Juz {selectedJuz.juzNumber} ({selectedJuz.name}): {selectedJuz.masteredCount} retained ·{" "}
+              Juz / Parah {selectedJuz.juzNumber} ({selectedJuz.name}): {selectedJuz.masteredCount} retained ·{" "}
               {selectedJuz.learningCount} active · {selectedJuz.dueCount} due ({selectedJuz.startVerseKey}–
               {selectedJuz.endVerseKey})
             </span>

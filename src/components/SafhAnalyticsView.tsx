@@ -402,7 +402,7 @@ export default function SafhAnalyticsView({
                     }}
                   >
                     <strong style={{ fontSize: "0.86rem" }}>
-                      Juz {juz.juzNumber}
+                      Juz / Parah {juz.juzNumber}
                     </strong>
                     <span style={{ fontSize: "0.75rem", fontWeight: 700 }}>
                       {juz.coveragePercent}%
@@ -425,7 +425,7 @@ export default function SafhAnalyticsView({
             <div className={stylesMap.sectionHeaderRow} style={{ marginBottom: 0 }}>
               <div>
                 <strong>
-                  Juz {selectedJuz.juzNumber} · {selectedJuz.name}
+                  Juz / Parah {selectedJuz.juzNumber} · {selectedJuz.name}
                 </strong>
                 <div className={stylesMap.muted} style={{ fontSize: "0.82rem", marginTop: 2 }}>
                   Range {selectedJuz.startVerseKey} to {selectedJuz.endVerseKey}{" "}
@@ -440,12 +440,12 @@ export default function SafhAnalyticsView({
                 className={stylesMap.secondaryCta}
                 onClick={() => onOpenSurahInStudio(selectedJuz.surahIds[0] ?? 1)}
               >
-                Study Juz {selectedJuz.juzNumber} <ArrowRight size={14} />
+                Study Juz / Parah {selectedJuz.juzNumber} <ArrowRight size={14} />
               </button>
             </div>
             <div className={stylesMap.posterActions} style={{ marginTop: 4 }}>
               <span className={stylesMap.muted} style={{ fontSize: "0.76rem" }}>
-                Surahs in Juz {selectedJuz.juzNumber}:
+                Surahs in Juz / Parah {selectedJuz.juzNumber}:
               </span>
               {selectedJuz.surahIds.slice(0, 10).map((sid) => {
                 const sMeta = QURAN_SURAH_META[sid - 1];

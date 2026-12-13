@@ -632,10 +632,10 @@ export default function CirclesWorkspace({
             const personalNote =
               item.type === "khatam"
                 ? item.stats.myAssignedJuz.length > 0
-                  ? `Your assignment: Juz ${item.stats.myAssignedJuz.join(", ")}`
+                  ? `Your assignment: Juz / Parah ${item.stats.myAssignedJuz.join(", ")}`
                   : item.stats.myCompletedJuzCount > 0
-                    ? `You completed ${item.stats.myCompletedJuzCount} Juz this round`
-                    : `${item.stats.khatamAvailableCount} Juz available to claim`
+                    ? `You completed ${item.stats.myCompletedJuzCount} Juz / Parah this round`
+                    : `${item.stats.khatamAvailableCount} Juz / Parah available to claim`
                 : item.myShareProgress
                   ? "Sharing your daily status"
                   : "Private participation";
@@ -671,7 +671,7 @@ export default function CirclesWorkspace({
 
                   <div className={c.metaText}>
                     {item.type === "khatam"
-                      ? `${item.stats.khatamCompletedCount}/30 Juz completed · ${personalNote}`
+                      ? `${item.stats.khatamCompletedCount}/30 Juz / Parah completed · ${personalNote}`
                       : `${item.stats.sharedActiveTodayCount} shared active today · ${personalNote}`}
                   </div>
                 </div>

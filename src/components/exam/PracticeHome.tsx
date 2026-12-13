@@ -166,7 +166,7 @@ export default function PracticeHome({
           <span className={m.eyebrow}>Hifz Tests &amp; Practice</span>
           <h1 className={m.homeTitle}>Test what you remember.</h1>
           <p className={m.homeSubtitle}>
-            Short recall quizzes across any Surah or Juz.
+            Short recall quizzes across any Surah or Juz / Parah.
           </p>
         </div>
 
@@ -229,7 +229,7 @@ export default function PracticeHome({
               portion={selectedPortion}
               allowRange
               onChange={onSelectPortion}
-              triggerAriaLabel="Choose Surah, Juz, or ayah range for practice"
+              triggerAriaLabel="Choose Surah, Juz / Parah, or ayah range for practice"
             />
 
             <div className={m.countGroup} role="group" aria-label="Number of questions">

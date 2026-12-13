@@ -169,13 +169,13 @@ export default function KhatamAssignmentGrid({
 
         <p className={c.metaText}>
           Completions are self-reported by circle members for collective coordination. Marking a
-          Juz complete adds +3 drops once per Juz in a round toward today&apos;s Jannah Tree
-          (capped at 10 daily drops).
+          Juz / Parah complete adds +3 drops once per Juz / Parah in a round toward today&apos;s
+          Jannah Tree (capped at 10 daily drops).
         </p>
       </section>
 
       <div className={c.filterRow}>
-        <div className={c.chipGroup} role="group" aria-label="Filter 30 Juz">
+        <div className={c.chipGroup} role="group" aria-label="Filter 30 Juz / Parah">
           {(
             [
               ["all", "All 30"],
@@ -204,13 +204,13 @@ export default function KhatamAssignmentGrid({
 
       {filteredSlices.length === 0 ? (
         <div className={c.emptyPanel}>
-          <p className={c.emptyCopy}>No Juz slices match this filter.</p>
+          <p className={c.emptyCopy}>No Juz / Parah slices match this filter.</p>
           <button
             type="button"
             className={c.secondaryBtn}
             onClick={() => setFilter("all")}
           >
-            Show all 30 Juz
+            Show all 30 Juz / Parah
           </button>
         </div>
       ) : (
@@ -238,7 +238,7 @@ export default function KhatamAssignmentGrid({
               <article key={slice.juz} className={cardClass}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   <div className={c.juzHeader}>
-                    <span className={c.juzNumber}>Juz {slice.juz}</span>
+                    <span className={c.juzNumber}>Juz / Parah {slice.juz}</span>
                     {renderStatus(slice)}
                   </div>
                   <div className={c.juzTitle}>{slice.label}</div>

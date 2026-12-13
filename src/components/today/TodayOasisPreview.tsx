@@ -31,8 +31,8 @@ export default function TodayOasisPreview({ oasisState, theme }: TodayOasisPrevi
               : todayTree.species.nameEn}
           </h2>
         </div>
-        <span className={s.metricValue} style={{ fontSize: "1rem" }}>
-          {todayTree.drops}/{todayTree.dropsTarget}
+        <span className={s.metricValue} style={{ fontSize: "0.95rem" }}>
+          {todayTree.drops}/{todayTree.dropsTarget} drops
         </span>
       </div>
 
@@ -62,8 +62,10 @@ export default function TodayOasisPreview({ oasisState, theme }: TodayOasisPrevi
               <CheckCircle2 size={14} style={{ color: "var(--status-success)" }} />
               Completed today · Dhikr stays open anytime
             </span>
+          ) : forest.totalHistoricalTrees > 0 ? (
+            `Stage ${todayTree.stage} (${todayTree.stageName}) · ${forest.totalHistoricalTrees} trees in Forest`
           ) : (
-            `Stage ${todayTree.stage} (${todayTree.stageName}) · ${forest.totalHistoricalTrees} in Forest`
+            `Stage ${todayTree.stage} (${todayTree.stageName}) · Waters from Hifz & Dhikr`
           )}
         </span>
 

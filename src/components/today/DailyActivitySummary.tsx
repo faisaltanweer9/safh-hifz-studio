@@ -63,8 +63,9 @@ export default function DailyActivitySummary({
       </div>
 
       <p className={s.mutedCopy} style={{ fontSize: "0.82rem" }}>
-        Today: {todayActivity.distinctAyahsStudiedCount} verses studied · {listenMins}m{" "}
-        {listenSecs}s listened · {todayActivity.dhikrTapsToday} Dhikr taps.
+        {todayActivity.distinctAyahsStudiedCount} verses studied · {listenMins}m {listenSecs}s
+        listened · {todayActivity.dhikrTapsToday} Dhikr taps. Rest days protect your streak if
+        you take a break.
       </p>
     </section>
   );

@@ -147,49 +147,50 @@ export default function TodayView({
             <div className={s.sectionHeader}>
               <span className={s.sectionEyebrow}>Revision &amp; Tests</span>
               <Link href="/progress" className={s.secondaryBtn}>
-                <span>Progress &amp; Heatmap</span>
+                <span>Surah Roadmap &amp; Progress</span>
                 <ArrowRight size={14} />
               </Link>
             </div>
-            {coverage.dueForRevision > 0 ? (
-              <p className={s.mutedCopy}>
-                {coverage.dueForRevision}{" "}
-                {coverage.dueForRevision === 1 ? "verse ready" : "verses ready"} to review today.
-              </p>
-            ) : null}
-            <div className={s.controlRow}>
-              <Link href="/revision" className={coverage.dueForRevision > 0 ? s.primaryBtn : s.secondaryBtn}>
-                <span>
-                  {coverage.dueForRevision > 0
-                    ? `Start Review (${coverage.dueForRevision})`
-                    : "Review Quran"}
-                </span>
-              </Link>
-              <Link href="/exam" className={s.secondaryBtn}>
-                <span>Hifz Tests</span>
-              </Link>
+            <p className={s.mutedCopy}>
+              {coverage.dueForRevision > 0
+                ? `${coverage.dueForRevision} ${
+                    coverage.dueForRevision === 1 ? "verse is" : "verses are"
+                  } ready to review today.`
+                : "Practise hidden recall or test your memory with interactive verse quizzes."}
+            </p>
+            <div className={s.controlRow} style={{ justifyContent: "space-between", width: "100%" }}>
+              <div className={s.controlRow}>
+                <Link href="/revision" className={coverage.dueForRevision > 0 ? s.primaryBtn : s.secondaryBtn}>
+                  <span>
+                    {coverage.dueForRevision > 0
+                      ? `Start Review (${coverage.dueForRevision})`
+                      : "Review Quran"}
+                  </span>
+                </Link>
+                <Link href="/exam" className={s.secondaryBtn}>
+                  <span>Hifz Tests</span>
+                </Link>
+              </div>
               {!dailyPlanOptIn && onToggleDailyPlanOptIn ? (
                 <button
                   type="button"
                   onClick={() => onToggleDailyPlanOptIn(true)}
-                  className={s.secondaryBtn}
+                  className={s.mutedCopy}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    padding: "6px 2px",
+                    fontSize: "0.8rem",
+                    textDecoration: "underline",
+                    textUnderlineOffset: "3px",
+                    cursor: "pointer",
+                  }}
                 >
-                  <span>Turn on daily checklist</span>
+                  Show daily checklist
                 </button>
               ) : null}
             </div>
           </section>
-        </div>
-
-        <div className={s.columnStack}>
-          <TodayOasisPreview oasisState={oasisState} theme={theme} />
-
-          <DailyActivitySummary
-            oasisState={oasisState}
-            showPlanMetric={dailyPlanOptIn}
-            planCompletedCount={planCompletedCount}
-            planTotalCount={plan.items.length}
-          />
 
           {circlesSummary.length > 0 ? (
             <section className={s.sectionPanel} aria-label="Circles commitments">
@@ -265,6 +266,17 @@ export default function TodayView({
               </p>
             </section>
           )}
+        </div>
+
+        <div className={s.columnStack}>
+          <TodayOasisPreview oasisState={oasisState} theme={theme} />
+
+          <DailyActivitySummary
+            oasisState={oasisState}
+            showPlanMetric={dailyPlanOptIn}
+            planCompletedCount={planCompletedCount}
+            planTotalCount={plan.items.length}
+          />
         </div>
       </div>
     </div>

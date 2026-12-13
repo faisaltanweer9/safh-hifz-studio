@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Check,
   Eye,
+  EyeOff,
   RotateCcw,
   Sparkles,
 } from "lucide-react";
@@ -31,6 +32,7 @@ interface ContextualRecallGradingProps {
   reviewRecord?: VerseReviewRecord;
   hasNextAyah?: boolean;
   hideInlineRevealButton?: boolean;
+  onHideCard?: () => void;
   onSwitchToRecall?: () => void;
   onRevealToCompare: () => void;
   onSelectGrade: (rating: ReviewRating) => void;
@@ -60,6 +62,7 @@ export default function ContextualRecallGrading({
   reviewRecord,
   hasNextAyah = false,
   hideInlineRevealButton = false,
+  onHideCard,
   onSwitchToRecall,
   onRevealToCompare,
   onSelectGrade,
@@ -164,6 +167,16 @@ export default function ContextualRecallGrading({
           >
             <span>Hide text &amp; test</span>
             <ArrowRight size={13} />
+          </button>
+        ) : recallLevel !== "visible" && isRevealedForCompare && onHideCard ? (
+          <button
+            type="button"
+            onClick={onHideCard}
+            className={s.secondaryBtn}
+            aria-label={`Hide ayah ${verseKey} back into flashcard`}
+          >
+            <EyeOff size={13} />
+            <span>Hide card</span>
           </button>
         ) : null}
       </div>

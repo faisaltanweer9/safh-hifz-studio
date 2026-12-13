@@ -20,7 +20,6 @@ import {
   Maximize2,
   PanelRightOpen,
   RefreshCw,
-  RotateCcw,
   SlidersHorizontal,
   Volume2,
   X,
@@ -1062,18 +1061,6 @@ export default function SafhHifzStudio({
     });
   }, [recallLevel]);
 
-  const revealAll = useCallback(() => {
-    persistLastStudiedAt(activeVerseIndex);
-    const next: Record<string, boolean> = {};
-    const nextAssisted: Record<string, boolean> = {};
-    verses.forEach((v) => {
-      next[v.verseKey] = true;
-      nextAssisted[v.verseKey] = true;
-    });
-    setRevealedKeys(next);
-    setAssistedKeys((prev) => ({ ...prev, ...nextAssisted }));
-  }, [activeVerseIndex, persistLastStudiedAt, verses]);
-
   // Keyboard shortcuts (desktop) without hijacking inputs
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1291,16 +1278,14 @@ export default function SafhHifzStudio({
     if (viewMode === "focus" && ratedIdx >= 0 && ratedIdx < verses.length - 1) {
       if (gradeAdvanceTimerRef.current !== null) {
         window.clearTimeout(gradeAdvanceTimerRef.current);
-      }
-      onNotice(`Saved ${verseKey} (${getReviewChoiceLabel(rating)})`);
-      gradeAdvanceTimerRef.current = window.setTimeout(() => {
         gradeAdvanceTimerRef.current = null;
-        setActiveVerseIndex(ratedIdx + 1);
-        setRevealedKeys({});
-        setFirstWordHintKeys({});
-        setInspectedWord(null);
-        setActiveWordPosition(null);
-      }, 320);
+      }
+      setActiveVerseIndex(ratedIdx + 1);
+      setRevealedKeys({});
+      setFirstWordHintKeys({});
+      setInspectedWord(null);
+      setActiveWordPosition(null);
+      onNotice(`Saved ${verseKey} (${getReviewChoiceLabel(rating)})`);
     }
   };
 
@@ -1586,24 +1571,6 @@ export default function SafhHifzStudio({
               </div>
 
               <div className={`${s.toolbarGroup} ${s.toolbarActionsGroup}`}>
-                {recallLevel !== "visible" ? (
-                  <>
-                    <button type="button" onClick={revealAll} className={s.ghostBtn}>
-                      <Eye size={13} />
-                      Reveal
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRevealedKeys({})}
-                      className={s.ghostBtn}
-                      aria-label="Reset revealed ayahs"
-                      title="Hide revealed ayahs"
-                    >
-                      <RotateCcw size={13} />
-                    </button>
-                  </>
-                ) : null}
-
                 <button
                   type="button"
                   onClick={() => setInspectorOpen((prev) => !prev)}
@@ -1867,12 +1834,6 @@ export default function SafhHifzStudio({
             </div>
           ) : null}
 
-          {viewMode === "focus" && !isHifzLoading && verses.length > 0 ? (
-            <p className={s.flashcardHelperHint}>
-              Tap any word to hear pronunciation · Flip card to test from memory
-            </p>
-          ) : null}
-
           {/* Central Borderless Editorial Quran Canvas */}
           <section
             className={`${s.verseStack} ${viewMode === "list" ? s.verseStackList : ""}`}
@@ -1942,16 +1903,6 @@ export default function SafhHifzStudio({
                       <div className={s.ayahActionsRow}>
                         <button
                           type="button"
-                          className={s.actionBtn}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            playVerseAtIndex(actualIndex, true);
-                          }}
-                        >
-                          Listen
-                        </button>
-                        <button
-                          type="button"
                           className={`${s.actionBtn} ${showTranslation ? s.actionBtnActive : ""}`}
                           aria-pressed={showTranslation}
                           onClick={(e) => {
@@ -1977,24 +1928,6 @@ export default function SafhHifzStudio({
                           <BookOpenText size={13} />
                           Tafsir
                         </button>
-                        {recallLevel !== "visible" ? (
-                          <button
-                            type="button"
-                            className={s.actionBtn}
-                            aria-label={
-                              revealed
-                                ? `Hide ayah ${verse.verseKey}`
-                                : `Reveal hidden ayah ${verse.verseKey}`
-                            }
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleRevealVerse(verse.verseKey);
-                            }}
-                          >
-                            {revealed ? <EyeOff size={13} /> : <Eye size={13} />}
-                            {revealed ? "Hide" : "Reveal"}
-                          </button>
-                        ) : null}
                         <button
                           type="button"
                           className={s.actionBtn}
@@ -2179,11 +2112,7 @@ export default function SafhHifzStudio({
                     </div>
 
                     {/* Meaning & Mutashabihat Guard (masked during active recall to avoid spoilers) */}
-                    {isRecallLocked ? (
-                      <p className={s.translationHiddenNote}>
-                        Translation &amp; word glosses hidden during active recall.
-                      </p>
-                    ) : (
+                    {!isRecallLocked ? (
                       <>
                         {inspectedWord &&
                         inspectedWord.verseKey === verse.verseKey &&
@@ -2238,7 +2167,7 @@ export default function SafhHifzStudio({
                           </div>
                         ) : null}
                       </>
-                    )}
+                    ) : null}
                       </div>
                     </div>
 
@@ -2252,6 +2181,7 @@ export default function SafhHifzStudio({
                       reviewRecord={review}
                       hasNextAyah={actualIndex < verses.length - 1}
                       hideInlineRevealButton={viewMode !== "list"}
+                      onHideCard={() => setRevealedKeys({})}
                       onSwitchToRecall={() => {
                         if (didModeProvideAssistance(recallLevel) || revealed) {
                           setAssistedKeys((prev) => ({ ...prev, [verse.verseKey]: true }));

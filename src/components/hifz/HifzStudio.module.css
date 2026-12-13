@@ -453,8 +453,10 @@
 .optionsPopoverBackdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 1200;
   background: rgba(9, 11, 18, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   display: flex;
   justify-content: flex-end;
   align-items: flex-start;
@@ -1858,11 +1860,12 @@
   }
 
   .selectCompact {
+    width: 100%;
     max-width: none;
     min-width: 120px;
-    min-height: 44px;
-    height: auto;
-    flex: 1 1 130px;
+    min-height: 42px;
+    height: 42px;
+    flex: 0 0 auto;
   }
 
   .toolbarStrip {
@@ -2045,8 +2048,9 @@
 
 @media (max-width: 380px) {
   .selectCompact {
+    width: 100%;
     min-width: 104px;
-    flex: 1 1 110px;
+    flex: 0 0 auto;
   }
 
   .gradeChoicesGrid {

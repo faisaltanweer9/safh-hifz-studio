@@ -889,10 +889,10 @@ export default function RevisionWorkspace({
       <header className={r.pageHeader}>
         <div>
           <span className={r.eyebrow}>Revision Queue</span>
-          <h1 className={r.title}>Pending Reviews</h1>
+          <h1 className={r.title}>Ready to Review</h1>
           <p className={r.subtitle}>
-            Ayahs graded in Hifz Studio arrive here. Confirm them with a Shuffled Test to clear
-            the queue, or open any ayah directly in Hifz.
+            Verses you study in Hifz appear here when it is time to review them. Start a Quick
+            Review Test or open any verse directly.
           </p>
         </div>
 
@@ -920,17 +920,17 @@ export default function RevisionWorkspace({
           <span className={r.metricHint}>Scheduled today</span>
         </article>
         <article className={r.metricTile}>
-          <span className={r.metricLabel}>Recent (Sabqi)</span>
+          <span className={r.metricLabel}>Recently Studied</span>
           <strong className={r.metricValue}>{counts.sabqiCount}</strong>
           <span className={r.metricHint}>Last {revPrefs.sabqiWindowDays} days</span>
         </article>
         <article className={r.metricTile}>
-          <span className={r.metricLabel}>Manzil Assessed</span>
+          <span className={r.metricLabel}>Long-Term Review</span>
           <strong className={r.metricValue}>{counts.manzilAssessedCount}</strong>
           <span className={r.metricHint}>{revPrefs.manzilMinIntervalDays}d+ interval</span>
         </article>
         <article className={r.metricTile}>
-          <span className={r.metricLabel}>Memorised Inventory</span>
+          <span className={r.metricLabel}>Memorised Surahs</span>
           <strong className={r.metricValue}>{counts.declaredSelfReportedAyahs}</strong>
           <span className={r.metricHint}>
             {counts.declaredPortionCount} declared portion{counts.declaredPortionCount === 1 ? "" : "s"}
@@ -1906,7 +1906,7 @@ export default function RevisionWorkspace({
                 <div>
                   <h2 className={r.panelTitle}>
                     {activeTab === "due"
-                      ? "Due Spaced Reviews"
+                      ? "Due Today"
                       : activeTab === "sabqi"
                         ? `Recent Memorisation · Sabqi (Last ${revPrefs.sabqiWindowDays} Days)`
                         : activeTab === "manzil"
@@ -1919,7 +1919,7 @@ export default function RevisionWorkspace({
                   </h2>
                   <p className={r.mutedCopy}>
                     {activeTab === "due"
-                      ? "Verses scheduled for review today based on your previous honest self-assessments."
+                      ? "Verses scheduled for review today based on when you last practised them."
                       : activeTab === "sabqi"
                         ? `Strengthens verses studied within the last ${revPrefs.sabqiWindowDays} days before they fade.`
                         : activeTab === "manzil"
@@ -2025,7 +2025,7 @@ export default function RevisionWorkspace({
                         className={r.primaryBtn}
                       >
                         <Shuffle size={15} />
-                        <span>{startingShuffle ? "Preparing…" : "Shuffled Test"}</span>
+                        <span>{startingShuffle ? "Preparing…" : "Quick Review Test"}</span>
                       </button>
                       <button
                         type="button"
@@ -2077,7 +2077,7 @@ export default function RevisionWorkspace({
                 <div className={r.controlRow}>
                   <span className={r.mutedCopy}>
                     {activeTab === "manzil"
-                      ? "No long-term items yet. Add a Juz or Surah under Memorised Inventory, or complete spaced reviews in Hifz Studio."
+                      ? "No long-term items yet. Add a Juz or Surah under Memorised Surahs, or complete reviews in Hifz."
                       : activeTab === "mistake-recovery"
                         ? "No unresolved Practice mistakes queued right now."
                         : "No ayahs currently waiting in this queue."}
@@ -2089,7 +2089,7 @@ export default function RevisionWorkspace({
                       className={r.secondaryBtn}
                     >
                       <Layers size={15} />
-                      <span>Declare Memorised Inventory</span>
+                      <span>Add Memorised Quran</span>
                     </button>
                   ) : (
                     <button

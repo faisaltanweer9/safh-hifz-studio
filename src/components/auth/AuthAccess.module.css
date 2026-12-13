@@ -160,6 +160,7 @@
 
 .primaryBtn,
 .secondaryPrimaryBtn,
+.guestPrimaryBtn,
 .secondaryBtn,
 .ghostBtn,
 .ghostDangerBtn {
@@ -205,6 +206,53 @@
 
 .secondaryPrimaryBtn:hover {
   background: var(--bg-hover);
+}
+
+.guestCard {
+  padding: 16px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--border-interactive);
+  background: var(--bg-surface);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.guestCardText {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1 1 280px;
+}
+
+.guestCardTitle {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.guestCardSubtitle {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.guestPrimaryBtn {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1.5px solid var(--border-interactive);
+  padding: 0 18px;
+  flex-shrink: 0;
+}
+
+.guestPrimaryBtn:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent-primary);
 }
 
 .secondaryBtn,

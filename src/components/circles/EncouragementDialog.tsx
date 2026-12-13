@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { HeartHandshake, X } from "lucide-react";
 
 import {
@@ -44,7 +45,7 @@ export default function EncouragementDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, isSubmitting, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const otherMembers = circle.members.filter((m) => !m.isMe);
 
@@ -53,13 +54,20 @@ export default function EncouragementDialog({
     await onSend({ presetId, targetHandle });
   };
 
-  return (
-    <div className={c.modalBackdrop} role="presentation">
+  return createPortal(
+    <div
+      className={c.modalBackdrop}
+      role="presentation"
+      onClick={() => {
+        if (!isSubmitting) onClose();
+      }}
+    >
       <div
         className={c.modalDialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="encourage-title"
+        onClick={(e) => e.stopPropagation()}
       >
         <div className={c.modalHeader}>
           <h2 id="encourage-title" className={c.modalTitle}>
@@ -133,6 +141,7 @@ export default function EncouragementDialog({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

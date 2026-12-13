@@ -3154,7 +3154,15 @@ export default function StarterShell() {
     if (!routeAccess.canAccess) {
       return (
         <section className={styles.panel}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-start",
+              gap: 10,
+              marginBottom: 12,
+            }}
+          >
             <Image
               src="/safh-logo.png"
               alt="Safh Hifz Studio"
@@ -3164,19 +3172,24 @@ export default function StarterShell() {
             />
             <div>
               <p className={styles.eyebrow}>Quran ID Required</p>
-              <h1 className={styles.heroTitle}>Sign in with Quran Foundation to sync personal data.</h1>
+              <h1 className={styles.heroTitle}>
+                Sign in with Quran Foundation to sync personal data.
+              </h1>
             </div>
           </div>
           <p className={styles.muted}>
             {routeAccess.message} New to Quran Foundation? You can create a free Quran ID in
             seconds and return straight here.
           </p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 14 }}>
             <a className={styles["primary-action"]} href="/api/auth/start">
               Sign in with Quran ID
             </a>
             <Link className={styles["secondary-action"]} href="/signin">
               Create free account
+            </Link>
+            <Link className={styles["secondary-action"]} href="/today">
+              Continue as Guest
             </Link>
           </div>
         </section>

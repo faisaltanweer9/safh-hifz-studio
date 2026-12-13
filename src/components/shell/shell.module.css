@@ -1015,11 +1015,11 @@
     bottom: 0;
     z-index: 40;
     height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
     background: var(--bg-navigation);
     border-top: 1px solid var(--border-subtle);
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     align-items: center;
     gap: 2px;
     transition:
@@ -1036,7 +1036,7 @@
   .bottomNavItem {
     position: relative;
     min-height: 44px;
-    min-width: 44px;
+    min-width: 0;
     padding: 4px 2px;
     border: 1px solid transparent;
     background: transparent;
@@ -1046,7 +1046,7 @@
     align-items: center;
     justify-content: center;
     gap: 3px;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 500;
     color: var(--text-muted);
     cursor: pointer;
@@ -1057,29 +1057,17 @@
   }
 
   .bottomNavItem::before {
-    content: "";
-    position: absolute;
-    top: 2px;
-    width: 18px;
-    height: 2.5px;
-    border-radius: 999px;
-    background: var(--accent-primary);
-    opacity: 0;
-    transform: scaleX(0.4);
-    transition:
-      opacity 180ms var(--ease-standard),
-      transform 180ms var(--ease-standard);
+    display: none;
   }
 
   .bottomNavItemActive {
-    background: var(--bg-soft);
-    color: var(--text-primary);
+    background: var(--accent-soft);
+    color: var(--accent-primary);
     font-weight: 600;
   }
 
   .bottomNavItemActive::before {
-    opacity: 1;
-    transform: scaleX(1);
+    display: none;
   }
 
   .bottomNavItemActive .bottomNavIcon {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Lock, Search, Users, X } from "lucide-react";
 
 import type { PublicInvitePreview } from "@/lib/circles/types";
@@ -88,7 +89,7 @@ export default function JoinCircleDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, isJoining, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const handleLookupForm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,13 +115,20 @@ export default function JoinCircleDialog({
     }
   };
 
-  return (
-    <div className={c.modalBackdrop} role="presentation">
+  return createPortal(
+    <div
+      className={c.modalBackdrop}
+      role="presentation"
+      onClick={() => {
+        if (!isJoining) onClose();
+      }}
+    >
       <div
         className={c.modalDialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="join-circle-title"
+        onClick={(e) => e.stopPropagation()}
       >
         <div className={c.modalHeader}>
           <h2 id="join-circle-title" className={c.modalTitle}>
@@ -258,6 +266,7 @@ export default function JoinCircleDialog({
           </div>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

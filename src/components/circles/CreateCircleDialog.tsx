@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { BookOpen, Users, X } from "lucide-react";
 
 import {
@@ -64,7 +65,7 @@ export default function CreateCircleDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, isSubmitting, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,13 +81,20 @@ export default function CreateCircleDialog({
     });
   };
 
-  return (
-    <div className={c.modalBackdrop} role="presentation">
+  return createPortal(
+    <div
+      className={c.modalBackdrop}
+      role="presentation"
+      onClick={() => {
+        if (!isSubmitting) onClose();
+      }}
+    >
       <div
         className={c.modalDialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-circle-title"
+        onClick={(e) => e.stopPropagation()}
       >
         <div className={c.modalHeader}>
           <h2 id="create-circle-title" className={c.modalTitle}>
@@ -247,6 +255,7 @@ export default function CreateCircleDialog({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

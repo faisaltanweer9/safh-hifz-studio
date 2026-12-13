@@ -316,6 +316,26 @@ export default function AuthAccessView({
         </article>
       </div>
 
+      <section className={s.guestCard} aria-label="Continue as Guest">
+        <div className={s.guestCardText}>
+          <ShieldCheck
+            size={18}
+            style={{ color: "var(--status-success)", flexShrink: 0, marginTop: 2 }}
+          />
+          <div>
+            <strong className={s.guestCardTitle}>Just want to start right away?</strong>
+            <span className={s.guestCardSubtitle}>
+              Explore Hifz, Revision, and Jannah Tree without an account. Everything saves on this
+              device and backs up whenever you sign in later.
+            </span>
+          </div>
+        </div>
+        <Link href="/today" className={s.guestPrimaryBtn}>
+          <span>Continue as Guest</span>
+          <ArrowRight size={15} />
+        </Link>
+      </section>
+
       <section className={s.benefitsPanel} aria-label="What is backed up and synced in real time">
         <div className={s.benefitsHeader}>
           <span className={s.eyebrow}>Backed up &amp; synced in real time</span>
@@ -349,20 +369,6 @@ export default function AuthAccessView({
               <span>Bookmarks, collections, study goals &amp; verified Circle identity</span>
             </div>
           </div>
-        </div>
-
-        <div className={s.guestFooter}>
-          <div className={s.guestNote}>
-            <ShieldCheck size={15} style={{ color: "var(--status-success)", flexShrink: 0 }} />
-            <span>
-              Want to start immediately without an account? Everything works locally on this device
-              and backs up whenever you sign in later.
-            </span>
-          </div>
-          <Link href="/hifz" className={s.ghostBtn}>
-            <span>Continue as Guest</span>
-            <ArrowRight size={14} />
-          </Link>
         </div>
       </section>
     </div>

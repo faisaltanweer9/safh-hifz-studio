@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LogIn, LogOut, RefreshCw, UploadCloud } from "lucide-react";
+import { LogIn, LogOut, RefreshCw, UploadCloud, User } from "lucide-react";
 
 import type { AccountPanelState } from "./nav-types";
 import shellStyles from "./shell.module.css";
@@ -51,6 +51,17 @@ export default function AccountMenu({
       ) : null}
 
       <div className={shellStyles.accountActionsCompact}>
+        {account.isLoggedIn ? (
+          <Link
+            href="/signin"
+            onClick={onNavigate}
+            className={shellStyles.accountCompactBtn}
+          >
+            <User size={14} strokeWidth={1.75} />
+            <span>Profile &amp; Sync</span>
+          </Link>
+        ) : null}
+
         {account.showLogin ? (
           <Link
             href="/signin"

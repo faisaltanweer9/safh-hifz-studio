@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence } from "framer-motion";
 import {
   AlertTriangle,
@@ -1486,21 +1487,22 @@ export default function SafhHifzStudio({
               </div>
             </div>
 
-            {optionsOpen ? (
-              <div
-                className={s.optionsPopoverBackdrop}
-                onClick={() => setOptionsOpen(false)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") setOptionsOpen(false);
-                }}
-              >
-                <div
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="Reading and studio options"
-                  className={s.optionsPopoverPanel}
-                  onClick={(e) => e.stopPropagation()}
-                >
+            {optionsOpen && typeof document !== "undefined"
+              ? createPortal(
+                  <div
+                    className={s.optionsPopoverBackdrop}
+                    onClick={() => setOptionsOpen(false)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setOptionsOpen(false);
+                    }}
+                  >
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label="Reading and studio options"
+                      className={s.optionsPopoverPanel}
+                      onClick={(e) => e.stopPropagation()}
+                    >
                   <div className={s.optionsPopoverHeader}>
                     <span className={s.sectionLabel}>SCRIPT &amp; DISPLAY SETTINGS</span>
                     <button
@@ -1704,8 +1706,10 @@ export default function SafhHifzStudio({
                     </div>
                   </div>
                 </div>
-              </div>
-            ) : null}
+              </div>,
+              document.body,
+            )
+              : null}
           </section>
 
           {/* Centered Bismillah matching active Quran script (never mutated) */}

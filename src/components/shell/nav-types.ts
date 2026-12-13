@@ -48,8 +48,9 @@ export const PRIMARY_NAV_ITEMS: NavDestinationItem[] = [
     href: "/hifz",
     label: "Hifz",
     routeKey: "hifz",
-    matchRoutes: ["hifz", "revision", "exam", "reader"],
+    matchRoutes: ["hifz", "exam", "reader"],
   },
+  { key: "revision", href: "/revision", label: "Revise", routeKey: "revision" },
   { key: "oasis", href: "/oasis", label: "Jannah Tree", routeKey: "oasis" },
   { key: "circles", href: "/circles", label: "Circles", routeKey: "circles" },
 ];
@@ -95,13 +96,20 @@ export const MOBILE_PRIMARY_TABS: Array<{
     href: "/hifz",
     label: "Hifz",
     mobileLabel: "Hifz",
-    matchRoutes: ["hifz", "revision", "exam", "reader"],
+    matchRoutes: ["hifz", "exam", "reader"],
+  },
+  {
+    key: "revision",
+    href: "/revision",
+    label: "Revise",
+    mobileLabel: "Revise",
+    matchRoutes: ["revision"],
   },
   {
     key: "oasis",
     href: "/oasis",
     label: "Jannah Tree",
-    mobileLabel: "Jannah Tree",
+    mobileLabel: "Tree",
     matchRoutes: ["oasis"],
   },
   {

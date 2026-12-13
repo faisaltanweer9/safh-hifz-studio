@@ -1484,12 +1484,6 @@ export default function SafhHifzStudio({
                     <span>Unable to load Surah</span>
                   ) : (
                     <>
-                      {currentChapterSummary?.translatedName ? (
-                        <>
-                          <span>{currentChapterSummary.translatedName}</span>
-                          <span>·</span>
-                        </>
-                      ) : null}
                       <span>{verses.length || currentChapterSummary?.versesCount || 0} ayahs</span>
                       {masteredInChapter > 0 ? (
                         <>
@@ -1616,7 +1610,6 @@ export default function SafhHifzStudio({
                       }`}
                     >
                       <span>
-                        View:{" "}
                         {recallLevel === "visible"
                           ? "Full Verse"
                           : recallLevel === "first-words"
@@ -1687,7 +1680,7 @@ export default function SafhHifzStudio({
                   aria-expanded={inspectorOpen}
                 >
                   <PanelRightOpen size={14} />
-                  Verse Insights
+                  Insights
                 </button>
                 <button
                   type="button"

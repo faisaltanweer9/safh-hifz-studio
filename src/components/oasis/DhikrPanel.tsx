@@ -23,7 +23,6 @@ interface DhikrPanelProps {
 
 export default function DhikrPanel({
   dhikr,
-  todayCompletedDrops,
   todayCompleted,
   todayDate,
   onSelectPhrase,
@@ -126,8 +125,8 @@ export default function DhikrPanel({
             <span className={styles.dhikrTapBtnTitle}>Tap to Recite</span>
             <span className={styles.dhikrTapBtnSub}>
               {todayCompleted
-                ? `Tree complete (${OASIS_DAILY_TARGET_DROPS}/${OASIS_DAILY_TARGET_DROPS}) · keep counting anytime`
-                : `${remainingToDrop} more ${remainingToDrop === 1 ? "tap" : "taps"} for +1 drop · Today: ${todayCompletedDrops}/${OASIS_DAILY_TARGET_DROPS}`}
+                ? "Daily tree complete"
+                : `${remainingToDrop} more ${remainingToDrop === 1 ? "tap" : "taps"} for +1 drop`}
             </span>
           </span>
           <span className={styles.dhikrTapCountBadge} data-pulsed={tapPulse > 0 ? "true" : "false"}>

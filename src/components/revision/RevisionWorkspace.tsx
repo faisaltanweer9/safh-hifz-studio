@@ -1924,34 +1924,39 @@ export default function RevisionWorkspace({
         )
       ) : (
         <>
-          {/* Single Clean Queue Filter Bar */}
-          <nav className={r.tabBar} aria-label="Revision queue filter">
-            {(
-              [
-                { id: "due", label: "Due Today", count: counts.dueCount },
-                { id: "sabqi", label: "Recently Studied", count: counts.sabqiCount },
-                {
-                  id: "manzil",
-                  label: "Long-Term Review",
-                  count: counts.manzilAssessedCount + counts.declaredPortionCount,
-                },
-                { id: "weak", label: "Needs Practice", count: counts.weakCount },
-                { id: "mistake-recovery", label: "Mistakes", count: counts.mistakeCount },
-                { id: "custom", label: "Custom Range", count: 0 },
-                { id: "inventory", label: "Already Memorised", count: counts.declaredPortionCount },
-              ] as Array<{ id: RevisionTab; label: string; count: number }>
-            ).map((q) => (
-              <button
-                key={q.id}
-                type="button"
-                onClick={() => setActiveTab(q.id)}
-                className={`${r.tabBtn} ${activeTab === q.id ? r.tabBtnActive : ""}`}
-              >
-                <span>{q.label}</span>
-                {q.count > 0 ? <span className={r.countBadge}>{q.count}</span> : null}
-              </button>
-            ))}
-          </nav>
+          {/* Compact Revision Queue Selector */}
+          <div className={r.queueSelectRow}>
+            <label htmlFor="revision-queue-select" className={r.mutedCopy} style={{ fontWeight: 500 }}>
+              View
+            </label>
+            <select
+              id="revision-queue-select"
+              aria-label="Choose revision queue"
+              value={activeTab}
+              onChange={(e) => setActiveTab(e.target.value as RevisionTab)}
+              className={r.queueSelect}
+            >
+              {(
+                [
+                  { id: "due", label: "Due Today", count: counts.dueCount },
+                  { id: "sabqi", label: "Recently Studied", count: counts.sabqiCount },
+                  {
+                    id: "manzil",
+                    label: "Long-Term Review",
+                    count: counts.manzilAssessedCount + counts.declaredPortionCount,
+                  },
+                  { id: "weak", label: "Needs Practice", count: counts.weakCount },
+                  { id: "mistake-recovery", label: "Mistakes", count: counts.mistakeCount },
+                  { id: "custom", label: "Custom Range", count: 0 },
+                  { id: "inventory", label: "Already Memorised", count: counts.declaredPortionCount },
+                ] as Array<{ id: RevisionTab; label: string; count: number }>
+              ).map((q) => (
+                <option key={q.id} value={q.id}>
+                  {q.count > 0 ? `${q.label} (${q.count})` : q.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
           {/* Inventory Manager Tab */}
           {activeTab === "inventory" ? (
@@ -2113,37 +2118,6 @@ export default function RevisionWorkspace({
           ) : (
             /* Selected Revision Queue Launch Card */
             <section className={r.panel} aria-label="Start revision session">
-              <div className={r.panelHeader}>
-                <div>
-                  <h2 className={r.panelTitle}>
-                    {activeTab === "due"
-                      ? "Due Today"
-                      : activeTab === "sabqi"
-                        ? `Recently Studied (Last ${revPrefs.sabqiWindowDays} Days)`
-                        : activeTab === "manzil"
-                          ? "Long-Term Review"
-                          : activeTab === "weak"
-                            ? "Needs Practice"
-                            : activeTab === "mistake-recovery"
-                              ? "Mistakes to Review"
-                              : "Custom Revision Range"}
-                  </h2>
-                  <p className={r.mutedCopy}>
-                    {activeTab === "due"
-                      ? "Verses ready for review today."
-                      : activeTab === "sabqi"
-                        ? `Verses studied within the last ${revPrefs.sabqiWindowDays} days.`
-                        : activeTab === "manzil"
-                          ? "Well-known ayahs and portions from your Already Memorised list."
-                          : activeTab === "weak"
-                            ? "Ayahs you marked Hard or Again."
-                            : activeTab === "mistake-recovery"
-                              ? "Ayahs missed in Practice tests."
-                              : "Pick any Surah, Juz / Parah, or ayah range to revise."}
-                  </p>
-                </div>
-              </div>
-
               {activeTab === "custom" ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <div className={r.controlRow}>

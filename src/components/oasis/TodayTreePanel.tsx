@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import React, { useState } from "react";
 import {
-  BookOpen,
   CheckCircle2,
   Droplets,
   Lock,
@@ -11,9 +9,7 @@ import {
   Minimize2,
   Moon,
   RefreshCw,
-  RotateCcw,
   ShieldCheck,
-  Sparkles,
   Sun,
   Sunset,
 } from "lucide-react";
@@ -305,8 +301,8 @@ export default function TodayTreePanel({
                     style={{ color: "var(--status-success)", flexShrink: 0 }}
                   />
                   <span>
-                    Today&apos;s tree is fully grown (10/10) and joins <strong>My Forest</strong>{" "}
-                    tomorrow. Keep reading, learning, or saying Dhikr anytime.
+                    Today&apos;s tree is fully grown ({OASIS_DAILY_TARGET_DROPS}/{OASIS_DAILY_TARGET_DROPS}) — joins{" "}
+                    <strong>My Forest</strong> tomorrow.
                   </span>
                 </span>
               </div>
@@ -331,31 +327,7 @@ export default function TodayTreePanel({
               onUndo={onUndoDhikr}
             />
 
-            <aside className={styles.todaySideColumn} aria-label="Learning actions and tree details">
-              <div className={styles.sideActionBlock}>
-                <span className={styles.detailEyebrow}>Water With Quran</span>
-                <p className={styles.detailNote}>
-                  Reading, listening to complete verses, memorising, reviewing, and group Khatam
-                  all water today&apos;s tree automatically.
-                </p>
-                <div className={styles.actionStack}>
-                  <Link href="/hifz" className={styles.primaryActionLink}>
-                    <BookOpen size={15} strokeWidth={1.75} />
-                    <span>Memorise Quran</span>
-                  </Link>
-                  <div className={styles.actionRow}>
-                    <Link href="/revision" className={styles.secondaryActionBtn}>
-                      <RotateCcw size={14} strokeWidth={1.75} />
-                      <span>Review</span>
-                    </Link>
-                    <Link href="/exam" className={styles.secondaryActionBtn}>
-                      <Sparkles size={14} strokeWidth={1.75} />
-                      <span>Quick Quiz</span>
-                    </Link>
-                  </div>
-                </div>
-              </div>
-
+            <aside className={styles.todaySideColumn} aria-label="Tree streak and notes">
               <div className={styles.disclosureStack}>
                 <details className={styles.disclosureBox}>
                   <summary className={styles.disclosureSummary}>

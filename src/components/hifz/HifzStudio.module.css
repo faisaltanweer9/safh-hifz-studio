@@ -2050,28 +2050,52 @@
   }
 
   .toolbarStrip {
-    padding-bottom: 6px;
+    padding-bottom: 4px;
     max-width: 100%;
   }
 
   .toolbarRow {
-    gap: 6px;
+    gap: 4px;
     max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .toolbarRow::-webkit-scrollbar {
+    display: none;
   }
 
   .toolbarPrimaryGroup {
     display: flex;
     align-items: center;
-    gap: 4px;
-    flex-wrap: wrap;
-    max-width: 100%;
+    gap: 2px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
   }
 
   .toolbarActionsGroup {
     margin-left: auto;
-    gap: 4px;
-    flex-wrap: wrap;
-    max-width: 100%;
+    gap: 2px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .toolbarRow .ghostBtn {
+    padding: 0 4px;
+    gap: 3px;
+    font-size: 0.76rem;
+  }
+
+  .toolbarRow .stepperBtn {
+    width: 26px;
+    height: 34px;
+    padding: 0;
+  }
+
+  .ayahStepStatus {
+    padding: 0 2px;
+    font-size: 0.76rem;
   }
 
   .optionsPopoverBackdrop {

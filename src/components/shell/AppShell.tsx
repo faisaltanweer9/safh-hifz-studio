@@ -233,15 +233,6 @@ export default function AppShell({
                     Memorise
                   </Link>
                   <Link
-                    href="/exam"
-                    aria-current={route === "exam" ? "page" : undefined}
-                    className={`${shellStyles.hifzSubTab} ${
-                      route === "exam" ? shellStyles.hifzSubTabActive : ""
-                    }`}
-                  >
-                    Tests
-                  </Link>
-                  <Link
                     href="/revision"
                     aria-current={route === "revision" ? "page" : undefined}
                     className={`${shellStyles.hifzSubTab} ${
@@ -249,6 +240,15 @@ export default function AppShell({
                     }`}
                   >
                     Revise
+                  </Link>
+                  <Link
+                    href="/exam"
+                    aria-current={route === "exam" ? "page" : undefined}
+                    className={`${shellStyles.hifzSubTab} ${
+                      route === "exam" ? shellStyles.hifzSubTabActive : ""
+                    }`}
+                  >
+                    Tests
                   </Link>
                   <Link
                     href="/progress#quran-coverage"

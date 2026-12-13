@@ -40,7 +40,7 @@ interface SafhOasisViewProps {
 
 export default function SafhOasisView({
   oasisState,
-  theme = "dark",
+  theme = "light",
   waterPulseKey = 0,
   waterPulseGrow = true,
   masteredAyahs,

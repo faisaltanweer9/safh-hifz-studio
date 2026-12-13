@@ -275,7 +275,7 @@ export default function StarterShell() {
   const actorKey =
     data?.isLoggedIn && data.accountIsolationKey ? data.accountIsolationKey : "guest";
 
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState<"dark" | "light">("light");
   const [scriptVariant, setScriptVariant] = useState<ScriptVariant>("uthmani");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [activeHifzChapterId, setActiveHifzChapterId] = useState(

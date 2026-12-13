@@ -95,6 +95,73 @@ function getVerseWordTokens(verse: HifzVerseItem, scriptVariant: ScriptVariant):
   return raw.split(/\s+/).filter(Boolean);
 }
 
+const STOP_TRANSLATION_WORDS = new Set([
+  "the",
+  "and",
+  "of",
+  "to",
+  "in",
+  "is",
+  "are",
+  "a",
+  "an",
+  "for",
+  "on",
+  "by",
+  "from",
+  "with",
+  "as",
+  "that",
+  "it",
+  "or",
+  "be",
+]);
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function renderHighlightedTranslation(
+  text: string,
+  wordMeaning: string | null | undefined,
+  highlightClass: string,
+): React.ReactNode {
+  if (!text || !wordMeaning) return text;
+  const cleanedPhrase = wordMeaning
+    .replace(/[()[\].,;:"'!?]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleanedPhrase) return text;
+
+  const significantTokens = cleanedPhrase
+    .split(" ")
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 3 && !STOP_TRANSLATION_WORDS.has(t.toLowerCase()));
+
+  const candidates =
+    significantTokens.length > 0
+      ? [cleanedPhrase, ...significantTokens]
+      : [cleanedPhrase];
+
+  for (const candidate of candidates) {
+    if (candidate.length < 2) continue;
+    const pattern = new RegExp(`(\\b${escapeRegExp(candidate)}\\b)`, "gi");
+    if (!pattern.test(text)) continue;
+    const parts = text.split(pattern);
+    return parts.map((part, idx) =>
+      idx % 2 === 1 ? (
+        <mark key={idx} className={highlightClass}>
+          {part}
+        </mark>
+      ) : (
+        <React.Fragment key={idx}>{part}</React.Fragment>
+      ),
+    );
+  }
+
+  return text;
+}
+
 interface SafhHifzStudioProps {
   activeChapterId: number;
   actorKey?: string | null;
@@ -220,8 +287,10 @@ export default function SafhHifzStudio({
   const [rangeLoopEnabled, setRangeLoopEnabled] = useState(true);
 
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
+  const [locallyHiddenKeys, setLocallyHiddenKeys] = useState<Record<string, boolean>>({});
   const [assistedKeys, setAssistedKeys] = useState<Record<string, boolean>>({});
   const [wordHintCounts, setWordHintCounts] = useState<Record<string, number>>({});
+  const assistanceWrapRef = useRef<HTMLDivElement | null>(null);
   const [voiceHintPlayingKey, setVoiceHintPlayingKey] = useState<string | null>(null);
   const [activeVerseIndex, setActiveVerseIndex] = useState(0);
   const [activeWordPosition, setActiveWordPosition] = useState<number | null>(null);
@@ -646,6 +715,7 @@ export default function SafhHifzStudio({
     prevChapterIdRef.current = activeChapterId;
     prevPortionKeyRef.current = effectivePortionKey;
     setRevealedKeys({});
+    setLocallyHiddenKeys({});
     setAssistedKeys({});
     setWordHintCounts({});
 
@@ -1084,6 +1154,11 @@ export default function SafhHifzStudio({
       delete next[verseKey];
       return next;
     });
+    setLocallyHiddenKeys((prev) => {
+      const next = { ...prev };
+      delete next[verseKey];
+      return next;
+    });
     setWordHintCounts((prev) => {
       const next = { ...prev };
       delete next[verseKey];
@@ -1099,6 +1174,27 @@ export default function SafhHifzStudio({
       return next;
     });
   }, [recallLevel]);
+
+  // Dismiss visibility dropdown smoothly when tapping/clicking anywhere outside or pressing Escape
+  useEffect(() => {
+    if (!assistanceOpen) return;
+    const handleOutside = (event: PointerEvent) => {
+      if (assistanceWrapRef.current && !assistanceWrapRef.current.contains(event.target as Node)) {
+        setAssistanceOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setAssistanceOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [assistanceOpen]);
 
   // Keyboard shortcuts (desktop) without hijacking inputs
   useEffect(() => {
@@ -1251,9 +1347,25 @@ export default function SafhHifzStudio({
       return;
     }
     setInspectedWord({ verseKey, word });
+    setActiveVerseIndex((prev) => {
+      const targetIdx = verses.findIndex((v) => v.verseKey === verseKey);
+      return targetIdx >= 0 ? targetIdx : prev;
+    });
+    setActiveWordPosition(word.position);
     if (word.audioUrl && wbwAudioRef.current) {
-      wbwAudioRef.current.src = word.audioUrl;
-      wbwAudioRef.current.play().catch(() => {
+      const wbwAudio = wbwAudioRef.current;
+      wbwAudio.src = word.audioUrl;
+      wbwAudio.onended = () => {
+        if (!isPlaying) {
+          setActiveWordPosition((cur) => (cur === word.position ? null : cur));
+        }
+      };
+      wbwAudio.onerror = () => {
+        if (!isPlaying) {
+          setActiveWordPosition((cur) => (cur === word.position ? null : cur));
+        }
+      };
+      wbwAudio.play().catch(() => {
         // Silent fallback if browser blocks rapid word audio
       });
       const heardSet = (wbwHeardRef.current[verseKey] ??= new Set<number>());
@@ -1331,6 +1443,7 @@ export default function SafhHifzStudio({
         }
         setActiveVerseIndex(ratedIdx + 1);
         setRevealedKeys({});
+        setLocallyHiddenKeys({});
         setWordHintCounts({});
         setInspectedWord(null);
         setActiveWordPosition(null);
@@ -1418,6 +1531,7 @@ export default function SafhHifzStudio({
       }
       pendingResumeVerseRef.current = nextSurahOrJuzPortion.startVerse;
       setRevealedKeys({});
+      setLocallyHiddenKeys({});
       setWordHintCounts({});
       setInspectedWord(null);
       setActiveWordPosition(null);
@@ -1623,7 +1737,7 @@ export default function SafhHifzStudio({
                 ) : null}
 
                 {studioMode !== "guided" ? (
-                  <div className={s.assistanceWrap}>
+                  <div ref={assistanceWrapRef} className={s.assistanceWrap}>
                     <button
                       type="button"
                       onClick={() => setAssistanceOpen((prev) => !prev)}
@@ -1677,6 +1791,7 @@ export default function SafhHifzStudio({
                               }
                               setRecallLevel(key);
                               setRevealedKeys({});
+                              setLocallyHiddenKeys({});
                               setAssistanceOpen(false);
                             }}
                             className={`${s.assistanceOptionBtn} ${
@@ -1994,12 +2109,23 @@ export default function SafhHifzStudio({
                 const arabicRaw =
                   scriptVariant === "indopak" ? verse.textIndopak : verse.textUthmani;
                 const revealed = Boolean(revealedKeys[verse.verseKey]);
-                const masked = maskArabicForRecall(arabicRaw, recallLevel, revealed);
-                const isRecallLocked = recallLevel !== "visible" && !revealed;
+                const effectiveRecallLevel: RecallLevel =
+                  recallLevel === "visible" && locallyHiddenKeys[verse.verseKey]
+                    ? "blindfold"
+                    : recallLevel;
+                const masked = maskArabicForRecall(arabicRaw, effectiveRecallLevel, revealed);
+                const isRecallLocked = effectiveRecallLevel !== "visible" && !revealed;
                 const review = reviews[verse.verseKey];
                 const isCurrent = actualIndex === activeVerseIndex;
                 const showWbwWords =
                   !isRecallLocked && verse.words && verse.words.length > 0;
+                const activeSpokenWord =
+                  !isRecallLocked && showWbwWords
+                    ? (isCurrent && activeWordPosition !== null
+                        ? verse.words.find((w) => w.position === activeWordPosition) ?? null
+                        : null) ??
+                      (inspectedWord?.verseKey === verse.verseKey ? inspectedWord.word : null)
+                    : null;
                 const assessmentState: PracticeAssessmentState =
                   review?.lastPracticeType ?? "studied";
                 const wordTokens = getVerseWordTokens(verse, scriptVariant);
@@ -2054,13 +2180,21 @@ export default function SafhHifzStudio({
                             e.stopPropagation();
                             if (isRecallLocked) {
                               revealForCompare(verse.verseKey);
-                            } else {
-                              if (recallLevel === "visible") {
-                                if (revealed) {
-                                  setAssistedKeys((prev) => ({ ...prev, [verse.verseKey]: true }));
-                                }
-                                setRecallLevel("blindfold");
+                            } else if (recallLevel === "visible") {
+                              if (revealed) {
+                                setAssistedKeys((prev) => ({ ...prev, [verse.verseKey]: true }));
                               }
+                              setLocallyHiddenKeys((prev) => ({
+                                ...prev,
+                                [verse.verseKey]: true,
+                              }));
+                              setRevealedKeys((prev) => {
+                                const next = { ...prev };
+                                delete next[verse.verseKey];
+                                return next;
+                              });
+                              setActiveVerseIndex(actualIndex);
+                            } else {
                               setRevealedKeys({});
                               setActiveVerseIndex(actualIndex);
                             }
@@ -2135,7 +2269,7 @@ export default function SafhHifzStudio({
                         >
                           {verse.words.map((word, wordIdx) => {
                             const isWordHighlighted =
-                              isCurrent && isPlaying && activeWordPosition === word.position;
+                              isCurrent && activeWordPosition === word.position;
                             const isInspected =
                               inspectedWord?.verseKey === verse.verseKey &&
                               inspectedWord.word.position === word.position;
@@ -2307,12 +2441,30 @@ export default function SafhHifzStudio({
                         ) : null}
 
                         {showTranslation ? (
-                          <p
-                            className={s.translationBlock}
-                            style={{ fontSize: `${translationFontRem}rem` }}
-                          >
-                            {verse.translationText || "Translation unavailable for this ayah."}
-                          </p>
+                          <div className={s.translationWrap}>
+                            {activeSpokenWord?.translation ? (
+                              <div className={s.translationSpokenRow}>
+                                <mark className={s.translationWordHighlight}>
+                                  {activeSpokenWord.translation}
+                                </mark>
+                                {activeSpokenWord.transliteration ? (
+                                  <span className={s.translationTranslit}>
+                                    {activeSpokenWord.transliteration}
+                                  </span>
+                                ) : null}
+                              </div>
+                            ) : null}
+                            <p
+                              className={s.translationBlock}
+                              style={{ fontSize: `${translationFontRem}rem` }}
+                            >
+                              {renderHighlightedTranslation(
+                                verse.translationText || "Translation unavailable for this ayah.",
+                                activeSpokenWord?.translation,
+                                s.translationWordHighlight,
+                              )}
+                            </p>
+                          </div>
                         ) : null}
 
                         {showMutashabihat && verse.mutashabihat ? (
@@ -2342,7 +2494,7 @@ export default function SafhHifzStudio({
                     {/* Contextual 5-Step Self-Assessment */}
                     <ContextualRecallGrading
                       verseKey={verse.verseKey}
-                      recallLevel={recallLevel}
+                      recallLevel={effectiveRecallLevel}
                       isRevealedForCompare={revealed}
                       isAssistedAttempt={Boolean(assistedKeys[verse.verseKey])}
                       savedRating={lastRated[verse.verseKey] ?? null}
@@ -2351,12 +2503,31 @@ export default function SafhHifzStudio({
                       continueLabel={actualIndex < verses.length - 1 ? "Next" : "Next Surah"}
                       hideInlineRevealButton={viewMode !== "list"}
                       hideHeaderToggle={true}
-                      onHideCard={() => setRevealedKeys({})}
+                      onHideCard={() => {
+                        if (recallLevel === "visible") {
+                          setLocallyHiddenKeys((prev) => ({
+                            ...prev,
+                            [verse.verseKey]: true,
+                          }));
+                          setRevealedKeys((prev) => {
+                            const next = { ...prev };
+                            delete next[verse.verseKey];
+                            return next;
+                          });
+                        } else {
+                          setRevealedKeys({});
+                        }
+                      }}
                       onSwitchToRecall={() => {
-                        if (didModeProvideAssistance(recallLevel) || revealed) {
+                        if (didModeProvideAssistance(effectiveRecallLevel) || revealed) {
                           setAssistedKeys((prev) => ({ ...prev, [verse.verseKey]: true }));
                         }
-                        setRecallLevel("blindfold");
+                        if (recallLevel === "visible") {
+                          setLocallyHiddenKeys((prev) => ({
+                            ...prev,
+                            [verse.verseKey]: true,
+                          }));
+                        }
                         setRevealedKeys({});
                         setActiveVerseIndex(actualIndex);
                       }}
@@ -2365,12 +2536,53 @@ export default function SafhHifzStudio({
                       onStartFreshAttempt={() => startFreshAttemptForVerse(verse.verseKey)}
                       onContinueNext={() => {
                         if (actualIndex < verses.length - 1) {
+                          setLocallyHiddenKeys({});
                           setActiveVerseIndex(actualIndex + 1);
                         } else {
                           advanceToNextPortion();
                         }
                       }}
                     />
+
+                    {viewMode !== "list" ? (
+                      <div className={s.cardFooterNav} onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          disabled={actualIndex <= 0}
+                          onClick={() => {
+                            setLocallyHiddenKeys({});
+                            selectVerseWithNavigation(Math.max(0, actualIndex - 1));
+                          }}
+                          className={s.cardFooterBtn}
+                        >
+                          <ChevronLeft size={15} />
+                          <span>Previous</span>
+                        </button>
+                        <span className={s.cardFooterCounter}>
+                          {actualIndex + 1} / {verses.length}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={actualIndex >= verses.length - 1 && !nextSurahOrJuzPortion}
+                          onClick={() => {
+                            setLocallyHiddenKeys({});
+                            if (actualIndex < verses.length - 1) {
+                              selectVerseWithNavigation(actualIndex + 1);
+                            } else {
+                              advanceToNextPortion();
+                            }
+                          }}
+                          className={s.cardFooterBtn}
+                        >
+                          <span>
+                            {actualIndex >= verses.length - 1 && nextSurahOrJuzPortion
+                              ? "Next Surah"
+                              : "Next"}
+                          </span>
+                          <ChevronRight size={15} />
+                        </button>
+                      </div>
+                    ) : null}
                   </article>
                 );
               })

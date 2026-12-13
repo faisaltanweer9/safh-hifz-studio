@@ -1295,11 +1295,85 @@
   color: var(--text-muted);
 }
 
+.translationWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.translationSpokenRow {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.translationTranslit {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
 .translationBlock {
   margin: 0;
   color: var(--text-secondary);
   line-height: 1.7;
-  padding-top: 6px;
+  padding-top: 2px;
+}
+
+.translationWordHighlight {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 6px;
+  transition: background-color var(--motion-micro) var(--ease-standard);
+}
+
+.cardFooterNav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  margin-top: 2px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cardFooterBtn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-interactive);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-micro) var(--ease-standard),
+    border-color var(--motion-micro) var(--ease-standard);
+}
+
+.cardFooterBtn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--accent-primary);
+}
+
+.cardFooterBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cardFooterCounter {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .translationHiddenNote {

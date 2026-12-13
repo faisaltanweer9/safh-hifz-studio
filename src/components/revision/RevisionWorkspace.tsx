@@ -10,6 +10,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
@@ -241,7 +242,7 @@ export default function RevisionWorkspace({
   const [manualTabState, setManualTabState] = useState<RevisionTab>(initialTab ?? "due");
   const [revPrefs, setRevPrefs] = useState<RevisionPreferences>(DEFAULT_REVISION_PREFERENCES);
   const [revisionSettingsOpen, setRevisionSettingsOpen] = useState(false);
-  const [defaultRevisionRecall, setDefaultRevisionRecall] = useState<RecallLevel>("first-words");
+  const [defaultRevisionRecall, setDefaultRevisionRecall] = useState<RecallLevel>("blindfold");
   const [expandedSurahs, setExpandedSurahs] = useState<Record<number, boolean>>({});
   const [studioPrefs, setStudioPrefs] = useState<StudioPrefsLite>({
     scriptVariant: "uthmani",
@@ -302,7 +303,7 @@ export default function RevisionWorkspace({
   const [continuousSession, setContinuousSession] = useState<ActiveContinuousSession | null>(null);
   const [shuffleSession, setShuffleSession] = useState<ActiveShuffledTestSession | null>(null);
   const [startingShuffle, setStartingShuffle] = useState(false);
-  const [recallLevel, setRecallLevel] = useState<RecallLevel>("first-words");
+  const [recallLevel, setRecallLevel] = useState<RecallLevel>("blindfold");
   const [revealed, setRevealed] = useState(false);
   const [showTranslation, setShowTranslation] = useState(false);
   const [assistedInVerse, setAssistedInVerse] = useState(false);
@@ -958,6 +959,19 @@ export default function RevisionWorkspace({
       againCount: nextAgain,
       minScheduledDays: nextMinDays,
       rewardDispatched: session.rewardDispatched || qualifiesForOasis,
+    });
+  };
+
+  const handleStepPrevInSession = () => {
+    if (!session || session.cursor <= 0) return;
+    stopAudio();
+    setRevealed(recallLevel === "visible");
+    setAssistedInVerse(didModeProvideAssistance(recallLevel));
+    setShowTranslation(false);
+    setSession({
+      ...session,
+      cursor: session.cursor - 1,
+      stepSavedRating: null,
     });
   };
 
@@ -2039,6 +2053,29 @@ export default function RevisionWorkspace({
                 onContinueNext={handleAdvanceNextInSession}
               />
             ) : null}
+
+            <div className={r.sessionFooterNav}>
+              <button
+                type="button"
+                disabled={session.cursor <= 0}
+                onClick={handleStepPrevInSession}
+                className={r.secondaryBtn}
+              >
+                <ChevronLeft size={15} />
+                <span>Previous</span>
+              </button>
+              <span className={r.mutedCopy} style={{ fontVariantNumeric: "tabular-nums" }}>
+                {session.cursor + 1} / {session.targets.length}
+              </span>
+              <button
+                type="button"
+                onClick={handleAdvanceNextInSession}
+                className={r.secondaryBtn}
+              >
+                <span>{session.cursor + 1 >= session.targets.length ? "Finish" : "Next"}</span>
+                <ChevronRight size={15} />
+              </button>
+            </div>
           </section>
         )
       ) : (

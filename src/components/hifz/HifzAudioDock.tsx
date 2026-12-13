@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronLeft,
@@ -108,6 +108,27 @@ export default function HifzAudioDock({
   onChangeArabicFontRem,
 }: HifzAudioDockProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const dockRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const handleOutside = (event: PointerEvent) => {
+      if (dockRef.current && !dockRef.current.contains(event.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSettingsOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [settingsOpen]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -136,7 +157,7 @@ export default function HifzAudioDock({
       role="region"
       aria-label="Quran recitation audio player"
     >
-      <div className={s.audioDock}>
+      <div ref={dockRef} className={s.audioDock}>
         <div className={s.audioProgressRow}>
           <span className={s.audioTime}>
             {hasKnownDuration ? formatAudioTime(safeCurrent) : "--:--"}

@@ -566,7 +566,10 @@ export default function RevisionWorkspace({
       setAudioErrorMsg("Could not stream reciter audio. Check your connection and retry.");
     };
 
-    audio.play().catch(() => {
+    audio.play().catch((err) => {
+      if (err && typeof err === "object" && "name" in err && err.name === "AbortError") {
+        return;
+      }
       setAudioStatus("error");
       setAudioErrorMsg("Playback did not start. Tap Play again to retry.");
     });

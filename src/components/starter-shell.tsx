@@ -390,7 +390,7 @@ export default function StarterShell() {
   const [goalType, setGoalType] = useState("PAGES");
   const [preferenceFontSize, setPreferenceFontSize] = useState("3");
   const [preferenceMushafLines, setPreferenceMushafLines] = useState("15");
-  const [preferenceReciter, setPreferenceReciter] = useState("7");
+  const [preferenceReciter, setPreferenceReciter] = useState("6");
 
   useEffect(() => {
     try {

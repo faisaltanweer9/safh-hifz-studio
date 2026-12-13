@@ -913,6 +913,14 @@
   gap: 14px;
 }
 
+.ayahEditorial:not(.ayahEditorialListItem) {
+  padding: clamp(16px, 2.4vw, 24px);
+  border-radius: 18px;
+  border: 1.5px solid var(--border-interactive);
+  background: var(--bg-elevated);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.055);
+}
+
 .ayahEditorialListItem {
   padding: 20px 0;
   border-bottom: 1px solid var(--border-subtle);
@@ -1025,12 +1033,9 @@
 
 /* Sacred Quran Canvas Area */
 .ayahReadingStage {
-  min-height: clamp(190px, 28vh, 250px);
-  max-height: clamp(230px, 34vh, 310px);
-  overflow-y: auto;
+  min-height: clamp(150px, 22vh, 210px);
   display: flex;
   flex-direction: column;
-  padding-right: 4px;
 }
 
 .ayahReadingStageInner {
@@ -1210,11 +1215,14 @@
 
 /* Contextual 5-Step Self-Assessment Bar */
 .gradeSection {
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
+  margin-top: 4px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-soft);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .gradePromptRow,
@@ -1262,16 +1270,18 @@
 .gradeChoicesGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 
 .gradeChoiceCard {
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: var(--radius-button);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  min-height: 60px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-subtle);
+  border-top-width: 3px;
+  background: var(--bg-elevated);
   color: var(--text-primary);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1280,29 +1290,40 @@
   cursor: pointer;
   transition:
     background-color var(--motion-micro) var(--ease-standard),
-    border-color var(--motion-micro) var(--ease-standard);
+    border-color var(--motion-micro) var(--ease-standard),
+    transform var(--motion-instant) var(--ease-standard),
+    box-shadow var(--motion-micro) var(--ease-standard);
 }
 
 .gradeChoiceCard:hover {
   background: var(--bg-hover);
   border-color: var(--border-interactive);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
 }
 
 .gradeChoiceHead {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.84rem;
+  gap: 7px;
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
 .gradeChoiceDesc {
-  font-size: 0.74rem;
-  color: var(--text-muted);
+  font-size: 0.76rem;
+  color: var(--text-secondary);
   line-height: 1.35;
 }
 
-.gradeCardAgain:hover {
+.gradeCardAgain {
   border-color: var(--border-mistake);
+  border-top-color: var(--status-mistake);
+  background: color-mix(in srgb, var(--status-mistake-soft) 35%, var(--bg-elevated));
+}
+
+.gradeCardAgain:hover {
+  border-color: var(--status-mistake);
   background: var(--status-mistake-soft);
 }
 
@@ -1310,8 +1331,14 @@
   color: var(--status-mistake);
 }
 
-.gradeCardHard:hover {
+.gradeCardHard {
   border-color: var(--border-review);
+  border-top-color: var(--status-review);
+  background: color-mix(in srgb, var(--status-review-soft) 35%, var(--bg-elevated));
+}
+
+.gradeCardHard:hover {
+  border-color: var(--status-review);
   background: var(--status-review-soft);
 }
 
@@ -1319,8 +1346,14 @@
   color: var(--status-review);
 }
 
-.gradeCardGood:hover {
+.gradeCardGood {
   border-color: var(--border-success);
+  border-top-color: var(--status-success);
+  background: color-mix(in srgb, var(--status-success-soft) 35%, var(--bg-elevated));
+}
+
+.gradeCardGood:hover {
+  border-color: var(--status-success);
   background: var(--status-success-soft);
 }
 
@@ -1328,8 +1361,14 @@
   color: var(--status-success);
 }
 
-.gradeCardEasy:hover {
+.gradeCardEasy {
   border-color: var(--border-accent);
+  border-top-color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--bg-elevated));
+}
+
+.gradeCardEasy:hover {
+  border-color: var(--accent-primary);
   background: var(--accent-soft);
 }
 
@@ -1943,9 +1982,17 @@
     gap: 10px;
   }
 
+  .ayahEditorial:not(.ayahEditorialListItem) {
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  .gradeSection {
+    padding: 12px;
+  }
+
   .ayahReadingStage {
-    min-height: 145px;
-    max-height: min(260px, 34vh);
+    min-height: 120px;
   }
 
   .arabicCanvas {

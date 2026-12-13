@@ -200,7 +200,7 @@ export default function SafhHifzStudio({
     verseNumber: number;
   } | null>(null);
   const [translationId, setTranslationId] = useState(20);
-  const [reciterId, setReciterId] = useState("7");
+  const [reciterId, setReciterId] = useState("6");
   const [loopTarget, setLoopTarget] = useState(3);
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [rangeStart, setRangeStart] = useState(1);
@@ -251,6 +251,8 @@ export default function SafhHifzStudio({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const wbwAudioRef = useRef<HTMLAudioElement | null>(null);
+  const playRequestIdRef = useRef(0);
+  const lastAudioUrlRef = useRef<string | null>(null);
   const wbwHeardRef = useRef<Record<string, Set<number>>>({});
   const wbwCreditedRef = useRef<Set<string>>(new Set());
   const listeningTrackerRef = useRef<{
@@ -320,6 +322,7 @@ export default function SafhHifzStudio({
       if (savedPrefs) {
         const parsed = JSON.parse(savedPrefs) as {
           scriptVariant?: ScriptVariant;
+          reciterId?: string;
           showTranslation?: boolean;
           translationPrefVersion?: number;
           showWbwGloss?: boolean;
@@ -329,6 +332,12 @@ export default function SafhHifzStudio({
         };
         if (parsed.scriptVariant === "indopak" || parsed.scriptVariant === "uthmani") {
           setScriptVariant(parsed.scriptVariant);
+        }
+        if (
+          typeof parsed.reciterId === "string" &&
+          RECITER_OPTIONS.some((r) => r.id === parsed.reciterId)
+        ) {
+          setReciterId(parsed.reciterId);
         }
         if (parsed.translationPrefVersion === 2 && typeof parsed.showTranslation === "boolean") {
           setShowTranslation(parsed.showTranslation);
@@ -539,6 +548,7 @@ export default function SafhHifzStudio({
         STUDIO_PREFS_KEY,
         JSON.stringify({
           scriptVariant,
+          reciterId,
           showTranslation,
           translationPrefVersion: 2,
           showWbwGloss,
@@ -553,6 +563,7 @@ export default function SafhHifzStudio({
     }
   }, [
     scriptVariant,
+    reciterId,
     showTranslation,
     showWbwGloss,
     showMutashabihat,
@@ -649,6 +660,49 @@ export default function SafhHifzStudio({
     setAudioError(null);
     setAudioStatus((prev) => (prev === "playing" ? "playing" : "idle"));
   }, [activeVerse?.verseKey]);
+
+  // Reload HTMLAudioElement seamlessly whenever activeVerse.audioUrl changes (e.g. reciter switch)
+  useEffect(() => {
+    const nextUrl = activeVerse?.audioUrl ?? null;
+    const audio = audioRef.current;
+    if (!nextUrl || !audio) return;
+    if (lastAudioUrlRef.current === nextUrl) return;
+
+    const wasActivelyPlaying = !audio.paused && lastAudioUrlRef.current !== null;
+    lastAudioUrlRef.current = nextUrl;
+
+    setCurrentTimeSec(0);
+    setDurationSec(0);
+    setAudioError(null);
+
+    const reqId = ++playRequestIdRef.current;
+    audio.src = nextUrl;
+    audio.load();
+    audio.playbackRate = playbackSpeed;
+
+    if (wasActivelyPlaying) {
+      setAudioStatus("loading");
+      audio
+        .play()
+        .then(() => {
+          if (playRequestIdRef.current === reqId) {
+            setAudioStatus("playing");
+            setAudioError(null);
+          }
+        })
+        .catch((err) => {
+          if (err && typeof err === "object" && "name" in err && err.name === "AbortError") {
+            return;
+          }
+          if (playRequestIdRef.current === reqId && audio.paused) {
+            setAudioStatus("error");
+            setAudioError("Tap Retry to play audio.");
+          }
+        });
+    } else {
+      setAudioStatus("idle");
+    }
+  }, [activeVerse?.audioUrl, playbackSpeed]);
 
   // Preserve assistance exposure throughout an incomplete recall attempt across mode switches
   useEffect(() => {
@@ -768,7 +822,8 @@ export default function SafhHifzStudio({
 
   const activeReciterShort = useMemo(() => {
     const found = RECITER_OPTIONS.find((r) => r.id === reciterId);
-    if (!found) return "Alafasy";
+    if (!found) return "Al-Husary";
+    if (found.id === "12") return "Al-Husary (Muallim)";
     return found.name.split(" ").slice(-1)[0] || found.name;
   }, [reciterId]);
 
@@ -843,8 +898,11 @@ export default function SafhHifzStudio({
       }
 
       const audio = audioRef.current;
-      if (audio.src !== verse.audioUrl) {
+      const reqId = ++playRequestIdRef.current;
+      if (lastAudioUrlRef.current !== verse.audioUrl || audio.src !== verse.audioUrl) {
+        lastAudioUrlRef.current = verse.audioUrl;
         audio.src = verse.audioUrl;
+        audio.load();
       }
       listeningTrackerRef.current = {
         verseKey: verse.verseKey,
@@ -860,7 +918,9 @@ export default function SafhHifzStudio({
       audio
         .play()
         .then(() => {
+          if (playRequestIdRef.current !== reqId) return;
           setAudioStatus("playing");
+          setAudioError(null);
           setPracticeLog((prev) => ({
             ...prev,
             studiedKeys: prev.studiedKeys.includes(verse.verseKey)
@@ -868,7 +928,12 @@ export default function SafhHifzStudio({
               : [...prev.studiedKeys, verse.verseKey],
           }));
         })
-        .catch(() => {
+        .catch((err) => {
+          if (err && typeof err === "object" && "name" in err && err.name === "AbortError") {
+            return;
+          }
+          if (playRequestIdRef.current !== reqId) return;
+          if (!audio.paused) return;
           setAudioStatus("error");
           setAudioError("Tap Retry to play audio.");
         });
@@ -996,6 +1061,9 @@ export default function SafhHifzStudio({
     setCurrentTimeSec(curTime);
     if (dur > 0) {
       setDurationSec(dur);
+    }
+    if (!audioRef.current.paused && audioError) {
+      setAudioError(null);
     }
 
     const tracker = listeningTrackerRef.current;
@@ -1205,11 +1273,13 @@ export default function SafhHifzStudio({
         onDurationChange={handleTimeUpdate}
         onWaiting={() => setAudioStatus("loading")}
         onCanPlay={() => {
+          setAudioError(null);
           setAudioStatus((prev) => (prev === "playing" ? "playing" : "ready"));
         }}
         onError={() => {
+          if (!audioRef.current?.currentSrc) return;
           setAudioStatus("error");
-          setAudioError("Audio failed to load.");
+          setAudioError("Tap Retry to play audio.");
         }}
         onEnded={handleAudioEnded}
         onPause={() => {

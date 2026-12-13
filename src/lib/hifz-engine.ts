@@ -101,9 +101,12 @@ export interface KhatamCircleState {
 
 export const DROPS_PER_TREE = 10;
 
+export const DEFAULT_RECITER_ID = "6";
+
 export const RECITER_OPTIONS = [
-  { id: "7", name: "Mishary Rashid Alafasy", style: "Clear Hifz Pace" },
+  { id: "6", name: "Mahmoud Khalil Al-Husary", style: "Tajweed Classic · Default" },
   { id: "12", name: "Al-Husary (Muallim)", style: "Teacher Pace · Kids & Hifz" },
+  { id: "7", name: "Mishary Rashid Alafasy", style: "Clear Hifz Pace" },
   { id: "2", name: "AbdulBaset AbdulSamad", style: "Murattal · Precision" },
   { id: "9", name: "Al-Minshawi", style: "Murattal · Classic" },
   { id: "5", name: "Hani ar-Rifai", style: "Warm · Reflective" },

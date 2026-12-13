@@ -153,7 +153,7 @@ export default function ContextualRecallGrading({
           <button
             type="button"
             onClick={onSwitchToRecall}
-            className={s.ghostBtn}
+            className={s.secondaryBtn}
             aria-label={`Hide ayah ${verseKey} and test from memory`}
           >
             <span>Hide text &amp; test</span>

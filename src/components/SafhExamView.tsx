@@ -210,7 +210,7 @@ export function SafhExamView({
     isLoading: isLoadingChapter,
     mutate: retryChapterLoad,
   } = useSWR<HifzChapterPayload>(
-    `/api/hifz/${activeChapterId}?reciter=7&translation=20`,
+    `/api/hifz/${activeChapterId}?reciter=6&translation=20`,
     fetchJson,
     { keepPreviousData: true, revalidateOnFocus: false },
   );
@@ -527,7 +527,10 @@ export function SafhExamView({
       const audio = audioRef.current;
       audio.pause();
       audio.src = audioUrl;
-      audio.play().catch(() => {
+      audio.play().catch((err) => {
+        if (err && typeof err === "object" && "name" in err && err.name === "AbortError") {
+          return;
+        }
         setAudioError("Playback could not start. Check your connection or device volume.");
       });
     },

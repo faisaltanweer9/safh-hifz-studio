@@ -23,7 +23,7 @@ export async function GET(
     );
   }
 
-  const reciter = request.nextUrl.searchParams.get("reciter") ?? "7";
+  const reciter = request.nextUrl.searchParams.get("reciter") ?? "6";
   const translation = Number.parseInt(
     request.nextUrl.searchParams.get("translation") ?? "20",
     10,

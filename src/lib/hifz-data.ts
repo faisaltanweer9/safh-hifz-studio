@@ -86,11 +86,12 @@ const AUDIO_BASE_URL = "https://verses.quran.com/";
 const WBW_AUDIO_BASE_URL = "https://audio.qurancdn.com/";
 
 const RECITER_FOLDER_FALLBACK: Record<string, string> = {
-  "2": "AbdulSamad/mp3/",
-  "5": "Rifai/mp3/",
-  "7": "Alafasy/mp3/",
-  "9": "Minshawi/Murattal/mp3/",
-  "12": "Husary/Muallim/mp3/",
+  "2": "https://verses.quran.com/AbdulBaset/Murattal/mp3/",
+  "5": "https://verses.quran.com/Rifai/mp3/",
+  "6": "https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/",
+  "7": "https://verses.quran.com/Alafasy/mp3/",
+  "9": "https://verses.quran.com/Minshawi/Murattal/mp3/",
+  "12": "https://mirrors.quranicaudio.com/everyayah/Husary_Muallim_128kbps/",
 };
 
 const FALLBACK_CHAPTERS: ChapterSummary[] = [
@@ -146,22 +147,41 @@ const stripHtml = (input: unknown): string =>
 const normalizeAudioUrl = (
   rawUrl: unknown,
   verseKey: string,
-  recitationId = "7",
+  recitationId = "6",
 ): string | null => {
   if (typeof rawUrl === "string" && rawUrl.trim()) {
-    const trimmed = rawUrl.trim();
+    const trimmed = rawUrl
+      .trim()
+      .replace(
+        /^https?:\/\/verses\.quran\.com\/(mirrors\.quranicaudio\.com|audio\.qurancdn\.com|everyayah\.com|download\.quranicaudio\.com)\//i,
+        "https://$1/",
+      );
     if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
       return trimmed;
     }
     if (trimmed.startsWith("//")) {
       return `https:${trimmed}`;
     }
-    return `${AUDIO_BASE_URL}${trimmed.replace(/^\/+/, "")}`;
+    const clean = trimmed.replace(/^\/+/, "");
+    if (
+      /^(?:mirrors\.quranicaudio\.com|audio\.qurancdn\.com|verses\.quran\.com|everyayah\.com|download\.quranicaudio\.com)\//i.test(
+        clean,
+      )
+    ) {
+      return `https://${clean}`;
+    }
+    return `${AUDIO_BASE_URL}${clean}`;
   }
   const [ch, v] = verseKey.split(":");
   if (ch && v) {
-    const folder = RECITER_FOLDER_FALLBACK[recitationId] ?? "Alafasy/mp3/";
-    return `${AUDIO_BASE_URL}${folder}${ch.padStart(3, "0")}${v.padStart(3, "0")}.mp3`;
+    const base =
+      RECITER_FOLDER_FALLBACK[recitationId] ??
+      RECITER_FOLDER_FALLBACK["6"] ??
+      "https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/";
+    const file = `${ch.padStart(3, "0")}${v.padStart(3, "0")}.mp3`;
+    return base.startsWith("http://") || base.startsWith("https://")
+      ? `${base}${file}`
+      : `${AUDIO_BASE_URL}${base}${file}`;
   }
   return null;
 };
@@ -236,7 +256,7 @@ export async function loadChaptersDirectory(
 export async function loadHifzChapterData(
   session: StoredSession,
   chapterId: number,
-  recitationId = "7",
+  recitationId = "6",
   translationId = 20,
 ): Promise<HifzChapterPayload> {
   const safeChapterId = Math.max(1, Math.min(114, Math.floor(chapterId)));
@@ -247,7 +267,11 @@ export async function loadHifzChapterData(
   if (!hasConfiguredLiveCredentials()) {
     const chapter =
       FALLBACK_CHAPTERS.find((c) => c.id === safeChapterId) ?? FALLBACK_CHAPTERS[0];
-    const verses = FALLBACK_VERSES[chapter.id] ?? FALLBACK_VERSES[67];
+    const baseVerses = FALLBACK_VERSES[chapter.id] ?? FALLBACK_VERSES[67];
+    const verses = baseVerses.map((v) => ({
+      ...v,
+      audioUrl: normalizeAudioUrl(null, v.verseKey, recitationId) ?? v.audioUrl,
+    }));
     return {
       chapter,
       recitationId,
@@ -467,7 +491,10 @@ export async function loadHifzChapterData(
   } catch (err) {
     const chapter =
       FALLBACK_CHAPTERS.find((c) => c.id === safeChapterId) ?? FALLBACK_CHAPTERS[0];
-    const verses = FALLBACK_VERSES[chapter.id] ?? FALLBACK_VERSES[67];
+    const verses = (FALLBACK_VERSES[chapter.id] ?? FALLBACK_VERSES[67]).map((v) => ({
+      ...v,
+      audioUrl: normalizeAudioUrl(null, v.verseKey, recitationId) ?? v.audioUrl,
+    }));
     return {
       chapter,
       recitationId,
@@ -486,7 +513,10 @@ export async function loadHifzChapterData(
     translationId: safeTranslationId,
     source: "demo-offline-pack",
     sourceNotice: "Starter demo Surah pack.",
-    verses: FALLBACK_VERSES[fallbackChapter.id] ?? FALLBACK_VERSES[67],
+    verses: (FALLBACK_VERSES[fallbackChapter.id] ?? FALLBACK_VERSES[67]).map((v) => ({
+      ...v,
+      audioUrl: normalizeAudioUrl(null, v.verseKey, recitationId) ?? v.audioUrl,
+    })),
   };
 }
 

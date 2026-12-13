@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { LogIn, LogOut, RefreshCw, UploadCloud } from "lucide-react";
 
 import type { AccountPanelState } from "./nav-types";
@@ -9,6 +10,7 @@ interface AccountMenuProps {
   account: AccountPanelState;
   onSyncProgress: () => void;
   onRefreshSession: () => void;
+  onSignOut?: () => void;
   onNavigate?: () => void;
 }
 
@@ -16,6 +18,7 @@ export default function AccountMenu({
   account,
   onSyncProgress,
   onRefreshSession,
+  onSignOut,
   onNavigate,
 }: AccountMenuProps) {
   if (account.isLoading) {
@@ -49,14 +52,14 @@ export default function AccountMenu({
 
       <div className={shellStyles.accountActionsCompact}>
         {account.showLogin ? (
-          <a
-            href="/api/auth/start"
+          <Link
+            href="/signin"
             onClick={onNavigate}
             className={shellStyles.accountCompactBtn}
           >
             <LogIn size={14} strokeWidth={1.75} />
-            <span>Sign in with Quran ID</span>
-          </a>
+            <span>Sign in / Create account</span>
+          </Link>
         ) : null}
 
         {account.showRefresh ? (
@@ -85,15 +88,30 @@ export default function AccountMenu({
               <RefreshCw size={14} strokeWidth={1.75} />
             </button>
             {account.showLogout ? (
-              <a
-                href="/api/auth/logout"
-                onClick={onNavigate}
-                aria-label="Sign out"
-                title="Sign out"
-                className={shellStyles.accountCompactIconBtn}
-              >
-                <LogOut size={14} strokeWidth={1.75} />
-              </a>
+              onSignOut ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigate?.();
+                    onSignOut();
+                  }}
+                  aria-label="Sign out"
+                  title="Sign out"
+                  className={shellStyles.accountCompactIconBtn}
+                >
+                  <LogOut size={14} strokeWidth={1.75} />
+                </button>
+              ) : (
+                <a
+                  href="/api/auth/logout"
+                  onClick={onNavigate}
+                  aria-label="Sign out"
+                  title="Sign out"
+                  className={shellStyles.accountCompactIconBtn}
+                >
+                  <LogOut size={14} strokeWidth={1.75} />
+                </a>
+              )
             ) : null}
           </div>
         ) : null}

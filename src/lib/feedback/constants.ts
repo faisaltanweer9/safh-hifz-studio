@@ -1,8 +1,8 @@
 export const FEEDBACK_SCHEMA_VERSION = 2;
 export const FEEDBACK_CONSENT_VERSION = "2026-12-v1";
 export const SAFH_BUILD_VERSION =
-  process.env.NEXT_PUBLIC_SAFH_BUILD_VERSION || "0.7.0-beta";
-export const DEFAULT_RESEARCH_ROUND = "beta-round-1";
+  process.env.NEXT_PUBLIC_SAFH_BUILD_VERSION || "0.8.0-rc";
+export const DEFAULT_RESEARCH_ROUND = "beta-round-2";
 export const FEEDBACK_RETENTION_DAYS = 180;
 
 export const LEARNER_TYPES = [

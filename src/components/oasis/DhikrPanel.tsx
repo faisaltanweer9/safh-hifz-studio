@@ -101,8 +101,8 @@ export default function DhikrPanel({
 
       {showInfo ? (
         <div className={styles.honestyNote} style={{ marginTop: 0 }}>
-          {activePhrase.sourceNote} · App goal cadence: {OASIS_DHIKR_REPS_PER_DROP} taps = +1 daily
-          drop toward Today&apos;s Tree (up to {OASIS_DAILY_TARGET_DROPS}/day).
+          {activePhrase.sourceNote} · Every {OASIS_DHIKR_REPS_PER_DROP} taps adds +1 drop to
+          today&apos;s tree (up to {OASIS_DAILY_TARGET_DROPS} drops per day).
         </div>
       ) : null}
 
@@ -123,11 +123,11 @@ export default function DhikrPanel({
           aria-label={`Count ${activePhrase.transliteration}. Phrase count today: ${phraseTodayCount}. Cycle progress ${dhikr.currentCycleTaps} of ${OASIS_DHIKR_REPS_PER_DROP}.`}
         >
           <span className={styles.dhikrTapBtnLeft}>
-            <span className={styles.dhikrTapBtnTitle}>Count Remembrance</span>
+            <span className={styles.dhikrTapBtnTitle}>Tap to Recite</span>
             <span className={styles.dhikrTapBtnSub}>
               {todayCompleted
-                ? `Tree complete (${OASIS_DAILY_TARGET_DROPS}/${OASIS_DAILY_TARGET_DROPS}) · stays open anytime`
-                : `${remainingToDrop} tap${remainingToDrop === 1 ? "" : "s"} to +1 drop (${todayCompletedDrops}/${OASIS_DAILY_TARGET_DROPS})`}
+                ? `Tree complete (${OASIS_DAILY_TARGET_DROPS}/${OASIS_DAILY_TARGET_DROPS}) · keep counting anytime`
+                : `${remainingToDrop} more ${remainingToDrop === 1 ? "tap" : "taps"} for +1 drop · Today: ${todayCompletedDrops}/${OASIS_DAILY_TARGET_DROPS}`}
             </span>
           </span>
           <span className={styles.dhikrTapCountBadge} data-pulsed={tapPulse > 0 ? "true" : "false"}>

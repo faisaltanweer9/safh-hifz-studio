@@ -68,3 +68,11 @@ Safh strictly separates three persistence layers:
   1. Promote `feat/simple-learning-experience` -> `main` (and Vercel) only after owner approval.
   2. Verify live `REDIS_URL` persistence across Circle creation/join/sync in production.
   3. Complete live Quran ID OAuth2 sign-in, session refresh, and `/api/user-sync` sanity check against the registered production callback URL.
+
+---
+
+## 5. Early Beta User Research Evidence (`beta-round-1` / `0.7.0-beta`)
+
+- **Report:** [`docs/USER_RESEARCH_REPORT.md`](./USER_RESEARCH_REPORT.md) · Public read-only summary at [`/research`](/research).
+- **Verified `0.7.0-beta` Totals:** `6` unique participants (`6` responses: `4` Quick, `2` SUS Research; `6/6` Mobile phone; mean satisfaction `5.0/5` on `n=4`; mean use-again intent `4.75/5` on `n=4`; mean/median SUS `90/100` on `n=2`; `0` observed tasks; `0` issue tracker rows).
+- **Audit & Follow-Up:** Audited raw SUS vectors (`85.0`, `95.0`) and unlabelled `1–5` feature ratings (`beta-round-1` preserved unaltered in Redis); added explicit `Disagree – Agree` polarity labels on `/feedback/research` and prepared `beta-round-2` (`0.8.0-rc`) for post-redesign evaluation.

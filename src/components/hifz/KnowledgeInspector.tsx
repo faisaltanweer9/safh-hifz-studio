@@ -81,6 +81,37 @@ export default function KnowledgeInspector({
   const [noteDraft, setNoteDraft] = useState("");
   const [savingNote, setSavingNote] = useState(false);
 
+  const activeVerseKey = verse?.verseKey ?? null;
+  const hasHadiths = Boolean(tafsir?.hadiths && tafsir.hadiths.length > 0);
+  const alreadyReadHadith = Boolean(activeVerseKey && readHadithKeys.includes(activeVerseKey));
+
+  // Automatically record Hadith reading after 3.5s genuine viewing without manual confirmation clicks
+  useEffect(() => {
+    if (
+      !open ||
+      activeTab !== "tafsir" ||
+      isTafsirLoading ||
+      !hasHadiths ||
+      !activeVerseKey ||
+      !onMarkHadithRead ||
+      alreadyReadHadith
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      onMarkHadithRead(activeVerseKey);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [
+    open,
+    activeTab,
+    isTafsirLoading,
+    hasHadiths,
+    activeVerseKey,
+    onMarkHadithRead,
+    alreadyReadHadith,
+  ]);
+
   useEffect(() => {
     if (!open || !isOverlayMode) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -239,7 +270,7 @@ export default function KnowledgeInspector({
               <div className={s.mutashabihatNotice}>
                 <div className={s.mutashabihatHeading}>
                   <AlertTriangle size={13} />
-                  Verified Mutashabihat · cf. {verse.mutashabihat.similarVerseKey}
+                  Verified Similar Verse · cf. {verse.mutashabihat.similarVerseKey}
                 </div>
                 <p className={s.mutashabihatBody}>{verse.mutashabihat.note}</p>
                 <p
@@ -299,18 +330,19 @@ export default function KnowledgeInspector({
                   </div>
                 ))}
                 {onMarkHadithRead ? (
-                  <button
-                    type="button"
-                    disabled={readHadithKeys.includes(verse.verseKey)}
-                    onClick={() => onMarkHadithRead(verse.verseKey)}
-                    className={s.secondaryBtn}
-                    style={{ alignSelf: "flex-start", marginTop: 6 }}
+                  <p
+                    className={s.inspectorMutedLine}
+                    role="status"
+                    aria-live="polite"
+                    style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 6 }}
                   >
                     <BookOpenText size={14} />
-                    {readHadithKeys.includes(verse.verseKey)
-                      ? "Hadith reading logged today"
-                      : "Confirm Hadith read (+1 Jannah Tree drop)"}
-                  </button>
+                    <span>
+                      {readHadithKeys.includes(verse.verseKey)
+                        ? "Hadith reading added to Today's Tree (+1 drop)"
+                        : "Counting Hadith reading automatically toward Today's Tree…"}
+                    </span>
+                  </p>
                 ) : null}
               </>
             ) : (
@@ -369,14 +401,14 @@ export default function KnowledgeInspector({
 
             <div className={s.inspectorHairline} />
 
-            <span className={s.sectionLabel}>PERSONAL HIZB / HIFZ NOTE</span>
+            <span className={s.sectionLabel}>PERSONAL VERSE NOTE</span>
             <form onSubmit={handleNoteSubmit} className={s.inspectorBlock}>
               <textarea
                 aria-label={`Write note for ayah ${verse.verseKey}`}
                 className={s.noteTextarea}
                 value={noteDraft}
                 onChange={(e) => setNoteDraft(e.target.value)}
-                placeholder={`Write a retention cue for ${verse.verseKey}…`}
+                placeholder={`Write a helpful reminder for ${verse.verseKey}…`}
               />
               <button
                 type="submit"

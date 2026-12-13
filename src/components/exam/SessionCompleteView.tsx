@@ -9,7 +9,7 @@ interface SessionCompleteViewProps {
   skillLabel: string;
   summary: PracticeSessionSummary;
   oasisLogged: boolean;
-  onLogOasisConsistency: () => void;
+  onLogOasisConsistency?: () => void;
   onPracticeMistakes: () => void;
   onReturnHome: () => void;
 }
@@ -20,7 +20,6 @@ export function SessionCompleteView({
   skillLabel,
   summary,
   oasisLogged,
-  onLogOasisConsistency,
   onPracticeMistakes,
   onReturnHome,
 }: SessionCompleteViewProps) {
@@ -74,33 +73,21 @@ export function SessionCompleteView({
         Flagged verses remain queued in Mistake Recovery until cleared cleanly across two separate sessions.
       </div>
 
-      {summary.attemptedCount > 0 && (
-        <div className={styles.footerActionsRow}>
-          <button
-            type="button"
-            className={styles.secondaryBtn}
-            onClick={onLogOasisConsistency}
-            disabled={oasisLogged || summary.attemptedCount < 3}
-          >
-            {oasisLogged ? (
-              <>
-                <CheckCircle2 size={16} />
-                Consistency logged (+2)
-              </>
-            ) : summary.attemptedCount < 3 ? (
-              <>
-                <Sprout size={16} />
-                Complete 3+ exercises for Jannah Tree (+2)
-              </>
-            ) : (
-              <>
-                <Sprout size={16} />
-                Log practice to Jannah Tree (+2)
-              </>
-            )}
-          </button>
+      {summary.attemptedCount > 0 ? (
+        <div className={styles.integrityNote} role="status" aria-live="polite" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {oasisLogged ? (
+            <>
+              <CheckCircle2 size={16} style={{ color: "var(--status-success)", flexShrink: 0 }} />
+              <span>Saved automatically to your Jannah Tree &amp; daily streak.</span>
+            </>
+          ) : (
+            <>
+              <Sprout size={16} style={{ color: "var(--accent-primary)", flexShrink: 0 }} />
+              <span>Each answered verse is automatically counted toward your Jannah Tree.</span>
+            </>
+          )}
         </div>
-      )}
+      ) : null}
 
       <div className={styles.footerActionsRow}>
         <button

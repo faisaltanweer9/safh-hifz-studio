@@ -72,7 +72,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     ayahOrHadith:
       "مَنْ قَالَ: سُبْحَانَ اللَّهِ الْعَظِيمِ وَبِحَمْدِهِ غُرِسَتْ لَهُ نَخْلَةٌ فِي الْجَنَّةِ",
     reflectionEn:
-      "Symbolic tall date palm encouraging patient steadiness cultivated day by day.",
+      "A tall date palm reminding us of patience built day by day.",
     accentHex: "#D4A853",
   },
   {
@@ -83,7 +83,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Reflective reading: Surah Ar-Rahman (55:68)",
     ayahOrHadith: "فِيهِمَا فَاكِهَةٌ وَنَخْلٌ وَرُمَّانٌ",
     reflectionEn:
-      "Symbolic orchard pomegranate inspired by Surah Ar-Rahman's botanical imagery.",
+      "An orchard pomegranate inspired by the gardens mentioned in Surah Ar-Rahman.",
     accentHex: "#E57373",
   },
   {
@@ -95,7 +95,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     ayahOrHadith:
       "يُوقَدُ مِن شَجَرَةٍ مُّبَارَكَةٍ زَيْتُونَةٍ لَّا شَرْقِيَّةٍ وَلَا غَرْبِيَّةٍ",
     reflectionEn:
-      "Balanced evergreen olive tree reflecting clarity built through steady revision.",
+      "An evergreen olive tree reflecting clear memory built through steady review.",
     accentHex: "#4ADE80",
   },
   {
@@ -106,7 +106,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Reflective reading: Surah An-Naba (78:31-32)",
     ayahOrHadith: "إِنَّ لِلْمُتَّقِينَ مَفَازًا • حَدَائِقَ وَأَعْنَابًا",
     reflectionEn:
-      "Arched trellis shade beside calm water reminding you to connect consecutive verses.",
+      "A shaded grapevine beside calm water, a reminder to link one verse to the next.",
     accentHex: "#C084FC",
   },
   {
@@ -117,7 +117,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Reflective reading: Surah Al-Waqi'ah (56:28)",
     ayahOrHadith: "فِي سِدْرٍ مَّخْضُودٍ",
     reflectionEn:
-      "Broad branching cedar inviting stillness and focused contemplation.",
+      "A wide-branching cedar tree inviting calm focus during memorisation.",
     accentHex: "#2DD4BF",
   },
   {
@@ -128,7 +128,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Reflective reading: Surah At-Tin (95:1)",
     ayahOrHadith: "وَالتِّينِ وَالزَّيْتُونِ",
     reflectionEn:
-      "Symbolic fig tree reminding learners of patient maturity across sustained cycles.",
+      "A fig tree reminding learners how steady daily effort matures over time.",
     accentHex: "#A78BFA",
   },
   {
@@ -139,7 +139,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Reflective reading: Surah Al-Waqi'ah (56:29)",
     ayahOrHadith: "وَطَلْحٍ مَّنضُودٍ",
     reflectionEn:
-      "Wide layered acacia boughs honoring a steady daily study rhythm.",
+      "Layered acacia branches honouring a calm and steady daily routine.",
     accentHex: "#FBBF24",
   },
   {
@@ -150,7 +150,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Reflective reading: Surah Al-Waqi'ah (56:28)",
     ayahOrHadith: "فِي سِدْرٍ مَّخْضُودٍ",
     reflectionEn:
-      "Smooth shaded branches reflecting gentler friction as familiarity deepens.",
+      "Smooth shaded branches reflecting how revision gets easier with familiarity.",
     accentHex: "#34D399",
   },
   {
@@ -161,7 +161,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Reflective reading: Surah Al-Waqi'ah (56:30)",
     ayahOrHadith: "وَظِلٍّ مَّمْدُودٍ",
     reflectionEn:
-      "Long cascading boughs symbolizing calm, unbroken consistency.",
+      "Tall spreading branches representing peaceful, unbroken consistency.",
     accentHex: "#10B981",
   },
   {
@@ -172,7 +172,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Reflective reading: Surah Al-Insan (76:5)",
     ayahOrHadith: "إِنَّ الْأَبْرَارَ يَشْرَبُونَ مِن كَأْسٍ كَانَ مِزَاجُهَا كَافُورًا",
     reflectionEn:
-      "Pale silver bark and cool white blossoms beside clear water.",
+      "Pale bark and cool white blossoms beside clear water.",
     accentHex: "#7DD3FC",
   },
   {
@@ -184,7 +184,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     ayahOrHadith:
       "وَيُسْقَوْنَ فِيهَا كَأْسًا كَانَ مِزَاجُهَا زَنجَبِيلًا • عَيْنًا فِيهَا تُسَمَّىٰ سَلْسَبِيلًا",
     reflectionEn:
-      "Warm coral-amber blossoms celebrating sustained recall effort.",
+      "Warm amber blossoms celebrating effort in reciting from memory.",
     accentHex: "#FB7185",
   },
   {
@@ -195,7 +195,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Reflective reading: Surah Al-Waqi'ah (56:89)",
     ayahOrHadith: "فَرَوْحٌ وَرَيْحَانٌ وَجَنَّتُ نَعِيمٍ",
     reflectionEn:
-      "Fragrant green foliage symbolizing calm steadiness of heart.",
+      "Fragrant green leaves symbolizing calm steadiness of heart.",
     accentHex: "#38BDF8",
   },
   {
@@ -206,7 +206,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     reference: "Reflective reading: Surah Ar-Rahman (55:48)",
     ayahOrHadith: "ذَوَاتَا أَفْنَانٍ",
     reflectionEn:
-      "Twin evergreens representing new memorisation paired with steady revision.",
+      "Twin evergreens representing learning new verses alongside steady review.",
     accentHex: "#22C55E",
   },
   {
@@ -218,7 +218,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     ayahOrHadith:
       "أَنَّ الْجَنَّةَ طَيِّبَةُ التُّرْبَةِ عَذْبَةُ الْمَاءِ • وَأَنَّ غِرَاسَهَا سُبْحَانَ اللَّهِ وَالْحَمْدُ لِلَّهِ وَلَا إِلَهَ إِلَّا اللَّهُ وَاللَّهُ أَكْبَرُ",
     reflectionEn:
-      "Warm golden palm fronds honoring mindful remembrance pauses.",
+      "Warm golden palm fronds honouring quiet moments of Dhikr.",
     accentHex: "#EAB308",
   },
   {
@@ -230,7 +230,7 @@ export const OASIS_SPECIES_CATALOG: OasisSpeciesInfo[] = [
     ayahOrHadith:
       "الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ طُوبَىٰ لَهُمْ وَحُسْنُ مَآبٍ",
     reflectionEn:
-      "Broad sunlit canopy marking each fifteen-species seasonal cycle.",
+      "A broad sunlit canopy celebrating each completed cycle of trees.",
     accentHex: "#F59E0B",
   },
 ];

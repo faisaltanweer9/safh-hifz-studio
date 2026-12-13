@@ -143,7 +143,7 @@ export default function ContextualExerciseCard({
         evidenceType: "discrimination" as ExerciseEvidenceType,
         verseKeys: [mutashabihat.verseKey, mutashabihat.similarVerseKey],
         questionId: mutashabihat.questionId,
-        title: "Mutashabihat Check (Optional)",
+        title: "Similar Verses Check (Optional)",
         prompt: mutashabihat.promptLabel,
         challenge: mutashabihat,
       };

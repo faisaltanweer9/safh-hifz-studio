@@ -1022,6 +1022,29 @@
 }
 
 /* Sacred Quran Canvas Area */
+.ayahReadingStage {
+  min-height: clamp(190px, 28vh, 250px);
+  max-height: clamp(230px, 34vh, 310px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding-right: 4px;
+}
+
+.ayahReadingStageInner {
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.ayahListBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .arabicCanvas {
   padding: 8px 4px;
   direction: rtl;
@@ -1696,6 +1719,21 @@
   gap: 10px;
 }
 
+.audioSectionTitle {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.audioSectionDivider {
+  height: 1px;
+  width: 100%;
+  background: var(--border-subtle);
+  margin: 2px 0;
+}
+
 .audioSettingRow {
   display: flex;
   align-items: center;
@@ -1900,6 +1938,11 @@
   .ayahEditorial {
     padding: 2px 0 10px;
     gap: 10px;
+  }
+
+  .ayahReadingStage {
+    min-height: 145px;
+    max-height: min(260px, 34vh);
   }
 
   .arabicCanvas {

@@ -104,7 +104,7 @@ export default function ResumeLearning({
             onClick={() => setPickerOpen((prev) => !prev)}
             className={s.secondaryBtn}
           >
-            <span>{pickerOpen ? "Hide Surah picker" : "Choose another portion"}</span>
+            <span>{pickerOpen ? "Hide Surah list" : "Pick another Surah"}</span>
           </button>
         </div>
 
@@ -185,8 +185,7 @@ export default function ResumeLearning({
               Revise {dueReviewsCount} memorised {dueReviewsCount === 1 ? "ayah" : "ayahs"}
             </h2>
             <p className={s.mutedCopy}>
-              Keep earlier passages steady first, or jump straight to memorising or reading whenever
-              you prefer.
+              Review due verses first to keep them fresh, or keep memorising below.
             </p>
           </div>
 
@@ -230,7 +229,7 @@ export default function ResumeLearning({
         <div className={s.sectionHeader}>
           <span className={s.sectionEyebrow}>Next For You</span>
           <span className={s.mutedCopy} style={{ fontSize: "0.78rem" }}>
-            {masteredCount} {masteredCount === 1 ? "ayah" : "ayahs"} retained
+            {masteredCount} {masteredCount === 1 ? "verse" : "verses"} memorised
           </span>
         </div>
 
@@ -240,7 +239,7 @@ export default function ResumeLearning({
               {surahName} · Ayah {targetChapterId}:{targetVerse}
             </h2>
             <p className={s.mutedCopy}>
-              Continue calmly from your last studied verse — listen, repeat, or just read.
+              Pick up right where you left off — listen, repeat, or just read.
             </p>
           </div>
 
@@ -264,7 +263,7 @@ export default function ResumeLearning({
             onClick={() => setPickerOpen((prev) => !prev)}
             className={s.secondaryBtn}
           >
-            <span>{pickerOpen ? "Hide Surah picker" : "Choose another portion"}</span>
+            <span>{pickerOpen ? "Hide Surah list" : "Pick another Surah"}</span>
           </button>
         </div>
 
@@ -307,8 +306,7 @@ export default function ResumeLearning({
         Begin from {selectedMeta.nameSimple}, Ayah 1
       </h2>
       <p className={s.mutedCopy}>
-        Start right away with authentic recitation and translation — listen, repeat, or read without
-        any setup questionnaire.
+        Listen, repeat, or read any Surah right away — no setup needed.
       </p>
 
       <div className={s.controlRow}>

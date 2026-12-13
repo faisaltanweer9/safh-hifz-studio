@@ -391,7 +391,7 @@ export function applyRewardEvent(
 export function recordAyahEngagement(
   inputState: OasisStateV3,
   verseKey: string,
-  kind: "hifz" | "wbw" | "revision" = "hifz",
+  kind: "hifz" | "wbw" | "revision" | "exam" = "hifz",
   now = new Date(),
 ): RewardApplicationResult {
   const rolled = rolloverIfNewDay(inputState, now);
@@ -445,9 +445,11 @@ export function recordAyahEngagement(
   const summaryLabel =
     kind === "revision"
       ? `Recalled ayah ${cleanedKey}`
-      : kind === "wbw"
-        ? `Word-by-word practice (${cleanedKey})`
-        : `Studied ayah ${cleanedKey}`;
+      : kind === "exam"
+        ? `Practiced ayah ${cleanedKey}`
+        : kind === "wbw"
+          ? `Word-by-word practice (${cleanedKey})`
+          : `Studied ayah ${cleanedKey}`;
 
   return applyRewardEvent(
     updatedState,

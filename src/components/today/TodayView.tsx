@@ -141,52 +141,43 @@ export default function TodayView({
                 </div>
               ) : null}
             </>
-          ) : (
-            <section className={s.sectionPanel} aria-label="Explore Quran workspaces">
-              <div className={s.sectionHeader}>
-                <span className={s.sectionEyebrow}>Go Deeper Anytime</span>
-              </div>
-              <div className={s.controlRow}>
-                <Link href="/revision" className={s.secondaryBtn}>
-                  <span>Revise memorised Quran</span>
-                </Link>
-                <Link href="/exam" className={s.secondaryBtn}>
-                  <span>Practice</span>
-                </Link>
-                {onToggleDailyPlanOptIn ? (
-                  <button
-                    type="button"
-                    onClick={() => onToggleDailyPlanOptIn(true)}
-                    className={s.secondaryBtn}
-                  >
-                    <span>Optional daily routine</span>
-                  </button>
-                ) : null}
-              </div>
-            </section>
-          )}
+          ) : null}
 
-          <section className={s.sectionPanel} aria-label="Compact personal progress summary">
+          <section className={s.sectionPanel} aria-label="Revision and practice actions">
             <div className={s.sectionHeader}>
-              <span className={s.sectionEyebrow}>Personal Progress</span>
+              <span className={s.sectionEyebrow}>Revision &amp; Practice</span>
               <Link href="/progress" className={s.secondaryBtn}>
                 <span>Full Progress</span>
                 <ArrowRight size={14} />
               </Link>
             </div>
-            <div className={s.metricRow3}>
-              <div className={s.metricMini}>
-                <span className={s.metricValue}>{coverage.dueForRevision}</span>
-                <span className={s.metricLabel}>Due Review</span>
-              </div>
-              <div className={s.metricMini}>
-                <span className={s.metricValue}>{coverage.retained}</span>
-                <span className={s.metricLabel}>Retained</span>
-              </div>
-              <div className={s.metricMini}>
-                <span className={s.metricValue}>{oasisState.today.drops}/10</span>
-                <span className={s.metricLabel}>Tree Drops</span>
-              </div>
+            <p className={s.mutedCopy}>
+              {coverage.dueForRevision > 0
+                ? `${coverage.dueForRevision} ${
+                    coverage.dueForRevision === 1 ? "verse is" : "verses are"
+                  } ready to review today, or try a quick recall quiz.`
+                : "All caught up on scheduled reviews. Try a quick recall quiz or pick any Surah."}
+            </p>
+            <div className={s.controlRow}>
+              <Link href="/revision" className={coverage.dueForRevision > 0 ? s.primaryBtn : s.secondaryBtn}>
+                <span>
+                  {coverage.dueForRevision > 0
+                    ? `Start Review (${coverage.dueForRevision})`
+                    : "Review Quran"}
+                </span>
+              </Link>
+              <Link href="/exam" className={s.secondaryBtn}>
+                <span>Quick Quiz</span>
+              </Link>
+              {!dailyPlanOptIn && onToggleDailyPlanOptIn ? (
+                <button
+                  type="button"
+                  onClick={() => onToggleDailyPlanOptIn(true)}
+                  className={s.secondaryBtn}
+                >
+                  <span>Turn on daily checklist</span>
+                </button>
+              ) : null}
             </div>
           </section>
         </div>

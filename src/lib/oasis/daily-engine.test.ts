@@ -128,6 +128,13 @@ describe("Jannah Oasis: Volume 04 Unified Activity Engine & Freezes", () => {
     state = dupRev.state;
     expect(dupRev.awardedDrops).toBe(0);
 
+    const dupExam = recordAyahEngagement(state, "67:1", "exam", DAY_1);
+    state = dupExam.state;
+    expect(dupExam.awardedDrops).toBe(0);
+
+    const freshExam = recordAyahEngagement(state, "67:4", "exam", DAY_1);
+    expect(freshExam.awardedDrops).toBe(1);
+
     const dupListen = recordListeningProgress(
       state,
       { verseKey: "67:1", deltaSeconds: 2, ayahCompleted: true },

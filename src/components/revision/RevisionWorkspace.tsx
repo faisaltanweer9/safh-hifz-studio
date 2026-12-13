@@ -144,8 +144,10 @@ interface ActiveShuffledTestSession {
   voiceResult: VoiceMatchResult | null;
   submitted: boolean;
   lastOutcome: "correct" | "incorrect" | null;
+  lastWasRecognition: boolean;
   lastDetail: string;
   clearedKeys: string[];
+  reinforcedKeys: string[];
   rescheduledKeys: string[];
   completed: boolean;
   rewardDispatched: boolean;
@@ -628,8 +630,10 @@ export default function RevisionWorkspace({
         voiceResult: null,
         submitted: false,
         lastOutcome: null,
+        lastWasRecognition: false,
         lastDetail: "",
         clearedKeys: [],
+        reinforcedKeys: [],
         rescheduledKeys: [],
         completed: false,
         rewardDispatched: false,
@@ -655,31 +659,46 @@ export default function RevisionWorkspace({
     });
 
     const isCorrect = evaluated.outcome === "correct";
-    const assisted =
-      currentQ.exerciseType !== "recite-memory" ||
-      shuffleSession.showHint ||
-      shuffleSession.voiceShowTarget;
+    const isIndependentRecallQuestion =
+      currentQ.exerciseType === "recite-memory" &&
+      !shuffleSession.showHint &&
+      !shuffleSession.voiceShowTarget;
     const primaryKey = currentQ.verseKeys[0];
 
+    // Section 08 & 10 Honesty: Recognition drills reinforce practice without fabricating
+    // SM-2 independent recall mastery; only explicit unassisted recall advances review dueAt.
     if (primaryKey) {
-      onRateVerse(primaryKey, isCorrect ? "good" : "again", {
-        assisted: isCorrect ? assisted : true,
-        recallLevel: currentQ.exerciseType === "recite-memory" ? "blindfold" : "first-words",
-      });
+      if (isCorrect && isIndependentRecallQuestion) {
+        onRateVerse(primaryKey, "good", {
+          assisted: false,
+          recallLevel: "blindfold",
+        });
+      } else if (!isCorrect) {
+        onRateVerse(primaryKey, "again", {
+          assisted: true,
+          recallLevel: currentQ.exerciseType === "recite-memory" ? "blindfold" : "first-words",
+        });
+      }
     }
 
     stopAudio();
     const nextCleared =
-      isCorrect && primaryKey && !shuffleSession.clearedKeys.includes(primaryKey)
+      isCorrect && isIndependentRecallQuestion && primaryKey && !shuffleSession.clearedKeys.includes(primaryKey)
         ? [...shuffleSession.clearedKeys, primaryKey]
         : shuffleSession.clearedKeys;
+    const nextReinforced =
+      isCorrect && !isIndependentRecallQuestion && primaryKey && !shuffleSession.reinforcedKeys.includes(primaryKey)
+        ? [...shuffleSession.reinforcedKeys, primaryKey]
+        : shuffleSession.reinforcedKeys;
     const nextRescheduled =
       !isCorrect && primaryKey && !shuffleSession.rescheduledKeys.includes(primaryKey)
         ? [...shuffleSession.rescheduledKeys, primaryKey]
         : shuffleSession.rescheduledKeys;
 
     const isLast = shuffleSession.cursor + 1 >= shuffleSession.questions.length;
-    const allCovered = Array.from(new Set([...nextCleared, ...nextRescheduled]));
+    const allCovered = Array.from(
+      new Set([...nextCleared, ...nextReinforced, ...nextRescheduled]),
+    );
     const qualifiesForBatch = isLast && allCovered.length >= 1 && !shuffleSession.rewardDispatched;
     if (qualifiesForBatch) {
       onCompleteRevisionBatch(
@@ -694,9 +713,11 @@ export default function RevisionWorkspace({
       ...shuffleSession,
       submitted: true,
       lastOutcome: evaluated.outcome === "correct" ? "correct" : "incorrect",
+      lastWasRecognition: !isIndependentRecallQuestion,
       lastDetail: evaluated.detail,
       voiceResult: evaluated.voiceResult,
       clearedKeys: nextCleared,
+      reinforcedKeys: nextReinforced,
       rescheduledKeys: nextRescheduled,
       rewardDispatched: shuffleSession.rewardDispatched || qualifiesForBatch,
     });
@@ -720,6 +741,7 @@ export default function RevisionWorkspace({
       voiceResult: null,
       submitted: false,
       lastOutcome: null,
+      lastWasRecognition: false,
       lastDetail: "",
     });
   };
@@ -930,9 +952,14 @@ export default function RevisionWorkspace({
 
             <div className={r.summaryStrip}>
               <div className={r.metricTile}>
-                <span className={r.metricLabel}>Cleared from Due</span>
+                <span className={r.metricLabel}>Recalled &amp; Advanced</span>
                 <strong className={r.metricValue}>{shuffleSession.clearedKeys.length}</strong>
-                <span className={r.metricHint}>Advanced to next interval</span>
+                <span className={r.metricHint}>Unassisted recall verified</span>
+              </div>
+              <div className={r.metricTile}>
+                <span className={r.metricLabel}>Practice Checks Passed</span>
+                <strong className={r.metricValue}>{shuffleSession.reinforcedKeys.length}</strong>
+                <span className={r.metricHint}>Recognition / tile checks</span>
               </div>
               <div className={r.metricTile}>
                 <span className={r.metricLabel}>Scheduled for Practice</span>
@@ -1056,7 +1083,9 @@ export default function RevisionWorkspace({
               <div className={r.cueBox}>
                 <strong>
                   {shuffleSession.lastOutcome === "correct"
-                    ? "Passed · Cleared from today's queue"
+                    ? shuffleSession.lastWasRecognition
+                      ? "Practice check passed · Does not replace independent recall"
+                      : "Recalled cleanly · Scheduled next review interval"
                     : "Scheduled for next practice"}
                 </strong>{" "}
                 {shuffleSession.lastDetail}

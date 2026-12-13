@@ -171,30 +171,29 @@ export default function GrowthJourneyPanel({
           <span className={styles.detailEyebrow}>Completed Trees</span>
           <span className={styles.journeyMetricValue}>{totalTrees}</span>
           <span className={styles.detailNote}>
-            {legacyCount > 0 ? `Includes ${legacyCount} from earlier grove` : "One day, one tree"}
+            {legacyCount > 0 ? `Includes ${legacyCount} saved earlier` : "One day, one tree"}
           </span>
         </div>
 
         <div className={styles.journeyMetric}>
-          <span className={styles.detailEyebrow}>Streak Freezes</span>
+          <span className={styles.detailEyebrow}>Rest Days Left</span>
           <span className={styles.journeyMetricValue}>
             {state.activityStreak.freezesRemaining} left
           </span>
           <span className={styles.detailNote}>
-            {frozenDates.size} protected {frozenDates.size === 1 ? "day" : "days"} used
+            {frozenDates.size} missed {frozenDates.size === 1 ? "day" : "days"} protected
           </span>
         </div>
       </section>
 
-      <section className={styles.treeInspector} aria-label="35-day consistency calendar">
+      <section className={styles.treeInspector} aria-label="35-day activity calendar">
         <div className={styles.treeInspectorTop}>
           <div>
-            <h2 className={styles.detailValue}>Growth Calendar · {calendar.monthRangeLabel}</h2>
+            <h2 className={styles.detailValue}>Activity Calendar · {calendar.monthRangeLabel}</h2>
             <p className={styles.detailNote}>
-              Tracks completed daily trees, active study/remembrance days, and protected streak
-              freeze days.
+              Shows days you finished a tree, days you practised Quran or Dhikr, and saved rest days.
               {legacyCount > 0
-                ? " Earlier grove trees are preserved without inventing past calendar dates."
+                ? " Earlier trees are kept safely without guessing past dates."
                 : ""}
             </p>
           </div>
@@ -261,25 +260,24 @@ export default function GrowthJourneyPanel({
           </span>
           <span className={styles.legendItem}>
             <span className={`${styles.legendSwatch} ${styles.calendarCellActive}`} />
-            Active Day
+            Practised Quran or Dhikr
           </span>
           <span className={styles.legendItem}>
             <span className={`${styles.legendSwatch} ${styles.calendarCellFrozen}`} />
-            Streak Freeze Used
+            Rest Day Used
           </span>
         </div>
       </section>
 
       <details className={styles.disclosureBox}>
         <summary className={styles.disclosureSummary}>
-          <span>How Daily Growth Stages Work</span>
-          <span className={styles.detailNote}>Seed to Fully Grown (0–10)</span>
+          <span>How Daily Tree Growth Works</span>
+          <span className={styles.detailNote}>Seed to Full Tree (0–10)</span>
         </summary>
         <div className={styles.disclosureBody}>
           <p className={styles.detailNote}>
-            Each calendar day begins with one seed assigned a single botanical species. As you reach
-            up to 10 drops through Quran study, revision, listening, or Dhikr, it unfolds cleanly
-            across ten growth stages without changing species.
+            Each day starts with a new seed. Earning up to 10 drops through Quran reading,
+            listening, memorising, reviewing, or Dhikr helps your tree grow step by step.
           </p>
           <div className={styles.chapterGrid}>
             {GROWTH_CHAPTERS.map((chapter) => (
@@ -300,10 +298,10 @@ export default function GrowthJourneyPanel({
       <section className={styles.treeInspector} aria-label="Shareable milestone card">
         <div className={styles.treeInspectorTop}>
           <div>
-            <h2 className={styles.detailValue}>Shareable Milestone Card</h2>
+            <h2 className={styles.detailValue}>Save or Share Progress Card</h2>
             <p className={styles.detailNote}>
-              Save or preview an image of your consistency milestone. Private intentions stay on
-              this device and are never included.
+              Save an image of your tree and Quran progress. Personal intentions stay on this device
+              and are never included.
             </p>
           </div>
         </div>

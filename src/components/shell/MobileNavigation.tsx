@@ -31,6 +31,7 @@ interface MobileNavigationProps {
   account: AccountPanelState;
   onSyncProgress: () => void;
   onRefreshSession: () => void;
+  onSignOut?: () => void;
 }
 
 const FOCUSABLE_SELECTOR =
@@ -47,6 +48,7 @@ export default function MobileNavigation({
   account,
   onSyncProgress,
   onRefreshSession,
+  onSignOut,
 }: MobileNavigationProps) {
   const drawerPanelRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -288,6 +290,7 @@ export default function MobileNavigation({
                   account={account}
                   onSyncProgress={onSyncProgress}
                   onRefreshSession={onRefreshSession}
+                  onSignOut={onSignOut}
                   onNavigate={onCloseDrawer}
                 />
               </div>

@@ -9,10 +9,12 @@ import useSWR from "swr";
 import { starterConfig } from "../../starter.config";
 import AppShell from "@/components/shell/AppShell";
 import AdminFeedbackView from "@/components/admin/AdminFeedbackView";
+import AuthAccessView from "@/components/auth/AuthAccessView";
 import BetaIntroView from "@/components/beta/BetaIntroView";
 import CirclesWorkspace from "@/components/circles/CirclesWorkspace";
 import FeedbackThanksView from "@/components/feedback/FeedbackThanksView";
 import FeedbackView from "@/components/feedback/FeedbackView";
+import PublicResearchSummaryView from "@/components/feedback/PublicResearchSummaryView";
 import ResearchSurveyView from "@/components/feedback/ResearchSurveyView";
 import PersonalProgressView from "@/components/progress/PersonalProgressView";
 import RevisionWorkspace, { type RevisionTab } from "@/components/revision/RevisionWorkspace";
@@ -118,6 +120,20 @@ import {
   type StarterRoute,
 } from "@/lib/page-model";
 import type { BootstrapPayload, ReaderPayload, SearchItem } from "@/lib/types";
+import {
+  BACKUP_SCHEMA_VERSION,
+  collectLocalBackupEntries,
+  computePerformanceFromEntries,
+  emitBackupRestoredEvent,
+  hasMeaningfulBackupData,
+  mergeBackupEntries,
+  parseSelectedPortionFallback,
+  restoreBackupEntriesToStorage,
+  SAFH_LOCAL_STATE_CHANGED_EVENT,
+  type AccountBackupPerformance,
+  type AccountBackupSnapshot,
+  type BackupPersistenceMode,
+} from "@/lib/account-backup";
 
 import styles from "./starter-shell.module.css";
 
@@ -193,6 +209,7 @@ const getRouteFromPathname = (pathname: string): StarterRoute => {
   if (pathname.startsWith("/oasis")) return "oasis";
   if (pathname.startsWith("/circles")) return "circles";
   if (pathname.startsWith("/beta")) return "beta";
+  if (pathname.startsWith("/research")) return "research";
   if (pathname.startsWith("/feedback/research")) return "feedback-research";
   if (pathname.startsWith("/feedback/thanks")) return "feedback-thanks";
   if (pathname.startsWith("/feedback")) return "feedback";
@@ -203,6 +220,7 @@ const getRouteFromPathname = (pathname: string): StarterRoute => {
   if (pathname.startsWith("/goals")) return "goals";
   if (pathname.startsWith("/reflect")) return "reflect";
   if (pathname.startsWith("/settings")) return "settings";
+  if (pathname.startsWith("/signin")) return "signin";
   return "today";
 };
 
@@ -257,7 +275,7 @@ export default function StarterShell() {
   const actorKey =
     data?.isLoggedIn && data.accountIsolationKey ? data.accountIsolationKey : "guest";
 
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState<"dark" | "light">("light");
   const [scriptVariant, setScriptVariant] = useState<ScriptVariant>("uthmani");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [activeHifzChapterId, setActiveHifzChapterId] = useState(
@@ -307,9 +325,47 @@ export default function StarterShell() {
   const [oasisState, setOasisState] = useState<OasisStateV3>(() =>
     createFreshDailyState(SSR_ANCHOR_DATE),
   );
+  const pushNotice = useCallback(
+    (message: string, type: ToastType = "success", sticky = false) => {
+      setNotice({ message, type });
+      if (sticky) return;
+      window.setTimeout(() => {
+        setNotice((current) =>
+          current?.message === message && current.type === type ? null : current,
+        );
+      }, 6000);
+    },
+    [],
+  );
+
+  const [cloudSyncState, setCloudSyncState] = useState<{
+    status: "idle" | "restoring" | "syncing" | "synced" | "error" | "unavailable";
+    lastSyncedAt: string | null;
+    lastRestoredAt: string | null;
+    persistenceMode: BackupPersistenceMode | null;
+    errorMessage: string | null;
+    cloudPerformance: AccountBackupPerformance | null;
+  }>({
+    status: "idle",
+    lastSyncedAt: null,
+    lastRestoredAt: null,
+    persistenceMode: null,
+    errorMessage: null,
+    cloudPerformance: null,
+  });
+  const cloudReadyForActorRef = useRef<string | null>(null);
+  const autoSyncTimerRef = useRef<number | null>(null);
+  const lastQfUserSyncAtRef = useRef<number>(0);
+  const suppressNextAutoSyncRef = useRef<boolean>(false);
   const lastSyncedCircleSigRef = useRef<Map<string, string>>(new Map());
   const [circleSyncRetryTick, setCircleSyncRetryTick] = useState(0);
-  const [waterPulseKey, setWaterPulseKey] = useState(0);
+  const [waterPulse, setWaterPulse] = useState<{ key: number; growMorph: boolean }>({
+    key: 0,
+    growMorph: true,
+  });
+  const triggerWaterPulse = useCallback((growMorph = true) => {
+    setWaterPulse((prev) => ({ key: prev.key + 1, growMorph }));
+  }, []);
   const [streakDays, setStreakDays] = useState(0);
   const [activityLog, setActivityLog] = useState<Record<string, number>>({});
   const [selectedCircleId, setSelectedCircleId] = useState<string | null>(null);
@@ -449,26 +505,6 @@ export default function StarterShell() {
         });
       }
 
-      const actorSessions = loadActorGuidedSessionsMap(actorKey, localStorage);
-      const activeEntry = Object.values(actorSessions)
-        .filter((item) => item && item.guidedRunning && !item.guidedCompleted)
-        .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0];
-      if (activeEntry && activeEntry.chapterId >= 1 && activeEntry.chapterId <= 114) {
-        const chMeta = QURAN_SURAH_META[activeEntry.chapterId - 1];
-        const stageMeta =
-          GUIDED_STAGES[getGuidedStageIndex(normalizeGuidedStageId(activeEntry.stageId))] ??
-          GUIDED_STAGES[0];
-        setUnfinishedSession({
-          chapterId: activeEntry.chapterId,
-          chapterName: chMeta?.nameSimple ?? `Surah ${activeEntry.chapterId}`,
-          rangeStart: Math.max(1, activeEntry.rangeStart ?? 1),
-          rangeEnd: Math.max(Math.max(1, activeEntry.rangeStart ?? 1), activeEntry.rangeEnd ?? 3),
-          stageLabel: stageMeta.label,
-        });
-      } else {
-        setUnfinishedSession(null);
-      }
-
       const savedPlanOptIn = localStorage.getItem("safh_daily_plan_optin_v1");
       setDailyPlanOptIn(savedPlanOptIn === "true");
 
@@ -525,9 +561,7 @@ export default function StarterShell() {
       }
 
       const searchParams = new URLSearchParams(window.location.search);
-      if (window.location.pathname === "/oasis" && searchParams.get("tab") === "analytics") {
-        router.replace("/progress#quran-coverage");
-      } else if (window.location.pathname === "/oasis") {
+      if (window.location.pathname === "/oasis") {
         const oasisTab = searchParams.get("tab");
         const isExample = searchParams.get("preview") === "example";
         setOasisPreviewExample(isExample);
@@ -563,11 +597,9 @@ export default function StarterShell() {
           if (deepVerse >= 1) {
             setResumeTargetVerse(deepVerse);
           }
-          if (window.location.pathname === "/") {
-            router.replace(`/hifz${window.location.search}`);
-          }
         }
       }
+
       const urlInvite = searchParams.get("invite")?.trim();
       const urlCircleId = searchParams.get("circle")?.trim();
       const urlRoomId = searchParams.get("room")?.trim();
@@ -582,6 +614,55 @@ export default function StarterShell() {
       // Ignore storage parsing errors
     }
   }, []);
+
+  useEffect(() => {
+    try {
+      const actorSessions = loadActorGuidedSessionsMap(actorKey, localStorage);
+      const activeEntry = Object.values(actorSessions)
+        .filter((item) => item && item.guidedRunning && !item.guidedCompleted)
+        .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0];
+      if (activeEntry && activeEntry.chapterId >= 1 && activeEntry.chapterId <= 114) {
+        const chMeta = QURAN_SURAH_META[activeEntry.chapterId - 1];
+        const stageMeta =
+          GUIDED_STAGES[getGuidedStageIndex(normalizeGuidedStageId(activeEntry.stageId))] ??
+          GUIDED_STAGES[0];
+        setUnfinishedSession({
+          chapterId: activeEntry.chapterId,
+          chapterName: chMeta?.nameSimple ?? `Surah ${activeEntry.chapterId}`,
+          rangeStart: Math.max(1, activeEntry.rangeStart ?? 1),
+          rangeEnd: Math.max(Math.max(1, activeEntry.rangeStart ?? 1), activeEntry.rangeEnd ?? 3),
+          stageLabel: stageMeta.label,
+        });
+      } else {
+        setUnfinishedSession(null);
+      }
+    } catch {
+      // Ignore storage parsing errors
+    }
+  }, [actorKey]);
+
+  useEffect(() => {
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      if (window.location.pathname === "/oasis" && searchParams.get("tab") === "analytics") {
+        router.replace("/progress#quran-coverage");
+      } else if (window.location.pathname === "/" || window.location.pathname === "/hifz") {
+        const deepChapter = Number(searchParams.get("chapter") ?? searchParams.get("surah"));
+        const deepJuz = Number(searchParams.get("juz"));
+        const viewParam = searchParams.get("view");
+        if (
+          ((deepChapter >= 1 && deepChapter <= 114) ||
+            viewParam === "hifz" ||
+            (deepJuz >= 1 && deepJuz <= 30)) &&
+          window.location.pathname === "/"
+        ) {
+          router.replace(`/hifz${window.location.search}`);
+        }
+      }
+    } catch {
+      // Ignore URL parsing errors
+    }
+  }, [router]);
 
   useEffect(() => {
     const syncScriptPref = () => setScriptVariant(readStoredScriptVariant());
@@ -820,54 +901,485 @@ export default function StarterShell() {
     }
   }, [route, actorKey, activeHifzChapterId]);
 
-  // Isolate user-scoped progress cleanly on account switches OR sign-out from a signed-in account
+  const applyRestoredBackupToReactState = useCallback(
+    (entries: Record<string, string>, targetActor: string) => {
+      if (typeof window === "undefined") return;
+      suppressNextAutoSyncRef.current = true;
+      restoreBackupEntriesToStorage(entries, localStorage, targetActor);
+
+      const savedTheme = entries.safh_theme_v1;
+      if (savedTheme === "light" || savedTheme === "dark") {
+        setTheme(savedTheme);
+        document.documentElement.setAttribute("data-theme", savedTheme);
+      }
+
+      setScriptVariant(readStoredScriptVariant());
+
+      if (entries.safh_hifz_reviews_v1) {
+        try {
+          setReviews(JSON.parse(entries.safh_hifz_reviews_v1) as Record<string, VerseReviewRecord>);
+        } catch {
+          // Ignore malformed reviews
+        }
+      }
+
+      setOasisState(loadOrMigrateOasisState(new Date()));
+
+      const restoredStreak = Number(entries.safh_streak_v1 ?? "0");
+      if (Number.isFinite(restoredStreak)) {
+        setStreakDays(Math.max(0, Math.floor(restoredStreak)));
+      }
+
+      if (entries.safh_activity_log_v1) {
+        try {
+          setActivityLog(JSON.parse(entries.safh_activity_log_v1) as Record<string, number>);
+        } catch {
+          // Ignore
+        }
+      }
+
+      let restoredLastChapter = 0;
+      if (entries.safh_last_studied_v1) {
+        try {
+          const parsedLast = JSON.parse(entries.safh_last_studied_v1) as {
+            chapterId?: number;
+            nameSimple?: string;
+            verseNumber?: number;
+          };
+          if (parsedLast.chapterId && parsedLast.verseNumber) {
+            restoredLastChapter = parsedLast.chapterId;
+            setLastStudied({
+              chapterId: parsedLast.chapterId,
+              nameSimple:
+                parsedLast.nameSimple ??
+                QURAN_SURAH_META[parsedLast.chapterId - 1]?.nameSimple ??
+                `Surah ${parsedLast.chapterId}`,
+              verseNumber: parsedLast.verseNumber,
+            });
+            setResumeTargetVerse(parsedLast.verseNumber);
+          }
+        } catch {
+          // Ignore
+        }
+      }
+
+      if (entries.safh_selected_portion_v1) {
+        const portion = parseSelectedPortionFallback(
+          entries.safh_selected_portion_v1,
+          restoredLastChapter || 1,
+        );
+        setSelectedPortion(portion);
+        setActiveHifzChapterId(portion.chapterId);
+      } else if (restoredLastChapter >= 1) {
+        setSelectedPortion(buildPortionFromSurah(restoredLastChapter));
+        setActiveHifzChapterId(restoredLastChapter);
+      }
+
+      if (entries.safh_daily_verse_activity_v1) {
+        try {
+          const parsedDva = JSON.parse(entries.safh_daily_verse_activity_v1) as DailyVerseActivityState;
+          if (parsedDva && typeof parsedDva.date === "string") {
+            setDailyVerseActivity({
+              date: parsedDva.date,
+              studiedKeys: Array.isArray(parsedDva.studiedKeys) ? parsedDva.studiedKeys : [],
+              revisedKeys: Array.isArray(parsedDva.revisedKeys) ? parsedDva.revisedKeys : [],
+              examKeys: Array.isArray(parsedDva.examKeys) ? parsedDva.examKeys : [],
+            });
+          }
+        } catch {
+          // Ignore
+        }
+      }
+
+      if (entries.safh_exercise_attempts_v1) {
+        try {
+          const parsedAtt = JSON.parse(entries.safh_exercise_attempts_v1) as ExerciseAttemptRecord[];
+          if (Array.isArray(parsedAtt)) setExerciseAttempts(parsedAtt);
+        } catch {
+          // Ignore
+        }
+      }
+
+      if (entries.safh_targeted_practice_v1) {
+        try {
+          const parsedTgt = JSON.parse(entries.safh_targeted_practice_v1) as TargetedPracticeTask[];
+          if (Array.isArray(parsedTgt)) setTargetedTasks(parsedTgt);
+        } catch {
+          // Ignore
+        }
+      }
+
+      setMemorisationInventory(loadMemorisationInventory());
+      setDailyPlanOptIn(entries.safh_daily_plan_optin_v1 === "true");
+
+      if (entries.safh_daily_plan_v1) {
+        try {
+          const parsedPlan = JSON.parse(entries.safh_daily_plan_v1) as DailyPlanState;
+          if (parsedPlan && typeof parsedPlan.date === "string") {
+            setDailyPlan(parsedPlan);
+          }
+        } catch {
+          // Ignore
+        }
+      }
+
+      if (entries.safh_circle_participant_v1) {
+        setParticipantName(entries.safh_circle_participant_v1);
+      }
+
+      emitBackupRestoredEvent();
+    },
+    [],
+  );
+
+  const uploadAccountBackup = useCallback(
+    async (opts?: {
+      keepalive?: boolean;
+      overrideEntries?: Record<string, string>;
+      targetActorKey?: string;
+    }): Promise<boolean> => {
+      if (typeof window === "undefined") return false;
+      const targetActor = opts?.targetActorKey ?? actorKey;
+      if (!targetActor || targetActor === "guest") return false;
+
+      const entries =
+        opts?.overrideEntries ?? collectLocalBackupEntries(localStorage, targetActor);
+      const performance = computePerformanceFromEntries(entries);
+      const updatedAt = new Date().toISOString();
+
+      setCloudSyncState((prev) => ({
+        ...prev,
+        status: "syncing",
+        errorMessage: null,
+        cloudPerformance: performance,
+      }));
+
+      try {
+        const res = await fetch("/api/account-backup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          keepalive: Boolean(opts?.keepalive),
+          body: JSON.stringify({
+            schemaVersion: BACKUP_SCHEMA_VERSION,
+            updatedAt,
+            performance,
+            data: entries,
+          }),
+        });
+        const payload = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          updatedAt?: string;
+          performance?: AccountBackupPerformance;
+          persistenceMode?: BackupPersistenceMode;
+          persistenceReady?: boolean;
+          error?: string;
+        };
+
+        if (res.status === 503 || payload.persistenceReady === false) {
+          setCloudSyncState((prev) => ({
+            ...prev,
+            status: "unavailable",
+            persistenceMode: payload.persistenceMode ?? "unavailable",
+            errorMessage: payload.error ?? "Cloud backup storage unavailable.",
+          }));
+          return false;
+        }
+
+        if (!res.ok || !payload.ok) {
+          setCloudSyncState((prev) => ({
+            ...prev,
+            status: "error",
+            errorMessage: payload.error ?? "Backup sync failed.",
+          }));
+          return false;
+        }
+
+        setCloudSyncState((prev) => ({
+          ...prev,
+          status: "synced",
+          lastSyncedAt: payload.updatedAt ?? updatedAt,
+          persistenceMode: payload.persistenceMode ?? prev.persistenceMode,
+          errorMessage: null,
+          cloudPerformance: payload.performance ?? performance,
+        }));
+        return true;
+      } catch {
+        setCloudSyncState((prev) => ({
+          ...prev,
+          status: "error",
+          errorMessage: "Could not reach cloud backup server.",
+        }));
+        return false;
+      }
+    },
+    [actorKey],
+  );
+
+  // Isolate user-scoped progress on account switches/sign-out AND auto-restore + merge on sign-in
   useEffect(() => {
     if (typeof window === "undefined" || isLoading) return;
     const nextOwner = data?.isLoggedIn && data.accountIsolationKey ? data.accountIsolationKey : "guest";
-    try {
-      const prevOwner = localStorage.getItem(STORAGE_KEYS.accountOwner);
-      const switchingAwayFromSignedInUser = Boolean(
-        prevOwner && prevOwner !== "guest" && prevOwner !== nextOwner,
-      );
-      if (switchingAwayFromSignedInUser) {
-        lastSyncedCircleSigRef.current.clear();
-        localStorage.removeItem(STORAGE_KEYS.reviews);
-        localStorage.removeItem(STORAGE_KEYS.lastStudied);
-        localStorage.removeItem(STORAGE_KEYS.lastViewed);
-        localStorage.removeItem(STORAGE_KEYS.selectedPortion);
-        localStorage.removeItem(STORAGE_KEYS.dailyVerseActivity);
-        localStorage.removeItem(STORAGE_KEYS.exerciseAttempts);
-        localStorage.removeItem(STORAGE_KEYS.activityLog);
-        localStorage.removeItem(STORAGE_KEYS.streak);
-        localStorage.removeItem(STORAGE_KEYS.streakDate);
-        localStorage.removeItem(DAILY_PLAN_STORAGE_KEY);
-        localStorage.removeItem(MEMORISATION_INVENTORY_KEY);
-        localStorage.removeItem("safh_targeted_practice_v1");
-        localStorage.removeItem("safh_guided_session_v1");
-        localStorage.removeItem(GUIDED_SESSIONS_V2_KEY);
-        localStorage.removeItem("safh_oasis_state_v3");
-        localStorage.removeItem("safh_oasis_state_v2");
-        setReviews({});
-        setActivityLog({});
-        setStreakDays(0);
-        setLastStudied(null);
-        setUnfinishedSession(null);
-        setExerciseAttempts([]);
-        setTargetedTasks([]);
-        setMemorisationInventory(createEmptyInventoryState(new Date()));
-        setOasisState(createFreshDailyState(new Date()));
-        setDailyVerseActivity({
-          date: getLocalDateKey(),
-          studiedKeys: [],
-          revisedKeys: [],
-          examKeys: [],
-        });
+    let cancelled = false;
+
+    const runAccountLifecycle = async () => {
+      try {
+        const prevOwner = localStorage.getItem(STORAGE_KEYS.accountOwner);
+        const preSwitchLocalEntries =
+          prevOwner === "guest" && nextOwner !== "guest"
+            ? collectLocalBackupEntries(localStorage, "guest")
+            : {};
+
+        const switchingAwayFromSignedInUser = Boolean(
+          prevOwner && prevOwner !== "guest" && prevOwner !== nextOwner,
+        );
+        if (switchingAwayFromSignedInUser) {
+          cloudReadyForActorRef.current = null;
+          lastSyncedCircleSigRef.current.clear();
+          localStorage.removeItem(STORAGE_KEYS.reviews);
+          localStorage.removeItem(STORAGE_KEYS.lastStudied);
+          localStorage.removeItem(STORAGE_KEYS.lastViewed);
+          localStorage.removeItem(STORAGE_KEYS.selectedPortion);
+          localStorage.removeItem(STORAGE_KEYS.dailyVerseActivity);
+          localStorage.removeItem(STORAGE_KEYS.exerciseAttempts);
+          localStorage.removeItem(STORAGE_KEYS.activityLog);
+          localStorage.removeItem(STORAGE_KEYS.streak);
+          localStorage.removeItem(STORAGE_KEYS.streakDate);
+          localStorage.removeItem(DAILY_PLAN_STORAGE_KEY);
+          localStorage.removeItem(MEMORISATION_INVENTORY_KEY);
+          localStorage.removeItem("safh_targeted_practice_v1");
+          localStorage.removeItem("safh_guided_session_v1");
+          localStorage.removeItem(GUIDED_SESSIONS_V2_KEY);
+          localStorage.removeItem("safh_recorded_sessions_v1");
+          localStorage.removeItem("safh_exam_accuracy_v1");
+          localStorage.removeItem("safh_portion_revision_logs_v1");
+          localStorage.removeItem("safh_studio_notes_v1");
+          localStorage.removeItem("safh_oasis_state_v3");
+          localStorage.removeItem("safh_oasis_state_v2");
+          setReviews({});
+          setActivityLog({});
+          setStreakDays(0);
+          setLastStudied(null);
+          setUnfinishedSession(null);
+          setExerciseAttempts([]);
+          setTargetedTasks([]);
+          setMemorisationInventory(createEmptyInventoryState(new Date()));
+          setOasisState(createFreshDailyState(new Date()));
+          setDailyVerseActivity({
+            date: getLocalDateKey(),
+            studiedKeys: [],
+            revisedKeys: [],
+            examKeys: [],
+          });
+        }
+        localStorage.setItem(STORAGE_KEYS.accountOwner, nextOwner);
+
+        if (nextOwner === "guest") {
+          cloudReadyForActorRef.current = null;
+          setCloudSyncState({
+            status: "idle",
+            lastSyncedAt: null,
+            lastRestoredAt: null,
+            persistenceMode: null,
+            errorMessage: null,
+            cloudPerformance: null,
+          });
+          return;
+        }
+
+        if (cloudReadyForActorRef.current === nextOwner) {
+          return;
+        }
+
+        setCloudSyncState((prev) => ({
+          ...prev,
+          status: "restoring",
+          errorMessage: null,
+        }));
+
+        const res = await fetch("/api/account-backup", { cache: "no-store" });
+        if (cancelled) return;
+        const payload = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          backup?: AccountBackupSnapshot | null;
+          persistenceMode?: BackupPersistenceMode;
+          persistenceReady?: boolean;
+          error?: string;
+        };
+
+        if (!res.ok || !payload.ok) {
+          cloudReadyForActorRef.current = nextOwner;
+          setCloudSyncState((prev) => ({
+            ...prev,
+            status: "error",
+            persistenceMode: payload.persistenceMode ?? null,
+            errorMessage: payload.error ?? "Could not read cloud backup.",
+          }));
+          return;
+        }
+
+        if (!payload.persistenceReady) {
+          cloudReadyForActorRef.current = nextOwner;
+          setCloudSyncState((prev) => ({
+            ...prev,
+            status: "unavailable",
+            persistenceMode: payload.persistenceMode ?? "unavailable",
+            errorMessage: "Cloud backup requires Redis on production deployments.",
+          }));
+          return;
+        }
+
+        const currentLocalEntries =
+          Object.keys(preSwitchLocalEntries).length > 0
+            ? preSwitchLocalEntries
+            : collectLocalBackupEntries(localStorage, nextOwner);
+        const hasLocal = hasMeaningfulBackupData(currentLocalEntries);
+
+        if (payload.backup && payload.backup.data) {
+          const mergedEntries = hasLocal
+            ? mergeBackupEntries({
+                localEntries: currentLocalEntries,
+                cloudEntries: payload.backup.data,
+                localUpdatedAt: new Date().toISOString(),
+                cloudUpdatedAt: payload.backup.updatedAt,
+              })
+            : payload.backup.data;
+
+          applyRestoredBackupToReactState(mergedEntries, nextOwner);
+          const perf = computePerformanceFromEntries(mergedEntries);
+          cloudReadyForActorRef.current = nextOwner;
+
+          setCloudSyncState({
+            status: "synced",
+            lastSyncedAt: payload.backup.updatedAt,
+            lastRestoredAt: new Date().toISOString(),
+            persistenceMode: payload.persistenceMode ?? null,
+            errorMessage: null,
+            cloudPerformance: perf,
+          });
+
+          // If local guest data merged into cloud, persist merged state cleanly right away
+          if (hasLocal) {
+            await uploadAccountBackup({
+              overrideEntries: mergedEntries,
+              targetActorKey: nextOwner,
+            });
+          } else {
+            pushNotice("Restored your Quran ID progress, Jannah Tree & performance history.", "success");
+          }
+        } else {
+          // Brand new Quran ID backup: immediately back up current local progress
+          cloudReadyForActorRef.current = nextOwner;
+          if (hasLocal) {
+            await uploadAccountBackup({
+              overrideEntries: currentLocalEntries,
+              targetActorKey: nextOwner,
+            });
+            pushNotice("Backed up your device progress to your Quran ID.", "success");
+          } else {
+            setCloudSyncState({
+              status: "synced",
+              lastSyncedAt: null,
+              lastRestoredAt: null,
+              persistenceMode: payload.persistenceMode ?? null,
+              errorMessage: null,
+              cloudPerformance: computePerformanceFromEntries(currentLocalEntries),
+            });
+          }
+        }
+      } catch {
+        cloudReadyForActorRef.current = nextOwner;
       }
-      localStorage.setItem(STORAGE_KEYS.accountOwner, nextOwner);
-    } catch {
-      // Ignore storage access failure
-    }
-  }, [isLoading, data?.isLoggedIn, data?.accountIsolationKey]);
+    };
+
+    void runAccountLifecycle();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isLoading,
+    data?.isLoggedIn,
+    data?.accountIsolationKey,
+    applyRestoredBackupToReactState,
+    uploadAccountBackup,
+    pushNotice,
+  ]);
+
+  // Real-time debounced backup & performance sync whenever learning records change while signed in
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (actorKey === "guest" || cloudReadyForActorRef.current !== actorKey) return;
+
+    const scheduleBackupSync = () => {
+      if (suppressNextAutoSyncRef.current) {
+        suppressNextAutoSyncRef.current = false;
+        return;
+      }
+      if (autoSyncTimerRef.current) {
+        window.clearTimeout(autoSyncTimerRef.current);
+      }
+      autoSyncTimerRef.current = window.setTimeout(() => {
+        void uploadAccountBackup();
+        const nowMs = Date.now();
+        if (nowMs - lastQfUserSyncAtRef.current >= 45_000) {
+          lastQfUserSyncAtRef.current = nowMs;
+          void fetch("/api/user-sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chapterId: activeHifzChapterId,
+              masteredCount: Object.values(reviews).filter(
+                (r) =>
+                  r.lastPracticeType === "retained" ||
+                  r.lastPracticeType === "independent-recall" ||
+                  r.repetitions >= 3,
+              ).length,
+              drops: oasisState.today.drops,
+              streakDays: oasisState.activityStreak.current,
+            }),
+          }).catch(() => {});
+        }
+      }, 900);
+    };
+
+    scheduleBackupSync();
+
+    const onLocalChanged = () => scheduleBackupSync();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        void uploadAccountBackup({ keepalive: true });
+      }
+    };
+
+    window.addEventListener(SAFH_LOCAL_STATE_CHANGED_EVENT, onLocalChanged);
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      window.removeEventListener(SAFH_LOCAL_STATE_CHANGED_EVENT, onLocalChanged);
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (autoSyncTimerRef.current) {
+        window.clearTimeout(autoSyncTimerRef.current);
+      }
+    };
+  }, [
+    actorKey,
+    activeHifzChapterId,
+    reviews,
+    oasisState,
+    exerciseAttempts,
+    targetedTasks,
+    activityLog,
+    streakDays,
+    lastStudied,
+    memorisationInventory,
+    dailyPlan,
+    dailyPlanOptIn,
+    selectedPortion,
+    dailyVerseActivity,
+    scriptVariant,
+    theme,
+    participantName,
+    uploadAccountBackup,
+  ]);
 
   const persistDailyPlan = (next: DailyPlanState) => {
     setDailyPlan(next);
@@ -1082,45 +1594,40 @@ export default function StarterShell() {
     }
   };
 
-  const pushNotice = (
-    message: string,
-    type: ToastType = "success",
-    sticky = false,
-  ) => {
-    setNotice({ message, type });
-    if (sticky) return;
-    window.setTimeout(() => {
-      setNotice((current) =>
-        current?.message === message && current.type === type ? null : current,
-      );
-    }, 6000);
-  };
-
-  const markDailyStreakActive = (): number => {
+  const markDailyStreakActive = useCallback((): number => {
     const todayKey = getLocalDateKey();
     let alreadyLogged = false;
+    let storedStreak = 0;
     try {
       if (localStorage.getItem(STORAGE_KEYS.streakDate) === todayKey) {
         alreadyLogged = true;
+      }
+      const rawStreak = Number(localStorage.getItem(STORAGE_KEYS.streak) ?? "0");
+      if (Number.isFinite(rawStreak) && rawStreak > 0) {
+        storedStreak = Math.floor(rawStreak);
       }
     } catch {
       // Ignore
     }
     if (alreadyLogged) {
-      return streakDays;
+      return storedStreak;
     }
-    const nextStreak = streakDays + 1;
-    setStreakDays(nextStreak);
-    try {
-      localStorage.setItem(STORAGE_KEYS.streak, String(nextStreak));
-      localStorage.setItem(STORAGE_KEYS.streakDate, todayKey);
-    } catch {
-      // Ignore
-    }
-    return nextStreak;
-  };
+    let computedNext = storedStreak + 1;
+    setStreakDays((prev) => {
+      const next = Math.max(prev, storedStreak) + 1;
+      computedNext = next;
+      try {
+        localStorage.setItem(STORAGE_KEYS.streak, String(next));
+        localStorage.setItem(STORAGE_KEYS.streakDate, todayKey);
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+    return computedNext;
+  }, []);
 
-  const recordDailyActivity = (weight = 1) => {
+  const recordDailyActivity = useCallback((weight = 1) => {
     const todayKey = getLocalDateKey();
     setActivityLog((prev) => {
       const next = {
@@ -1134,7 +1641,7 @@ export default function StarterShell() {
       }
       return next;
     });
-  };
+  }, []);
 
   const awardOasisEvent = (
     event: RewardEventInput,
@@ -1151,7 +1658,7 @@ export default function StarterShell() {
     }).then(({ state, meta }) => {
       setOasisState(state);
       if (meta.awardedDrops > 0) {
-        setWaterPulseKey((k) => k + 1);
+        triggerWaterPulse(true);
       }
       if (!meta.duplicate && meta.ineligible) {
         pushNotice("Complete the minimum activity requirement before logging Jannah Tree progress.", "error");
@@ -1184,8 +1691,8 @@ export default function StarterShell() {
       return { state: res.state, meta: res };
     }).then(({ state, meta }) => {
       setOasisState(state);
+      triggerWaterPulse(meta.awardedDrops > 0);
       if (meta.awardedDrops > 0) {
-        setWaterPulseKey((k) => k + 1);
         pushNotice(
           "33 repetitions completed (+1 daily tree drop in Jannah Tree).",
           "success",
@@ -1208,7 +1715,7 @@ export default function StarterShell() {
     }).then(({ state, meta }) => {
       setOasisState(state);
       if (meta.awardedDrops > 0) {
-        setWaterPulseKey((k) => k + 1);
+        triggerWaterPulse(true);
         pushNotice(`Hadith reading for ${verseKey} logged (+1 Jannah Tree drop).`, "success");
       } else if (!meta.duplicate) {
         pushNotice(`Hadith reading for ${verseKey} recorded in your daily activity.`, "success");
@@ -1227,7 +1734,7 @@ export default function StarterShell() {
     }).then(({ state, meta: awarded }) => {
       setOasisState(state);
       if (awarded > 0) {
-        setWaterPulseKey((k) => k + 1);
+        triggerWaterPulse(true);
         pushNotice(
           `Quran listening logged (+${awarded} Jannah Tree drop${awarded > 1 ? "s" : ""}).`,
           "success",
@@ -1328,7 +1835,7 @@ export default function StarterShell() {
     }).then(({ state, meta }) => {
       setOasisState(state);
       if (meta.awardedDrops > 0) {
-        setWaterPulseKey((k) => k + 1);
+        triggerWaterPulse(true);
       }
     });
 
@@ -1598,21 +2105,73 @@ export default function StarterShell() {
     isLoading: isReaderLoading || isReaderValidating,
   });
 
+  const autoSyncedReaderKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
     setReaderChapter(activeReaderChapterId);
   }, [activeReaderChapterId]);
+
+  // Automatically record genuine reading dwell on /read/[chapterId] toward Jannah Tree & streak
+  useEffect(() => {
+    if (route !== "reader" || !readerData?.chapter?.id || !readerData.verses?.length) {
+      return;
+    }
+    const todayKey = getLocalDateKey();
+    const dedupeSig = `${todayKey}:${readerData.chapter.id}`;
+    if (autoSyncedReaderKeyRef.current === dedupeSig) {
+      return;
+    }
+    const verseKeys = readerData.verses
+      .slice(0, 3)
+      .map((v) => v.verseKey)
+      .filter((vk): vk is string => Boolean(vk && /^\d+:\d+$/.test(vk)));
+    if (verseKeys.length === 0) return;
+
+    const timer = window.setTimeout(() => {
+      autoSyncedReaderKeyRef.current = dedupeSig;
+      recordDailyVerseKeys("studiedKeys", verseKeys);
+      void commitOasisMutation((latest) => {
+        let curr = latest;
+        let awarded = 0;
+        const now = new Date();
+        for (const vk of verseKeys) {
+          const res = recordAyahEngagement(curr, vk, "hifz", now);
+          curr = res.state;
+          awarded += res.awardedDrops;
+        }
+        return { state: curr, meta: awarded };
+      }).then(({ state, meta: awarded }) => {
+        setOasisState(state);
+        if (awarded > 0) {
+          triggerWaterPulse(true);
+          markDailyStreakActive();
+          recordDailyActivity(1);
+        }
+      });
+    }, 5500);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    route,
+    readerData?.chapter?.id,
+    readerData?.verses,
+    recordDailyVerseKeys,
+    triggerWaterPulse,
+    markDailyStreakActive,
+    recordDailyActivity,
+  ]);
 
   useEffect(() => {
     if (data?.flashNotice?.message) {
       pushNotice(data.flashNotice.message, data.flashNotice.type);
     }
-  }, [data?.flashNotice?.message, data?.flashNotice?.type]);
+  }, [data?.flashNotice?.message, data?.flashNotice?.type, pushNotice]);
 
   useEffect(() => {
     if (data?.authError) {
       pushNotice(data.authError, "error", true);
     }
-  }, [data?.authError]);
+  }, [data?.authError, pushNotice]);
 
   const requireSession = (): boolean => {
     if (data?.isLoggedIn) return true;
@@ -2191,12 +2750,81 @@ export default function StarterShell() {
       onRefreshSession={() => void refreshUserSession()}
       onSyncProgress={() => void handleSyncToQuranId()}
       onClearLocalData={handleClearLocalDeviceData}
+      onSignOut={() => void handleSignOutWithBackup()}
       onNotice={pushNotice}
     />
   );
 
+  const handleRestoreFromCloudBackup = useCallback(
+    async (mode: "merge" | "replace" = "merge") => {
+      if (typeof window === "undefined" || actorKey === "guest") return;
+      setCloudSyncState((prev) => ({ ...prev, status: "restoring", errorMessage: null }));
+      try {
+        const res = await fetch("/api/account-backup", { cache: "no-store" });
+        const payload = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          backup?: AccountBackupSnapshot | null;
+          persistenceMode?: BackupPersistenceMode;
+          error?: string;
+        };
+        if (!res.ok || !payload.ok) {
+          pushNotice(payload.error ?? "Could not fetch cloud backup.", "error");
+          setCloudSyncState((prev) => ({
+            ...prev,
+            status: "error",
+            errorMessage: payload.error ?? "Restore failed.",
+          }));
+          return;
+        }
+        if (!payload.backup?.data) {
+          pushNotice("No earlier cloud backup found yet—backing up your current progress now.", "success");
+          await uploadAccountBackup();
+          return;
+        }
+        const entriesToApply =
+          mode === "merge"
+            ? mergeBackupEntries({
+                localEntries: collectLocalBackupEntries(localStorage, actorKey),
+                cloudEntries: payload.backup.data,
+                localUpdatedAt: new Date().toISOString(),
+                cloudUpdatedAt: payload.backup.updatedAt,
+              })
+            : payload.backup.data;
+
+        applyRestoredBackupToReactState(entriesToApply, actorKey);
+        const perf = computePerformanceFromEntries(entriesToApply);
+        setCloudSyncState({
+          status: "synced",
+          lastSyncedAt: payload.backup.updatedAt,
+          lastRestoredAt: new Date().toISOString(),
+          persistenceMode: payload.persistenceMode ?? null,
+          errorMessage: null,
+          cloudPerformance: perf,
+        });
+        if (mode === "merge") {
+          await uploadAccountBackup({ overrideEntries: entriesToApply, targetActorKey: actorKey });
+        }
+        pushNotice("Restored your saved progress, Hifz memory & Jannah Tree.", "success");
+      } catch {
+        pushNotice("Could not reach cloud backup server.", "error");
+      }
+    },
+    [actorKey, applyRestoredBackupToReactState, pushNotice, uploadAccountBackup],
+  );
+
+  const handleSignOutWithBackup = useCallback(async () => {
+    if (actorKey !== "guest") {
+      await Promise.race([
+        uploadAccountBackup(),
+        new Promise((resolve) => setTimeout(resolve, 1400)),
+      ]);
+    }
+    window.location.href = "/api/auth/logout";
+  }, [actorKey, uploadAccountBackup]);
+
   const handleSyncToQuranId = async () => {
     try {
+      const backupOk = await uploadAccountBackup();
       const response = await fetch("/api/user-sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -2213,13 +2841,17 @@ export default function StarterShell() {
         data?: { activityDayLogged?: boolean; readingSessionLogged?: boolean };
       };
       if (!response.ok || result.error) {
+        if (backupOk) {
+          pushNotice("Cloud progress backup saved; Quran Foundation sync hit a temporary limit.", "success");
+          return;
+        }
         pushNotice(result.error ?? "Could not sync to Quran ID right now.", "error");
         return;
       }
       await mutate();
       pushNotice(
-        result.data?.readingSessionLogged || result.data?.activityDayLogged
-          ? "Synced Hifz activity, streak & reading session with Quran ID!"
+        result.data?.readingSessionLogged || result.data?.activityDayLogged || backupOk
+          ? "Backed up learning progress & synced performance with Quran ID!"
           : "Connected to Quran ID User Sync!",
         "success",
       );
@@ -2323,7 +2955,7 @@ export default function StarterShell() {
               }).then(({ state, meta: awarded }) => {
                 setOasisState(state);
                 if (awarded > 0) {
-                  setWaterPulseKey((k) => k + 1);
+                  triggerWaterPulse(true);
                   pushNotice(
                     `${summaryLabel} logged (+${awarded} daily Jannah Tree drop${awarded === 1 ? "" : "s"})`,
                     "success",
@@ -2374,7 +3006,28 @@ export default function StarterShell() {
           initialSkill={pendingExamSkill}
           onSelectChapter={(chId) => handleSelectSharedPortion(buildPortionFromSurah(chId))}
           onSelectPortion={handleSelectSharedPortion}
-          onRecordExamVerses={(keys) => recordDailyVerseKeys("examKeys", keys)}
+          onRecordExamVerses={(keys) => {
+            recordDailyVerseKeys("examKeys", keys);
+            if (!keys.length) return;
+            void commitOasisMutation((latest) => {
+              let curr = latest;
+              let awarded = 0;
+              const now = new Date();
+              for (const vk of keys) {
+                const res = recordAyahEngagement(curr, vk, "exam", now);
+                curr = res.state;
+                awarded += res.awardedDrops;
+              }
+              return { state: curr, meta: awarded };
+            }).then(({ state, meta: awarded }) => {
+              setOasisState(state);
+              if (awarded > 0) {
+                triggerWaterPulse(true);
+                markDailyStreakActive();
+                recordDailyActivity(1);
+              }
+            });
+          }}
           reviews={reviews}
           treesPlanted={treesPlanted}
           totalDrops={totalDrops}
@@ -2404,7 +3057,8 @@ export default function StarterShell() {
         <SafhOasisView
           oasisState={oasisState}
           theme={theme}
-          waterPulseKey={waterPulseKey}
+          waterPulseKey={waterPulse.key}
+          waterPulseGrow={waterPulse.growMorph}
           masteredAyahs={masteredCount}
           activeSurahTitle={activeSurahTitle}
           circleJuzCompleted={myKhatamCompletedTotal}
@@ -2424,6 +3078,10 @@ export default function StarterShell() {
 
     if (route === "beta") {
       return <BetaIntroView />;
+    }
+
+    if (route === "research") {
+      return <PublicResearchSummaryView />;
     }
 
     if (route === "feedback-research") {
@@ -2509,11 +3167,58 @@ export default function StarterShell() {
               <h1 className={styles.heroTitle}>Sign in with Quran Foundation to sync personal data.</h1>
             </div>
           </div>
-          <p className={styles.muted}>{routeAccess.message}</p>
-          <a className={styles["primary-action"]} href="/api/auth/start" style={{ marginTop: 12 }}>
-            Sign in with Quran Foundation
-          </a>
+          <p className={styles.muted}>
+            {routeAccess.message} New to Quran Foundation? You can create a free Quran ID in
+            seconds and return straight here.
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
+            <a className={styles["primary-action"]} href="/api/auth/start">
+              Sign in with Quran ID
+            </a>
+            <Link className={styles["secondary-action"]} href="/signin">
+              Create free account
+            </Link>
+          </div>
         </section>
+      );
+    }
+
+    if (route === "signin") {
+      const localLivePerformance: AccountBackupPerformance = {
+        ayahsStudied:
+          coverageSnapshot.studied +
+          coverageSnapshot.independentlyRecalled +
+          coverageSnapshot.retained,
+        ayahsRetained: coverageSnapshot.retained,
+        practiceAttempts: exerciseAttempts.length,
+        practiceAccuracy:
+          exerciseAttempts.length > 0
+            ? Math.round(
+                (exerciseAttempts.filter((a) => a.outcome === "correct").length /
+                  exerciseAttempts.length) *
+                  100,
+              )
+            : null,
+        streakDays: oasisState.activityStreak.current,
+        completedTrees: oasisState.treeCompletionStats.totalCompletedTrees,
+        todayDrops: oasisState.today.drops,
+        lastStudiedLabel: lastStudied
+          ? `${lastStudied.nameSimple} ${lastStudied.chapterId}:${lastStudied.verseNumber}`
+          : null,
+      };
+      return (
+        <AuthAccessView
+          isLoggedIn={Boolean(data?.isLoggedIn)}
+          isAuthLoading={isLoading}
+          accountProfile={data?.accountProfile ?? null}
+          syncStatus={data?.syncStatus ?? null}
+          cloudSyncState={cloudSyncState}
+          livePerformance={localLivePerformance}
+          onSyncProgress={() => void handleSyncToQuranId()}
+          onRestoreBackup={() => void handleRestoreFromCloudBackup("merge")}
+          onRefreshSession={() => void refreshUserSession()}
+          onSignOut={() => void handleSignOutWithBackup()}
+        />
       );
     }
 
@@ -2540,7 +3245,7 @@ export default function StarterShell() {
           }).then(({ state, meta }) => {
             setOasisState(state);
             if (meta.awardedDrops > 0) {
-              setWaterPulseKey((k) => k + 1);
+              triggerWaterPulse(true);
             }
           });
         }}
@@ -2552,7 +3257,7 @@ export default function StarterShell() {
           }).then(({ state, meta }) => {
             setOasisState(state);
             if (meta.awardedDrops > 0) {
-              setWaterPulseKey((k) => k + 1);
+              triggerWaterPulse(true);
             }
           });
         }}
@@ -2606,6 +3311,8 @@ export default function StarterShell() {
                 ? "Circles"
                 : route === "beta"
                   ? "Early Access"
+                  : route === "research"
+                    ? "User Research"
                   : route === "feedback-research"
                     ? "Usability Research"
                     : route === "feedback-thanks"
@@ -2624,7 +3331,11 @@ export default function StarterShell() {
                         ? "Reflections"
                         : route === "settings"
                           ? "Settings"
-                          : "Surah Reader";
+                          : route === "signin"
+                            ? data?.isLoggedIn
+                              ? "Account & Sync"
+                              : "Sign In"
+                            : "Surah Reader";
 
   const showFocusAction = route === "hifz" || route === "reader";
 
@@ -2656,6 +3367,7 @@ export default function StarterShell() {
       onToggleTheme={() => toggleTheme()}
       onSyncProgress={() => void handleSyncToQuranId()}
       onRefreshSession={() => void refreshUserSession()}
+      onSignOut={() => void handleSignOutWithBackup()}
       onOpenSearch={handleOpenSearch}
       focusMode={shellFocusMode}
       hasBottomDock={route === "hifz" || route === "reader"}

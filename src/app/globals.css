@@ -7,9 +7,13 @@
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
   scrollbar-width: thin;
   scrollbar-color: var(--border-interactive) transparent;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 html[data-theme="light"] {

@@ -12,7 +12,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 
-import { RECITER_OPTIONS } from "@/lib/hifz-engine";
+import { RECITER_OPTIONS, type ScriptVariant } from "@/lib/hifz-engine";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 
 import s from "./HifzStudio.module.css";
@@ -57,6 +57,10 @@ export interface HifzAudioDockProps {
   onToggleRangeLoop: () => void;
   showTranslation?: boolean;
   onToggleTranslation?: () => void;
+  scriptVariant?: ScriptVariant;
+  onSelectScriptVariant?: (variant: ScriptVariant) => void;
+  arabicFontRem?: number;
+  onChangeArabicFontRem?: (rem: number) => void;
 }
 
 const formatAudioTime = (seconds: number): string => {
@@ -98,6 +102,10 @@ export default function HifzAudioDock({
   onToggleRangeLoop,
   showTranslation,
   onToggleTranslation,
+  scriptVariant,
+  onSelectScriptVariant,
+  arabicFontRem = 2.15,
+  onChangeArabicFontRem,
 }: HifzAudioDockProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -252,6 +260,8 @@ export default function HifzAudioDock({
               style={{ overflow: "hidden" }}
             >
               <div className={s.audioSettingsDrawer}>
+                <div className={s.audioSectionTitle}>Recitation</div>
+
                 <div className={s.audioSettingRow}>
                   <span className={s.audioSettingLabel}>Reciter</span>
                   <select
@@ -287,36 +297,22 @@ export default function HifzAudioDock({
                     </div>
                   </div>
 
-                  {onToggleTranslation ? (
-                    <div className={s.audioSettingGroup}>
-                      <span className={s.audioSettingLabel}>Translation</span>
-                      <button
-                        type="button"
-                        onClick={onToggleTranslation}
-                        aria-pressed={Boolean(showTranslation)}
-                        className={`${s.pillBtn} ${showTranslation ? s.pillBtnActive : ""}`}
-                      >
-                        {showTranslation ? "Shown" : "Hidden"}
-                      </button>
+                  <div className={s.audioSettingGroup}>
+                    <span className={s.audioSettingLabel}>Repeat</span>
+                    <div className={s.pillGroup}>
+                      {[1, 3, 5, 10].map((count) => (
+                        <button
+                          key={count}
+                          type="button"
+                          onClick={() => onSelectLoopTarget(count)}
+                          className={`${s.pillBtn} ${
+                            loopTarget === count ? s.pillBtnActive : ""
+                          }`}
+                        >
+                          {count}×
+                        </button>
+                      ))}
                     </div>
-                  ) : null}
-                </div>
-
-                <div className={s.audioSettingRow}>
-                  <span className={s.audioSettingLabel}>Repeat</span>
-                  <div className={s.pillGroup}>
-                    {[1, 3, 5, 10].map((count) => (
-                      <button
-                        key={count}
-                        type="button"
-                        onClick={() => onSelectLoopTarget(count)}
-                        className={`${s.pillBtn} ${
-                          loopTarget === count ? s.pillBtnActive : ""
-                        }`}
-                      >
-                        {count}×
-                      </button>
-                    ))}
                   </div>
                 </div>
 
@@ -352,6 +348,86 @@ export default function HifzAudioDock({
                     </button>
                   </div>
                 </div>
+
+                {(onToggleTranslation || onSelectScriptVariant || onChangeArabicFontRem) ? (
+                  <>
+                    <div className={s.audioSectionDivider} />
+                    <div className={s.audioSectionTitle}>Reading &amp; Display</div>
+                    <div className={s.audioSettingSplitRow}>
+                      {onToggleTranslation ? (
+                        <div className={s.audioSettingGroup}>
+                          <span className={s.audioSettingLabel}>Translation</span>
+                          <button
+                            type="button"
+                            onClick={onToggleTranslation}
+                            aria-pressed={Boolean(showTranslation)}
+                            className={`${s.pillBtn} ${showTranslation ? s.pillBtnActive : ""}`}
+                          >
+                            {showTranslation ? "Shown" : "Hidden"}
+                          </button>
+                        </div>
+                      ) : null}
+
+                      {onSelectScriptVariant && scriptVariant ? (
+                        <div className={s.audioSettingGroup}>
+                          <span className={s.audioSettingLabel}>Script</span>
+                          <div className={s.pillGroup}>
+                            <button
+                              type="button"
+                              onClick={() => onSelectScriptVariant("uthmani")}
+                              className={`${s.pillBtn} ${
+                                scriptVariant === "uthmani" ? s.pillBtnActive : ""
+                              }`}
+                            >
+                              Uthmani
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onSelectScriptVariant("indopak")}
+                              className={`${s.pillBtn} ${
+                                scriptVariant === "indopak" ? s.pillBtnActive : ""
+                              }`}
+                            >
+                              IndoPak
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {onChangeArabicFontRem ? (
+                        <div className={s.audioSettingGroup}>
+                          <span className={s.audioSettingLabel}>Text</span>
+                          <div className={s.pillGroup}>
+                            <button
+                              type="button"
+                              aria-label="Decrease Arabic font size"
+                              onClick={() =>
+                                onChangeArabicFontRem(
+                                  Math.max(1.6, Number((arabicFontRem - 0.15).toFixed(2))),
+                                )
+                              }
+                              className={s.pillBtn}
+                            >
+                              A-
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Increase Arabic font size"
+                              onClick={() =>
+                                onChangeArabicFontRem(
+                                  Math.min(2.8, Number((arabicFontRem + 0.15).toFixed(2))),
+                                )
+                              }
+                              className={s.pillBtn}
+                            >
+                              A+
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  </>
+                ) : null}
               </div>
             </motion.div>
           ) : null}

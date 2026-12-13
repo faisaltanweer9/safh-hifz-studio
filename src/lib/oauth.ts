@@ -60,16 +60,17 @@ export const buildLogoutUrl = ({
 }): string => {
   const url = new URL("/oauth2/sessions/logout", oauth2BaseUrl);
 
+  // OIDC / Ory Hydra rejects post_logout_redirect_uri when id_token_hint is absent
   if (idToken) {
     url.searchParams.set("id_token_hint", idToken);
-  }
 
-  if (postLogoutRedirectUri) {
-    url.searchParams.set("post_logout_redirect_uri", postLogoutRedirectUri);
-  }
+    if (postLogoutRedirectUri) {
+      url.searchParams.set("post_logout_redirect_uri", postLogoutRedirectUri);
+    }
 
-  if (postLogoutRedirectUri && state) {
-    url.searchParams.set("state", state);
+    if (postLogoutRedirectUri && state) {
+      url.searchParams.set("state", state);
+    }
   }
 
   return url.toString();

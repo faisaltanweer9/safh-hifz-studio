@@ -61,6 +61,7 @@ export default function JannahForestCanvas({
   const backdropCacheRef = useRef(createBackdropCache());
   const sizeRef = useRef({ width: 800, height: 420, dpr: 1 });
   const initialFramedRef = useRef(false);
+  const lastWaterKeyRef = useRef<number | null>(null);
   const [canvasFailed, setCanvasFailed] = useState(false);
 
   // Refs holding latest React props so requestAnimationFrame reads them without React setState
@@ -96,11 +97,16 @@ export default function JannahForestCanvas({
     controllerRef.current.animateTo(targetX, bounds);
   }, [focusRequest, slots]);
 
-  // Trigger droplet & optional growth animation when caller triggers water/step
+  // Trigger droplet & optional growth animation strictly once per unique waterSignal key
   useEffect(() => {
-    if (!waterSignal) return;
+    if (!waterSignal) {
+      lastWaterKeyRef.current = null;
+      return;
+    }
+    if (lastWaterKeyRef.current === waterSignal.key) return;
     const slot = slots.find((s) => s.slotIndex === waterSignal.slotIndex);
     if (!slot) return;
+    lastWaterKeyRef.current = waterSignal.key;
     const { width } = sizeRef.current;
     const bounds = computeCameraBounds(slots, width);
     const targetX = getCenteredCameraForSlot(slot, width, bounds);
@@ -248,7 +254,7 @@ export default function JannahForestCanvas({
         );
       }
 
-      // 7. Interactive falling droplet & soil ripple
+      // 7. Interactive droplet (from bottom-right Dhikr counter in Today mode) & root soil ripple
       if (splashProgress > 0 && ctrl.splashTargetWorldX !== null) {
         const sx = ctrl.splashTargetWorldX - ctrl.cameraX;
         const gy = sampleMeadowGroundY(
@@ -256,7 +262,13 @@ export default function JannahForestCanvas({
           height,
           ctrl.splashTargetGroundRatio,
         );
-        paintWaterDropletSplash(ctx, sx, gy, height, splashProgress);
+        const sourceScreen =
+          propsRef.current.viewMode === "today"
+            ? width > 440
+              ? { x: Math.max(sx + 60, width - 88), y: height - 30 }
+              : { x: Math.max(sx + 24, width * 0.68), y: height - 12 }
+            : null;
+        paintWaterDropletSplash(ctx, sx, gy, height, splashProgress, sourceScreen);
       }
 
       // Sample telemetry infrequently (~every 30 frames) without overloading React

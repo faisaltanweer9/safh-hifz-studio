@@ -16,6 +16,7 @@ interface SafhOasisViewProps {
   oasisState: OasisStateV3;
   theme?: "dark" | "light";
   waterPulseKey?: number;
+  waterPulseGrow?: boolean;
   masteredAyahs: number;
   activeSurahTitle: string;
   circleJuzCompleted: number;
@@ -39,8 +40,9 @@ interface SafhOasisViewProps {
 
 export default function SafhOasisView({
   oasisState,
-  theme = "dark",
+  theme = "light",
   waterPulseKey = 0,
+  waterPulseGrow = true,
   masteredAyahs,
   activeSurahTitle,
   circleJuzCompleted,
@@ -95,9 +97,9 @@ export default function SafhOasisView({
   const waterSignal = useMemo(
     () =>
       waterPulseKey > 0
-        ? { key: waterPulseKey, slotIndex: 0, growMorph: true }
+        ? { key: waterPulseKey, slotIndex: 0, growMorph: waterPulseGrow }
         : null,
-    [waterPulseKey],
+    [waterPulseKey, waterPulseGrow],
   );
 
   useEffect(() => {

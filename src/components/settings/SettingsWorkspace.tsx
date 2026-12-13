@@ -81,6 +81,7 @@ interface SettingsWorkspaceProps {
   onRefreshSession: () => void;
   onSyncProgress: () => void;
   onClearLocalData: () => void;
+  onSignOut?: () => void;
   onNotice: (message: string, type?: "success" | "error") => void;
 }
 
@@ -100,6 +101,7 @@ export default function SettingsWorkspace({
   onRefreshSession,
   onSyncProgress,
   onClearLocalData,
+  onSignOut,
   onNotice,
 }: SettingsWorkspaceProps) {
   const [studioPrefs, setStudioPrefs] = useState<StudioPrefsState>(DEFAULT_STUDIO_PREFS);
@@ -243,10 +245,15 @@ export default function SettingsWorkspace({
                 <span>Refresh connection</span>
               </button>
             ) : (
-              <a href="/api/auth/start" className={s.primaryBtn}>
-                <LogIn size={15} />
-                <span>Sign in with Quran ID</span>
-              </a>
+              <>
+                <a href="/api/auth/start" className={s.primaryBtn}>
+                  <LogIn size={15} />
+                  <span>Sign in with Quran ID</span>
+                </a>
+                <Link href="/signin" className={s.segBtn}>
+                  <span>Create free account</span>
+                </Link>
+              </>
             )}
           </div>
         </div>
@@ -709,10 +716,17 @@ export default function SettingsWorkspace({
                 Ends your server session safely and keeps local device data isolated.
               </span>
             </div>
-            <a href="/api/auth/logout" className={s.dangerBtn}>
-              <LogOut size={15} />
-              <span>Sign Out</span>
-            </a>
+            {onSignOut ? (
+              <button type="button" onClick={onSignOut} className={s.dangerBtn}>
+                <LogOut size={15} />
+                <span>Sign Out</span>
+              </button>
+            ) : (
+              <a href="/api/auth/logout" className={s.dangerBtn}>
+                <LogOut size={15} />
+                <span>Sign Out</span>
+              </a>
+            )}
           </div>
         </section>
       ) : null}

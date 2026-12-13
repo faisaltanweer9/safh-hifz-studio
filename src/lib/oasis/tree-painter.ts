@@ -881,41 +881,92 @@ export function paintWaterDropletSplash(
   groundY: number,
   canvasHeight: number,
   splashProgress: number,
+  sourceScreen?: { x: number; y: number } | null,
 ) {
   if (splashProgress <= 0.001 || splashProgress >= 0.999) return;
   ctx.save();
-  if (splashProgress < 0.55) {
-    const fallT = splashProgress / 0.55;
-    const eased = fallT * fallT * fallT;
-    const startY = canvasHeight * 0.14;
-    const endY = groundY - 38;
-    const dropY = startY + (endY - startY) * eased;
+  if (splashProgress < 0.58) {
+    const fallT = splashProgress / 0.58;
+    let dropX = screenX;
+    let dropY: number;
 
-    const grad = ctx.createLinearGradient(screenX, dropY - 12, screenX, dropY + 6);
-    grad.addColorStop(0, "#BAE6FD");
+    if (sourceScreen) {
+      // Smooth Bezier arc from the bottom-right Dhikr dock to the tree roots
+      const p0x = sourceScreen.x;
+      const p0y = sourceScreen.y;
+      const p2x = screenX;
+      const p2y = groundY - 4;
+      const ctrlX = (p0x + p2x) * 0.5;
+      const ctrlY = Math.max(22, Math.min(p0y, p2y) - 96);
+      const u = 1 - fallT;
+      dropX = u * u * p0x + 2 * u * fallT * ctrlX + fallT * fallT * p2x;
+      dropY = u * u * p0y + 2 * u * fallT * ctrlY + fallT * fallT * p2y;
+    } else {
+      const eased = fallT * fallT * fallT;
+      const startY = canvasHeight * 0.14;
+      const endY = groundY - 38;
+      dropY = startY + (endY - startY) * eased;
+    }
+
+    // Soft luminous glow around flying droplet so it stays crisp in Daylight & Moonlight
+    const halo = ctx.createRadialGradient(dropX, dropY - 2, 1, dropX, dropY - 2, 18);
+    halo.addColorStop(0, "rgba(186, 230, 253, 0.55)");
+    halo.addColorStop(1, "rgba(56, 189, 248, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(dropX, dropY - 2, 18, 0, Math.PI * 2);
+    ctx.fill();
+
+    const grad = ctx.createLinearGradient(dropX, dropY - 16, dropX, dropY + 8);
+    grad.addColorStop(0, "#E0F2FE");
+    grad.addColorStop(0.55, "#38BDF8");
     grad.addColorStop(1, "#0284C7");
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(screenX, dropY - 12);
-    ctx.quadraticCurveTo(screenX + 8, dropY, screenX, dropY + 6);
-    ctx.quadraticCurveTo(screenX - 8, dropY, screenX, dropY - 12);
+    ctx.moveTo(dropX, dropY - 16);
+    ctx.quadraticCurveTo(dropX + 10.5, dropY - 1, dropX, dropY + 8);
+    ctx.quadraticCurveTo(dropX - 10.5, dropY - 1, dropX, dropY - 16);
+    ctx.fill();
+
+    // Subtle specular gleam
+    ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+    ctx.beginPath();
+    ctx.ellipse(dropX - 2.5, dropY - 3, 2.2, 4.2, -0.25, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    const rippleT = (splashProgress - 0.55) / 0.45;
-    const alpha = Math.max(0, (1 - rippleT) * 0.72);
+    const rippleT = (splashProgress - 0.58) / 0.42;
+    const alpha = Math.max(0, (1 - rippleT) * 0.85);
     ctx.strokeStyle = `rgba(125, 211, 252, ${alpha.toFixed(3)})`;
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.ellipse(
       screenX,
       groundY + 3,
-      22 + rippleT * 48,
-      6 + rippleT * 12,
+      24 + rippleT * 54,
+      7 + rippleT * 14,
       0,
       0,
       Math.PI * 2,
     );
     ctx.stroke();
+
+    if (rippleT > 0.15) {
+      const innerT = (rippleT - 0.15) / 0.85;
+      const innerAlpha = Math.max(0, (1 - innerT) * 0.55);
+      ctx.strokeStyle = `rgba(224, 242, 254, ${innerAlpha.toFixed(3)})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(
+        screenX,
+        groundY + 3,
+        12 + innerT * 34,
+        3.5 + innerT * 9,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.stroke();
+    }
   }
   ctx.restore();
 }

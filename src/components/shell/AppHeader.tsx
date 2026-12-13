@@ -5,11 +5,13 @@ import Link from "next/link";
 import React, { forwardRef, useState } from "react";
 import { Maximize2, Moon, Search, Sun } from "lucide-react";
 
+import type { AccountPanelState } from "./nav-types";
 import shellStyles from "./shell.module.css";
 
 interface AppHeaderProps {
   currentSectionLabel: string;
   theme: "dark" | "light";
+  account?: AccountPanelState;
   showFocusAction?: boolean;
   onToggleTheme: () => void;
   onEnterFocusMode: () => void;

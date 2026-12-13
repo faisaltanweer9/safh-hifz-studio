@@ -59,7 +59,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-theme="dark"
+      data-theme="light"
       suppressHydrationWarning
       className={`${overusedGroteskFont.variable} ${arabicFont.variable} ${uthmanicHafsFont.variable} ${indopakFont.variable}`}
     >

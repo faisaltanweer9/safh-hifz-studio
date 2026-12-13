@@ -30,6 +30,7 @@ interface ContextualRecallGradingProps {
   savedRating: ReviewRating | null;
   reviewRecord?: VerseReviewRecord;
   hasNextAyah?: boolean;
+  hideInlineRevealButton?: boolean;
   onSwitchToRecall?: () => void;
   onRevealToCompare: () => void;
   onSelectGrade: (rating: ReviewRating) => void;
@@ -58,6 +59,7 @@ export default function ContextualRecallGrading({
   savedRating,
   reviewRecord,
   hasNextAyah = false,
+  hideInlineRevealButton = false,
   onSwitchToRecall,
   onRevealToCompare,
   onSelectGrade,
@@ -119,20 +121,24 @@ export default function ContextualRecallGrading({
             <strong>Recite {verseKey} from memory</strong>
             <span className={s.gradeInfo}>
               {assistanceUsed
-                ? "Hints were shown during this try (saved as practised with hints)."
-                : "No hints used — reveal when finished to check your recitation."}
+                ? "Hints used during this try (saved as practised with hints)."
+                : hideInlineRevealButton
+                  ? "Use First Word or Voice Hint above if needed, then tap Reveal & check."
+                  : "No hints used — reveal when finished to check your recitation."}
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={onRevealToCompare}
-            className={s.primaryBtn}
-            aria-label={`Reveal ayah ${verseKey} and compare`}
-          >
-            <Eye size={14} />
-            <span>Reveal and compare</span>
-          </button>
+          {!hideInlineRevealButton ? (
+            <button
+              type="button"
+              onClick={onRevealToCompare}
+              className={s.primaryBtn}
+              aria-label={`Reveal ayah ${verseKey} and compare`}
+            >
+              <Eye size={14} />
+              <span>Reveal and compare</span>
+            </button>
+          ) : null}
         </div>
       </div>
     );

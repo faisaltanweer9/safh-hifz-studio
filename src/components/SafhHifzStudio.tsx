@@ -16,11 +16,13 @@ import {
   Eye,
   EyeOff,
   LayoutList,
+  Lightbulb,
   Maximize2,
   PanelRightOpen,
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
+  Volume2,
   X,
 } from "lucide-react";
 import useSWR from "swr";
@@ -29,6 +31,7 @@ import {
   buildGuidedPortionKey,
   didModeProvideAssistance,
   getGuidedStageIndex,
+  getReviewChoiceLabel,
   GUIDED_STAGES,
   HIFZ_SESSION_TRACKS,
   isVerseDueForReview,
@@ -209,6 +212,8 @@ export default function SafhHifzStudio({
 
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
   const [assistedKeys, setAssistedKeys] = useState<Record<string, boolean>>({});
+  const [firstWordHintKeys, setFirstWordHintKeys] = useState<Record<string, boolean>>({});
+  const [voiceHintPlayingKey, setVoiceHintPlayingKey] = useState<string | null>(null);
   const [activeVerseIndex, setActiveVerseIndex] = useState(0);
   const [activeWordPosition, setActiveWordPosition] = useState<number | null>(null);
   const [inspectedWord, setInspectedWord] = useState<{
@@ -251,6 +256,7 @@ export default function SafhHifzStudio({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const wbwAudioRef = useRef<HTMLAudioElement | null>(null);
+  const gradeAdvanceTimerRef = useRef<number | null>(null);
   const playRequestIdRef = useRef(0);
   const lastAudioUrlRef = useRef<string | null>(null);
   const wbwHeardRef = useRef<Record<string, Set<number>>>({});
@@ -791,6 +797,10 @@ export default function SafhHifzStudio({
 
   const selectVerseWithNavigation = useCallback(
     (nextIndexOrUpdater: number | ((prev: number) => number)) => {
+      if (gradeAdvanceTimerRef.current !== null) {
+        window.clearTimeout(gradeAdvanceTimerRef.current);
+        gradeAdvanceTimerRef.current = null;
+      }
       setActiveVerseIndex((prev) => {
         const resolved =
           typeof nextIndexOrUpdater === "function"
@@ -984,6 +994,47 @@ export default function SafhHifzStudio({
     [persistLastStudiedAt, verses],
   );
 
+  const revealFirstWordHint = useCallback((verseKey: string) => {
+    setAssistedKeys((prev) => ({ ...prev, [verseKey]: true }));
+    setFirstWordHintKeys((prev) => ({ ...prev, [verseKey]: true }));
+  }, []);
+
+  const playFirstWordHintAudio = useCallback(
+    (verse: HifzVerseItem) => {
+      setAssistedKeys((prev) => ({ ...prev, [verse.verseKey]: true }));
+      const wbwUrl = verse.words?.[0]?.audioUrl ?? null;
+      const targetUrl = wbwUrl || verse.audioUrl;
+      const wbwAudio = wbwAudioRef.current;
+      if (!targetUrl || !wbwAudio) {
+        onNotice("First-word voice hint unavailable for this ayah.", "error");
+        return;
+      }
+
+      try {
+        wbwAudio.pause();
+        wbwAudio.currentTime = 0;
+        wbwAudio.src = targetUrl;
+        setVoiceHintPlayingKey(verse.verseKey);
+        const clearPlaying = () =>
+          setVoiceHintPlayingKey((cur) => (cur === verse.verseKey ? null : cur));
+        wbwAudio.onended = clearPlaying;
+        wbwAudio.onerror = clearPlaying;
+        wbwAudio.play().catch(clearPlaying);
+        if (!wbwUrl) {
+          window.setTimeout(() => {
+            if (!wbwAudio.paused && wbwAudio.src === targetUrl) {
+              wbwAudio.pause();
+              clearPlaying();
+            }
+          }, 1100);
+        }
+      } catch {
+        setVoiceHintPlayingKey(null);
+      }
+    },
+    [onNotice],
+  );
+
   const startFreshAttemptForVerse = useCallback((verseKey: string) => {
     setLastRated((prev) => {
       const next = { ...prev };
@@ -991,6 +1042,11 @@ export default function SafhHifzStudio({
       return next;
     });
     setRevealedKeys((prev) => {
+      const next = { ...prev };
+      delete next[verseKey];
+      return next;
+    });
+    setFirstWordHintKeys((prev) => {
       const next = { ...prev };
       delete next[verseKey];
       return next;
@@ -1231,6 +1287,21 @@ export default function SafhHifzStudio({
           : [...prev.independentKeys, verseKey],
       };
     });
+
+    if (viewMode === "focus" && ratedIdx >= 0 && ratedIdx < verses.length - 1) {
+      if (gradeAdvanceTimerRef.current !== null) {
+        window.clearTimeout(gradeAdvanceTimerRef.current);
+      }
+      onNotice(`Saved ${verseKey} (${getReviewChoiceLabel(rating)})`);
+      gradeAdvanceTimerRef.current = window.setTimeout(() => {
+        gradeAdvanceTimerRef.current = null;
+        setActiveVerseIndex(ratedIdx + 1);
+        setRevealedKeys({});
+        setFirstWordHintKeys({});
+        setInspectedWord(null);
+        setActiveWordPosition(null);
+      }, 320);
+    }
   };
 
   const handleSaveNoteForVerse = async (verseKey: string, body: string) => {
@@ -1796,6 +1867,12 @@ export default function SafhHifzStudio({
             </div>
           ) : null}
 
+          {viewMode === "focus" && !isHifzLoading && verses.length > 0 ? (
+            <p className={s.flashcardHelperHint}>
+              Tap any word to hear pronunciation · Flip card to test from memory
+            </p>
+          ) : null}
+
           {/* Central Borderless Editorial Quran Canvas */}
           <section
             className={`${s.verseStack} ${viewMode === "list" ? s.verseStackList : ""}`}
@@ -1944,9 +2021,17 @@ export default function SafhHifzStudio({
                           viewMode !== "list" ? s.ayahReadingStageInner : s.ayahListBody
                         }
                       >
-                        <div className={s.arabicCanvas}>
+                        <div
+                          className={`${s.arabicCanvas} ${
+                            viewMode !== "list" ? s.arabicCanvasFlashcard : ""
+                          }`}
+                        >
                       {showWbwWords ? (
-                        <div className={s.wordFlow}>
+                        <div
+                          className={`${s.wordFlow} ${
+                            viewMode !== "list" ? s.wordFlowCentered : ""
+                          }`}
+                        >
                           {verse.words.map((word, wordIdx) => {
                             const isWordHighlighted =
                               isCurrent && isPlaying && activeWordPosition === word.position;
@@ -2016,20 +2101,76 @@ export default function SafhHifzStudio({
                           ) : null}
 
                           {masked.isHidden ? (
-                            <div className={s.recallPromptEditorial}>
-                              <div className={s.recallPromptText}>
-                                <strong>
-                                  {recallLevel === "first-words"
-                                    ? "First Words · Finish reciting from memory"
-                                    : recallLevel === "blur"
-                                      ? "Words Hidden · Recite from memory"
-                                      : "Recite From Memory"}
-                                </strong>
-                                <span>
-                                  {recallLevel === "blindfold"
-                                    ? "Whole verse hidden — tap Reveal and compare below when done."
-                                    : "Hints shown — tap Reveal and compare below when done."}
-                                </span>
+                            <div className={s.flashcardBack}>
+                              <span className={s.flashcardBackBadge} aria-hidden="true">
+                                <EyeOff size={22} strokeWidth={1.75} />
+                              </span>
+                              <strong className={s.flashcardBackTitle}>
+                                Recite from memory first
+                              </strong>
+
+                              {firstWordHintKeys[verse.verseKey] ? (
+                                <p
+                                  className={`${
+                                    scriptVariant === "indopak"
+                                      ? "arabic-script-indopak"
+                                      : "arabic-script"
+                                  } ${s.flashcardFirstWordPreview}`}
+                                  style={{ fontSize: `${arabicFontRem}rem` }}
+                                >
+                                  {verse.words?.[0]
+                                    ? scriptVariant === "indopak"
+                                      ? verse.words[0].textIndopak
+                                      : verse.words[0].textUthmani
+                                    : arabicRaw.split(/\s+/)[0]}{" "}
+                                  …
+                                </p>
+                              ) : null}
+
+                              <div className={s.flashcardHintStack}>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    revealForCompare(verse.verseKey);
+                                  }}
+                                  className={s.flashcardBtnReveal}
+                                >
+                                  <Eye size={15} />
+                                  <span>Tap to reveal &amp; check</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    revealFirstWordHint(verse.verseKey);
+                                  }}
+                                  className={s.flashcardBtnWord}
+                                >
+                                  <Lightbulb size={15} />
+                                  <span>
+                                    {firstWordHintKeys[verse.verseKey]
+                                      ? "First word hint shown"
+                                      : "First word hint"}
+                                  </span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    playFirstWordHintAudio(verse);
+                                  }}
+                                  className={s.flashcardBtnVoice}
+                                >
+                                  <Volume2 size={15} />
+                                  <span>
+                                    {voiceHintPlayingKey === verse.verseKey
+                                      ? "Playing first word…"
+                                      : "Voice hint (first word)"}
+                                  </span>
+                                </button>
                               </div>
                             </div>
                           ) : null}
@@ -2110,6 +2251,7 @@ export default function SafhHifzStudio({
                       savedRating={lastRated[verse.verseKey] ?? null}
                       reviewRecord={review}
                       hasNextAyah={actualIndex < verses.length - 1}
+                      hideInlineRevealButton={viewMode !== "list"}
                       onSwitchToRecall={() => {
                         if (didModeProvideAssistance(recallLevel) || revealed) {
                           setAssistedKeys((prev) => ({ ...prev, [verse.verseKey]: true }));

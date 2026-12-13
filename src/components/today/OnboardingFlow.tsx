@@ -106,9 +106,9 @@ export default function OnboardingFlow({
 
         <div>
           <span className={s.metricLabel} style={{ display: "block", marginBottom: 6 }}>
-            3. Optional previously memorised portion (to seed Manzil revision only)
+            3. Optional already-memorised portion (for long-term review)
           </span>
-          <div className={s.controlRow} role="group" aria-label="Previously memorised Juz quick pick">
+          <div className={s.controlRow} role="group" aria-label="Already memorised Juz / Parah quick pick">
             <button
               type="button"
               onClick={() => setDeclareJuz(null)}

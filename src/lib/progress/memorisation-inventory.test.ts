@@ -5,10 +5,12 @@ import {
   addDeclaredPortion,
   buildContinuousPortionSelection,
   buildRevisionSessionTargets,
+  buildRevisionSurahGroups,
   computeRevisionOverviewCounts,
   countSelfReportedAyahs,
   createEmptyInventoryState,
   DEFAULT_REVISION_PREFERENCES,
+  formatCompactVerseRanges,
   getJuzVerseSegments,
   isManzilRecord,
   isSabqiRecord,
@@ -180,5 +182,71 @@ describe("memorisation-inventory & revision queue integrity", () => {
         meaningfulUnits: surahSel.verseCount,
       }),
     ).toBe(true);
+  });
+
+  it("groups multiple queued ayahs per Surah cleanly into a single expandable entry", () => {
+    expect(formatCompactVerseRanges([28, 2, 4, 3, 9, 8])).toBe("2–4, 8–9, 28");
+
+    const now = new Date("2026-12-13T10:00:00Z");
+    const reviews: Record<string, VerseReviewRecord> = {
+      "12:2": {
+        verseKey: "12:2",
+        intervalDays: 1,
+        easeFactor: 2.5,
+        repetitions: 1,
+        masteryPercent: 32,
+        lastRatedAt: "2026-12-12T10:00:00Z",
+        dueAt: "2026-12-13T09:00:00Z",
+      },
+      "12:3": {
+        verseKey: "12:3",
+        intervalDays: 1,
+        easeFactor: 2.5,
+        repetitions: 1,
+        masteryPercent: 32,
+        lastRatedAt: "2026-12-12T10:00:00Z",
+        dueAt: "2026-12-13T09:00:00Z",
+      },
+      "12:28": {
+        verseKey: "12:28",
+        intervalDays: 1,
+        easeFactor: 2.2,
+        repetitions: 1,
+        masteryPercent: 30,
+        lastRatedAt: "2026-12-12T10:00:00Z",
+        dueAt: "2026-12-13T09:00:00Z",
+      },
+      "1:7": {
+        verseKey: "1:7",
+        intervalDays: 1,
+        easeFactor: 2.5,
+        repetitions: 1,
+        masteryPercent: 44,
+        lastRatedAt: "2026-12-12T10:00:00Z",
+        dueAt: "2026-12-13T09:30:00Z",
+      },
+    };
+
+    const groups = buildRevisionSurahGroups({
+      mode: "due",
+      reviews,
+      inventory: createEmptyInventoryState(now),
+      targetedTasks: [],
+      prefs: DEFAULT_REVISION_PREFERENCES,
+      now,
+    });
+
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toMatchObject({
+      chapterId: 12,
+      surahName: "Yusuf",
+      rangeSummary: "2–3, 28",
+    });
+    expect(groups[0]!.targets).toHaveLength(3);
+    expect(groups[1]).toMatchObject({
+      chapterId: 1,
+      surahName: "Al-Fatihah",
+      rangeSummary: "7",
+    });
   });
 });

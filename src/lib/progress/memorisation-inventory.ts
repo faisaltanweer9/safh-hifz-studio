@@ -813,3 +813,198 @@ export function getRecommendedPortionsFromLogs(
       return a.recommendedNextReviewAt.localeCompare(b.recommendedNextReviewAt);
     });
 }
+
+export interface RevisionSurahGroup {
+  chapterId: number;
+  surahName: string;
+  rangeSummary: string;
+  targets: RevisionQueueTarget[];
+}
+
+/**
+ * Formats an arbitrary set of ayah numbers in a Surah into concise human ranges
+ * (e.g. [2, 3, 4, 8, 9, 28] -> "2–4, 8–9, 28").
+ */
+export function formatCompactVerseRanges(verseNumbers: number[]): string {
+  const uniqueSorted = Array.from(
+    new Set(verseNumbers.filter((n) => Number.isInteger(n) && n >= 1)),
+  ).sort((a, b) => a - b);
+  if (uniqueSorted.length === 0) return "";
+  const parts: string[] = [];
+  let start = uniqueSorted[0]!;
+  let end = start;
+  for (let i = 1; i < uniqueSorted.length; i += 1) {
+    const val = uniqueSorted[i]!;
+    if (val === end + 1) {
+      end = val;
+    } else {
+      parts.push(start === end ? `${start}` : `${start}–${end}`);
+      start = val;
+      end = val;
+    }
+  }
+  parts.push(start === end ? `${start}` : `${start}–${end}`);
+  return parts.join(", ");
+}
+
+/**
+ * Groups all queued ayahs for a Revision mode cleanly by Surah (one entry per Surah),
+ * preserving priority ordering so a learner sees each Surah once regardless of how
+ * many scattered ayahs inside it are due.
+ */
+export function buildRevisionSurahGroups(input: {
+  mode: RevisionMode;
+  reviews: Record<string, VerseReviewRecord>;
+  inventory: MemorisationInventoryState;
+  targetedTasks: TargetedPracticeTask[];
+  prefs: RevisionPreferences;
+  customSelection?:
+    | { kind: "surah"; chapterId: number; startVerse: number; endVerse: number }
+    | { kind: "juz"; juzNumber: number };
+  now?: Date;
+}): RevisionSurahGroup[] {
+  const now = input.now ?? new Date();
+  const nowMs = now.getTime();
+  const records = Object.values(input.reviews);
+  let candidates: RevisionQueueTarget[] = [];
+
+  if (input.mode === "due") {
+    candidates = records
+      .filter((r) => isVerseDueForReview(r, now))
+      .sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.masteryPercent - b.masteryPercent)
+      .map((r): RevisionQueueTarget | null => {
+        const parsed = parseVerseKey(r.verseKey);
+        if (!parsed) return null;
+        return {
+          verseKey: r.verseKey,
+          chapterId: parsed.chapterId,
+          verseNumber: parsed.verseNumber,
+          origin: "assessed-due",
+          dueLabel: r.repetitions === 0 ? "Needs first full recall" : "Scheduled review due",
+        };
+      })
+      .filter((item): item is RevisionQueueTarget => item !== null);
+  } else if (input.mode === "sabqi") {
+    candidates = records
+      .filter((r) => isSabqiRecord(r, input.prefs, nowMs))
+      .sort((a, b) => {
+        const aDue = isVerseDueForReview(a, now) ? 0 : 1;
+        const bDue = isVerseDueForReview(b, now) ? 0 : 1;
+        return aDue - bDue || b.lastRatedAt.localeCompare(a.lastRatedAt);
+      })
+      .map((r): RevisionQueueTarget | null => {
+        const parsed = parseVerseKey(r.verseKey);
+        if (!parsed) return null;
+        return {
+          verseKey: r.verseKey,
+          chapterId: parsed.chapterId,
+          verseNumber: parsed.verseNumber,
+          origin: "sabqi",
+          dueLabel: `Studied within ${input.prefs.sabqiWindowDays}d`,
+        };
+      })
+      .filter((item): item is RevisionQueueTarget => item !== null);
+  } else if (input.mode === "weak") {
+    candidates = records
+      .filter((r) => isWeakAssessedRecord(r))
+      .sort((a, b) => a.masteryPercent - b.masteryPercent)
+      .map((r): RevisionQueueTarget | null => {
+        const parsed = parseVerseKey(r.verseKey);
+        if (!parsed) return null;
+        return {
+          verseKey: r.verseKey,
+          chapterId: parsed.chapterId,
+          verseNumber: parsed.verseNumber,
+          origin: "weak",
+          dueLabel: "Needs practice",
+        };
+      })
+      .filter((item): item is RevisionQueueTarget => item !== null);
+  } else if (input.mode === "mistake-recovery") {
+    candidates = input.targetedTasks
+      .filter((t) => !t.resolved)
+      .map((t): RevisionQueueTarget | null => {
+        const parsed = parseVerseKey(t.verseKey);
+        if (!parsed) return null;
+        return {
+          verseKey: t.verseKey,
+          chapterId: parsed.chapterId,
+          verseNumber: parsed.verseNumber,
+          origin: "mistake-recovery",
+          dueLabel: t.reason || "Practice mistake follow-up",
+        };
+      })
+      .filter((item): item is RevisionQueueTarget => item !== null);
+  } else if (input.mode === "custom" && input.customSelection) {
+    const built = buildRevisionSessionTargets({ ...input });
+    candidates = built.targets;
+  } else {
+    // Long-Term Review ("manzil"): assessed long-term records + declared portions grouped cleanly by Surah
+    const assessed = records
+      .filter((r) => isManzilRecord(r, input.prefs))
+      .sort((a, b) => a.dueAt.localeCompare(b.dueAt))
+      .map((r): RevisionQueueTarget | null => {
+        const parsed = parseVerseKey(r.verseKey);
+        if (!parsed) return null;
+        return {
+          verseKey: r.verseKey,
+          chapterId: parsed.chapterId,
+          verseNumber: parsed.verseNumber,
+          origin: "manzil-review",
+          dueLabel: `Long-term cycle (${r.intervalDays}d)`,
+        };
+      })
+      .filter((item): item is RevisionQueueTarget => item !== null);
+
+    const seenKeys = new Set(assessed.map((item) => item.verseKey));
+    const capacity = Math.max(3, Math.min(30, input.prefs.dailyRevisionCapacity || 10));
+    const allInventorySegments = input.inventory.portions.flatMap(expandPortionToVerseRanges);
+    const mergedMap = mergeChapterIntervals(allInventorySegments);
+    const declaredTargets: RevisionQueueTarget[] = [];
+    for (const [chId, intervals] of Array.from(mergedMap.entries()).sort((a, b) => a[0] - b[0])) {
+      let addedForChapter = 0;
+      for (const [s, e] of intervals) {
+        for (let v = s; v <= e && addedForChapter < capacity; v += 1) {
+          const vk = `${chId}:${v}`;
+          if (seenKeys.has(vk)) continue;
+          seenKeys.add(vk);
+          declaredTargets.push({
+            verseKey: vk,
+            chapterId: chId,
+            verseNumber: v,
+            origin: "declared-inventory",
+            dueLabel: "From already-memorised Quran",
+          });
+          addedForChapter += 1;
+        }
+        if (addedForChapter >= capacity) break;
+      }
+    }
+    candidates = [...assessed, ...declaredTargets];
+  }
+
+  const byChapter = new Map<number, RevisionQueueTarget[]>();
+  const chapterOrder: number[] = [];
+  for (const target of candidates) {
+    let bucket = byChapter.get(target.chapterId);
+    if (!bucket) {
+      bucket = [];
+      byChapter.set(target.chapterId, bucket);
+      chapterOrder.push(target.chapterId);
+    }
+    if (!bucket.some((existing) => existing.verseKey === target.verseKey)) {
+      bucket.push(target);
+    }
+  }
+
+  return chapterOrder.map((chapterId) => {
+    const items = (byChapter.get(chapterId) ?? []).slice().sort((a, b) => a.verseNumber - b.verseNumber);
+    const meta = QURAN_SURAH_META[chapterId - 1];
+    return {
+      chapterId,
+      surahName: meta?.nameSimple ?? `Surah ${chapterId}`,
+      rangeSummary: formatCompactVerseRanges(items.map((item) => item.verseNumber)),
+      targets: items,
+    };
+  });
+}

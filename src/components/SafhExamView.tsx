@@ -96,7 +96,7 @@ const SKILL_DISPLAY_NAMES: Record<PracticeSkillSelection, string> = {
   "verse-builder": "Verse Builder",
   "listen-select": "Listen & Select",
   "continue-ayah": "Next Ayah",
-  mutashabihat: "Mutashabihat",
+  mutashabihat: "Similar Verses",
   "missing-words": "Missing Words",
   "mistake-recovery": "Mistake Recovery",
   "identify-surah": "Identify Surah",
@@ -419,7 +419,7 @@ export function SafhExamView({
       if (!builtQueue.length) {
         const message =
           skill === "mutashabihat"
-            ? "No curated Mutashabihat notes are available in this Surah yet."
+            ? "No similar-verse pairs are available in this Surah yet."
             : skill === "mistake-recovery"
               ? "No flagged verses are currently waiting in Mistake Recovery for this Surah."
               : "Not enough verses in this Surah for that skill. Try Daily practice instead.";

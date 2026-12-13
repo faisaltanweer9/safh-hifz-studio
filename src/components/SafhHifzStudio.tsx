@@ -1751,7 +1751,7 @@ export default function SafhHifzStudio({
                           type="button"
                           role="switch"
                           aria-checked={showMutashabihat}
-                          aria-label="Toggle Mutashabihat Guard"
+                          aria-label="Toggle similar verses hint"
                           onClick={() => setShowMutashabihat((prev) => !prev)}
                           className={`${s.toggleSwitch} ${
                             showMutashabihat ? s.toggleSwitchOn : ""
@@ -1935,6 +1935,33 @@ export default function SafhHifzStudio({
                       </div>
 
                       <div className={s.ayahActionsRow}>
+                        {!isRecallLocked ? (
+                          <button
+                            type="button"
+                            className={`${s.actionBtn} ${recallLevel !== "visible" ? s.actionBtnActive : ""}`}
+                            aria-label={
+                              recallLevel === "visible"
+                                ? `Hide ayah ${verse.verseKey} and test from memory`
+                                : `Hide ayah ${verse.verseKey} back into flashcard`
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (recallLevel === "visible") {
+                                if (revealed) {
+                                  setAssistedKeys((prev) => ({ ...prev, [verse.verseKey]: true }));
+                                }
+                                setRecallLevel("blindfold");
+                                setRevealedKeys({});
+                                setActiveVerseIndex(actualIndex);
+                              } else {
+                                setRevealedKeys({});
+                              }
+                            }}
+                          >
+                            <EyeOff size={13} />
+                            <span>{recallLevel === "visible" ? "Hide & test" : "Hide card"}</span>
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           className={`${s.actionBtn} ${showTranslation ? s.actionBtnActive : ""}`}
@@ -2215,6 +2242,7 @@ export default function SafhHifzStudio({
                       reviewRecord={review}
                       hasNextAyah={actualIndex < verses.length - 1}
                       hideInlineRevealButton={viewMode !== "list"}
+                      hideHeaderToggle={true}
                       onHideCard={() => setRevealedKeys({})}
                       onSwitchToRecall={() => {
                         if (didModeProvideAssistance(recallLevel) || revealed) {

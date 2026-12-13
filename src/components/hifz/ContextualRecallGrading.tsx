@@ -32,6 +32,7 @@ interface ContextualRecallGradingProps {
   reviewRecord?: VerseReviewRecord;
   hasNextAyah?: boolean;
   hideInlineRevealButton?: boolean;
+  hideHeaderToggle?: boolean;
   onHideCard?: () => void;
   onSwitchToRecall?: () => void;
   onRevealToCompare: () => void;
@@ -62,6 +63,7 @@ export default function ContextualRecallGrading({
   reviewRecord,
   hasNextAyah = false,
   hideInlineRevealButton = false,
+  hideHeaderToggle = false,
   onHideCard,
   onSwitchToRecall,
   onRevealToCompare,
@@ -157,7 +159,7 @@ export default function ContextualRecallGrading({
                 assistanceUsed ? "with hints" : "from memory"
               }):`}
         </span>
-        {recallLevel === "visible" && onSwitchToRecall ? (
+        {!hideHeaderToggle && recallLevel === "visible" && onSwitchToRecall ? (
           <button
             type="button"
             onClick={onSwitchToRecall}
@@ -167,7 +169,7 @@ export default function ContextualRecallGrading({
             <span>Hide text &amp; test</span>
             <ArrowRight size={13} />
           </button>
-        ) : recallLevel !== "visible" && isRevealedForCompare && onHideCard ? (
+        ) : !hideHeaderToggle && recallLevel !== "visible" && isRevealedForCompare && onHideCard ? (
           <button
             type="button"
             onClick={onHideCard}

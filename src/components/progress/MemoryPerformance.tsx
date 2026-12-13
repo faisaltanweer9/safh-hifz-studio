@@ -30,7 +30,7 @@ export default function MemoryPerformance({ memoryLab }: MemoryPerformanceProps)
 
       {!memoryLab.hasAnyAttempts ? (
         <p className={p.subCopy}>
-          No attempts yet. Try a short Verse Builder, Next Ayah, or Mutashabihat practice session to
+          No attempts yet. Try a short Verse Builder, Next Ayah, or Similar Verses practice session to
           see exercise-specific accuracy and assisted-recall ratios.
         </p>
       ) : (

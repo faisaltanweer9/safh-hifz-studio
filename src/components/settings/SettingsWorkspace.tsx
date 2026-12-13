@@ -472,15 +472,14 @@ export default function SettingsWorkspace({
             Revision Preferences
           </h2>
           <p className={s.sectionCopy}>
-            Configures how Safh separates recent memorisation (Sabqi) from long-term revision
-            (Manzil).
+            Configures how Safh separates recently studied ayahs from long-term revision.
           </p>
         </div>
 
         <div className={s.row}>
           <div className={s.rowText}>
-            <span className={s.rowLabel}>Recent Memorisation Window (Sabqi)</span>
-            <span className={s.rowHint}>Verses rated within this many days stay in your Sabqi review group.</span>
+            <span className={s.rowLabel}>Recently Studied Window</span>
+            <span className={s.rowHint}>Verses rated within this many days stay in Recently Studied.</span>
           </div>
           <div className={s.controlGroup}>
             {([3, 7, 14] as const).map((days) => (
@@ -500,8 +499,8 @@ export default function SettingsWorkspace({
 
         <div className={s.row}>
           <div className={s.rowText}>
-            <span className={s.rowLabel}>Long-Term Revision Threshold (Manzil)</span>
-            <span className={s.rowHint}>Minimum review interval before verses move into Manzil cycle.</span>
+            <span className={s.rowLabel}>Long-Term Review Threshold</span>
+            <span className={s.rowHint}>Minimum review interval before verses move into Long-Term Review.</span>
           </div>
           <div className={s.controlGroup}>
             {([14, 30, 60] as const).map((days) => (

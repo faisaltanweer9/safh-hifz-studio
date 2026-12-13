@@ -9,7 +9,10 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Eye,
+  EyeOff,
   Flag,
   Headphones,
   Layers,
@@ -17,7 +20,6 @@ import {
   RotateCcw,
   Shuffle,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   Volume2,
 } from "lucide-react";
@@ -58,6 +60,7 @@ import {
   addDeclaredPortion,
   buildContinuousPortionSelection,
   buildRevisionSessionTargets,
+  buildRevisionSurahGroups,
   computeRevisionOverviewCounts,
   DEFAULT_REVISION_PREFERENCES,
   getJuzVerseSegments,
@@ -67,6 +70,7 @@ import {
   recordPortionRevisionAssessment,
   removeDeclaredPortion,
   savePortionRevisionLogs,
+  saveRevisionPreferences,
   type ContinuousPortionSelection,
   type MemorisationInventoryState,
   type PortionRevisionAssessmentRecord,
@@ -159,11 +163,13 @@ const fetchHifzChapter = async (url: string): Promise<HifzChapterPayload> => {
   return (await res.json()) as HifzChapterPayload;
 };
 
+const REVISION_RECALL_DEFAULT_KEY = "safh_revision_recall_default_v1";
+
 const RECALL_DESCRIPTIONS: Array<{ id: RecallLevel; label: string; hint: string }> = [
-  { id: "blindfold", label: "Full Recall", hint: "No visible answer — recite completely from memory" },
-  { id: "blur", label: "Masked", hint: "Selected words hidden softly until compared" },
-  { id: "first-words", label: "First Words", hint: "Opening-word assistance to prompt memory" },
-  { id: "visible", label: "Study", hint: "Complete verse visible (does not count as unaided recall)" },
+  { id: "blindfold", label: "Hidden", hint: "Recite completely from memory" },
+  { id: "blur", label: "Masked", hint: "Selected words softened until revealed" },
+  { id: "first-words", label: "First Words", hint: "Opening-word hint visible" },
+  { id: "visible", label: "Full Verse", hint: "Complete verse visible" },
 ];
 
 export default function RevisionWorkspace({
@@ -184,6 +190,9 @@ export default function RevisionWorkspace({
   // Deterministic initial state on SSR and CSR to prevent React hydration mismatch (#418)
   const [activeTab, setActiveTab] = useState<RevisionTab>(initialTab ?? "due");
   const [revPrefs, setRevPrefs] = useState<RevisionPreferences>(DEFAULT_REVISION_PREFERENCES);
+  const [revisionSettingsOpen, setRevisionSettingsOpen] = useState(false);
+  const [defaultRevisionRecall, setDefaultRevisionRecall] = useState<RecallLevel>("first-words");
+  const [expandedSurahs, setExpandedSurahs] = useState<Record<number, boolean>>({});
   const [studioPrefs, setStudioPrefs] = useState<StudioPrefsLite>({
     scriptVariant: "uthmani",
     arabicFontRem: 2.15,
@@ -254,6 +263,19 @@ export default function RevisionWorkspace({
   useEffect(() => {
     setRevPrefs(loadRevisionPreferences());
     setPortionLogs(loadPortionRevisionLogs());
+    try {
+      const savedDefaultRecall = localStorage.getItem(REVISION_RECALL_DEFAULT_KEY);
+      if (
+        savedDefaultRecall === "blindfold" ||
+        savedDefaultRecall === "blur" ||
+        savedDefaultRecall === "first-words" ||
+        savedDefaultRecall === "visible"
+      ) {
+        setDefaultRevisionRecall(savedDefaultRecall);
+      }
+    } catch {
+      // Ignore storage error
+    }
     const syncStudioPrefs = () => {
       try {
         const rawStudio = localStorage.getItem("safh_studio_prefs_v1");
@@ -316,6 +338,55 @@ export default function RevisionWorkspace({
     [portionLogs],
   );
 
+  const updateRevPrefs = (patch: Partial<RevisionPreferences>) => {
+    setRevPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      saveRevisionPreferences(next);
+      return next;
+    });
+  };
+
+  const updateDefaultRevisionRecall = (nextRecall: RecallLevel) => {
+    setDefaultRevisionRecall(nextRecall);
+    try {
+      localStorage.setItem(REVISION_RECALL_DEFAULT_KEY, nextRecall);
+    } catch {
+      // Ignore storage error
+    }
+  };
+
+  const customSelectionValue = useMemo(
+    () =>
+      activeTab === "custom"
+        ? customKind === "surah"
+          ? {
+              kind: "surah" as const,
+              chapterId: customChapterId,
+              startVerse: customStartVerse,
+              endVerse: customEndVerse,
+            }
+          : { kind: "juz" as const, juzNumber: customJuz }
+        : undefined,
+    [activeTab, customKind, customChapterId, customStartVerse, customEndVerse, customJuz],
+  );
+
+  const surahGroups = useMemo(() => {
+    if (activeTab === "inventory") return [];
+    return buildRevisionSurahGroups({
+      mode: activeTab,
+      reviews,
+      inventory,
+      targetedTasks,
+      prefs: revPrefs,
+      customSelection: customSelectionValue,
+    });
+  }, [activeTab, reviews, inventory, targetedTasks, revPrefs, customSelectionValue]);
+
+  const allQueueTargets = useMemo(
+    () => surahGroups.flatMap((group) => group.targets),
+    [surahGroups],
+  );
+
   const previewQueue = useMemo(() => {
     if (activeTab === "inventory") return null;
     return buildRevisionSessionTargets({
@@ -324,30 +395,9 @@ export default function RevisionWorkspace({
       inventory,
       targetedTasks,
       prefs: revPrefs,
-      customSelection:
-        activeTab === "custom"
-          ? customKind === "surah"
-            ? {
-                kind: "surah",
-                chapterId: customChapterId,
-                startVerse: customStartVerse,
-                endVerse: customEndVerse,
-              }
-            : { kind: "juz", juzNumber: customJuz }
-          : undefined,
+      customSelection: customSelectionValue,
     });
-  }, [
-    activeTab,
-    reviews,
-    inventory,
-    targetedTasks,
-    revPrefs,
-    customKind,
-    customChapterId,
-    customStartVerse,
-    customEndVerse,
-    customJuz,
-  ]);
+  }, [activeTab, reviews, inventory, targetedTasks, revPrefs, customSelectionValue]);
 
   const currentTarget = session ? session.targets[session.cursor] ?? null : null;
   const fetchChapterId =
@@ -387,38 +437,58 @@ export default function RevisionWorkspace({
   const startRevisionSession = (
     modeOverride?: RevisionMode,
     preferredChapter?: number | null,
+    explicitTargets?: RevisionQueueTarget[],
+    startVerseKey?: string,
   ) => {
     const mode = modeOverride ?? (activeTab === "inventory" ? "manzil" : activeTab);
-    const built = buildRevisionSessionTargets({
-      mode,
-      reviews,
-      inventory,
-      targetedTasks,
-      prefs: revPrefs,
-      preferredChapterId: preferredChapter ?? null,
-      customSelection:
-        mode === "custom"
-          ? customKind === "surah"
-            ? {
-                kind: "surah",
-                chapterId: customChapterId,
-                startVerse: customStartVerse,
-                endVerse: customEndVerse,
-              }
-            : { kind: "juz", juzNumber: customJuz }
-          : undefined,
-    });
+    let sessionTargets: RevisionQueueTarget[];
+    let sessionPrimaryChapterId: number;
 
-    if (built.targets.length === 0) {
+    if (explicitTargets && explicitTargets.length > 0) {
+      sessionTargets = explicitTargets;
+      sessionPrimaryChapterId = preferredChapter ?? explicitTargets[0]!.chapterId;
+    } else {
+      const built = buildRevisionSessionTargets({
+        mode,
+        reviews,
+        inventory,
+        targetedTasks,
+        prefs: revPrefs,
+        preferredChapterId: preferredChapter ?? null,
+        customSelection:
+          mode === "custom"
+            ? customKind === "surah"
+              ? {
+                  kind: "surah",
+                  chapterId: customChapterId,
+                  startVerse: customStartVerse,
+                  endVerse: customEndVerse,
+                }
+              : { kind: "juz", juzNumber: customJuz }
+            : undefined,
+      });
+      sessionTargets = built.targets;
+      sessionPrimaryChapterId = built.primaryChapterId;
+    }
+
+    if (sessionTargets.length === 0) {
       onNotice("No ayahs matched that queue yet.", "error");
       return;
     }
 
+    const startIdx = startVerseKey
+      ? Math.max(0, sessionTargets.findIndex((t) => t.verseKey === startVerseKey))
+      : 0;
+
     stopAudio();
     setContinuousSession(null);
-    const initialRecall: RecallLevel = mode === "manzil" ? "blindfold" : "first-words";
+    setRevisionSettingsOpen(false);
+    const initialRecall: RecallLevel =
+      mode === "manzil" && defaultRevisionRecall === "visible"
+        ? "blindfold"
+        : defaultRevisionRecall;
     setRecallLevel(initialRecall);
-    setRevealed(false);
+    setRevealed(initialRecall === "visible");
     setShowTranslation(false);
     setAssistedInVerse(didModeProvideAssistance(initialRecall));
     sessionSeqRef.current += 1;
@@ -429,9 +499,9 @@ export default function RevisionWorkspace({
     setSession({
       id: `${mode}-${suffix}`,
       mode,
-      primaryChapterId: built.primaryChapterId,
-      targets: built.targets,
-      cursor: 0,
+      primaryChapterId: sessionPrimaryChapterId,
+      targets: sessionTargets,
+      cursor: startIdx,
       ratedKeys: [],
       stepSavedRating: null,
       independentCount: 0,
@@ -910,55 +980,118 @@ export default function RevisionWorkspace({
     <div className={r.revisionRoot}>
       <header className={r.pageHeader}>
         <div>
-          <span className={r.eyebrow}>Revision Queue</span>
           <h1 className={r.title}>Ready to Review</h1>
           <p className={r.subtitle}>
-            Verses you study in Hifz appear here when it is time to review them. Start a Quick
-            Review Test or open any verse directly.
+            Practise what you memorised and strengthen weaker ayahs at your own pace.
           </p>
         </div>
 
         <div className={r.controlRow}>
           <button
             type="button"
-            onClick={() => onOpenHifzStudio(activeChapterId || 1, 1)}
-            className={r.primaryBtn}
+            onClick={() => setRevisionSettingsOpen((prev) => !prev)}
+            className={`${r.secondaryBtn} ${revisionSettingsOpen ? r.secondaryBtnActive : ""}`}
+            aria-expanded={revisionSettingsOpen}
           >
-            <BookOpen size={15} />
-            <span>Start Hifz</span>
-          </button>
-          <Link href="/settings" className={r.secondaryBtn}>
             <SlidersHorizontal size={15} />
             <span>Revision settings</span>
-          </Link>
+          </button>
         </div>
       </header>
 
-      {/* Queue Overview Strip */}
-      <section className={r.summaryStrip} aria-label="Revision queues summary">
-        <article className={r.metricTile}>
-          <span className={r.metricLabel}>Due Now</span>
-          <strong className={r.metricValue}>{counts.dueCount}</strong>
-          <span className={r.metricHint}>Scheduled today</span>
-        </article>
-        <article className={r.metricTile}>
-          <span className={r.metricLabel}>Recently Studied</span>
-          <strong className={r.metricValue}>{counts.sabqiCount}</strong>
-          <span className={r.metricHint}>Last {revPrefs.sabqiWindowDays} days</span>
-        </article>
-        <article className={r.metricTile}>
-          <span className={r.metricLabel}>Long-Term Review</span>
-          <strong className={r.metricValue}>{counts.manzilAssessedCount}</strong>
-          <span className={r.metricHint}>{revPrefs.manzilMinIntervalDays}d+ interval</span>
-        </article>
-        <article className={r.metricTile}>
-          <span className={r.metricLabel}>Memorised Surahs</span>
-          <strong className={r.metricValue}>{counts.declaredSelfReportedAyahs}</strong>
-          <span className={r.metricHint}>
-            {counts.declaredPortionCount} declared portion{counts.declaredPortionCount === 1 ? "" : "s"}
-          </span>
-        </article>
-      </section>
+      {revisionSettingsOpen ? (
+        <section className={r.panel} aria-label="Revision settings">
+          <div className={r.panelHeader}>
+            <div>
+              <h2 className={r.panelTitle}>Revision Settings</h2>
+              <p className={r.mutedCopy}>
+                Choose how Revision groups your ayahs and opens flashcards.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRevisionSettingsOpen(false)}
+              className={r.primaryBtn}
+            >
+              <span>Done</span>
+            </button>
+          </div>
+
+          <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span className={r.metricLabel}>Recently Studied Window</span>
+              <div className={r.controlRow}>
+                {([3, 7, 14] as const).map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() => updateRevPrefs({ sabqiWindowDays: days })}
+                    className={`${r.secondaryBtn} ${
+                      revPrefs.sabqiWindowDays === days ? r.secondaryBtnActive : ""
+                    }`}
+                  >
+                    {days} days
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span className={r.metricLabel}>Long-Term Review Threshold</span>
+              <div className={r.controlRow}>
+                {([14, 30, 60] as const).map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() => updateRevPrefs({ manzilMinIntervalDays: days })}
+                    className={`${r.secondaryBtn} ${
+                      revPrefs.manzilMinIntervalDays === days ? r.secondaryBtnActive : ""
+                    }`}
+                  >
+                    {days} days
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span className={r.metricLabel}>Ayahs per Session</span>
+              <div className={r.controlRow}>
+                {([5, 10, 20, 30] as const).map((cap) => (
+                  <button
+                    key={cap}
+                    type="button"
+                    onClick={() => updateRevPrefs({ dailyRevisionCapacity: cap })}
+                    className={`${r.secondaryBtn} ${
+                      revPrefs.dailyRevisionCapacity === cap ? r.secondaryBtnActive : ""
+                    }`}
+                  >
+                    {cap}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span className={r.metricLabel}>Default Flashcard View</span>
+              <div className={r.controlRow}>
+                {RECALL_DESCRIPTIONS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => updateDefaultRevisionRecall(item.id)}
+                    className={`${r.secondaryBtn} ${
+                      defaultRevisionRecall === item.id ? r.secondaryBtnActive : ""
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {/* Active Shuffled Revision Test OR Continuous Portion Session OR Ayah-by-Ayah Session */}
       {shuffleSession ? (
@@ -1330,6 +1463,33 @@ export default function RevisionWorkspace({
               >
                 <span>{showTranslation ? "Hide Translation" : "Translation"}</span>
               </button>
+
+              {!isChapterLoading &&
+              continuousVerses.length > 0 &&
+              (continuousSession.recallMode === "visible" ||
+                continuousSession.revealedForCompare) ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setContinuousSession((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            recallMode:
+                              prev.recallMode === "visible" ? "blindfold" : prev.recallMode,
+                            revealedForCompare: false,
+                          }
+                        : prev,
+                    )
+                  }
+                  className={r.secondaryBtn}
+                >
+                  <EyeOff size={15} />
+                  <span>
+                    {continuousSession.recallMode === "visible" ? "Hide & test" : "Hide passage"}
+                  </span>
+                </button>
+              ) : null}
             </div>
 
             {continuousSession.recallMode !== "visible" && !continuousSession.revealedForCompare ? (
@@ -1493,41 +1653,35 @@ export default function RevisionWorkspace({
           <section className={r.panel} aria-label="Revision session summary">
             <div className={r.panelHeader}>
               <div>
-                <span className={r.eyebrow}>Session Summary</span>
+                <span className={r.eyebrow}>Revision Complete</span>
                 <h2 className={r.panelTitle}>
-                  Completed {session.ratedKeys.length} ayah{session.ratedKeys.length === 1 ? "" : "s"} in{" "}
+                  Revised {session.ratedKeys.length} ayah{session.ratedKeys.length === 1 ? "" : "s"} in{" "}
                   {activeSessionSurahName ?? `Surah ${session.primaryChapterId}`}
                 </h2>
+                <p className={r.mutedCopy} style={{ marginTop: 4 }}>
+                  {allQueueTargets.length > 0
+                    ? `${allQueueTargets.length} ayah${allQueueTargets.length === 1 ? "" : "s"} still queued in this view.`
+                    : "All caught up in this revision view."}
+                </p>
               </div>
               <CheckCircle2 size={22} style={{ color: "var(--status-success)" }} />
             </div>
 
             <div className={r.summaryStrip}>
               <div className={r.metricTile}>
-                <span className={r.metricLabel}>Independent Recall</span>
+                <span className={r.metricLabel}>From Memory</span>
                 <strong className={r.metricValue}>{session.independentCount}</strong>
-                <span className={r.metricHint}>Rated without revealing cues</span>
+                <span className={r.metricHint}>Recalled without hints</span>
               </div>
               <div className={r.metricTile}>
-                <span className={r.metricLabel}>Assisted Recall</span>
+                <span className={r.metricLabel}>With Hints</span>
                 <strong className={r.metricValue}>{session.assistedCount}</strong>
-                <span className={r.metricHint}>Revealed or read directly</span>
+                <span className={r.metricHint}>Checked text or hints</span>
               </div>
               <div className={r.metricTile}>
                 <span className={r.metricLabel}>Needs Another Pass</span>
                 <strong className={r.metricValue}>{session.againCount}</strong>
-                <span className={r.metricHint}>Queued back within 1 day</span>
-              </div>
-              <div className={r.metricTile}>
-                <span className={r.metricLabel}>Jannah Tree</span>
-                <strong className={r.metricValue}>
-                  {session.rewardDispatched ? "+2 Drops" : `${session.ratedKeys.length}/2`}
-                </strong>
-                <span className={r.metricHint}>
-                  {session.rewardDispatched
-                    ? "Recorded in Today's Tree"
-                    : "Rate 2+ ayahs for revision drop"}
-                </span>
+                <span className={r.metricHint}>Kept ready to review</span>
               </div>
             </div>
 
@@ -1537,23 +1691,10 @@ export default function RevisionWorkspace({
                 className={r.primaryBtn}
                 onClick={() => setSession(null)}
               >
-                <span>Back to Revision Queues</span>
+                <span>Back to Revision</span>
               </button>
               <Link href="/" className={r.secondaryBtn}>
                 <span>Return to Today</span>
-              </Link>
-              <button
-                type="button"
-                className={r.secondaryBtn}
-                onClick={() => onOpenHifzStudio(session.primaryChapterId, 1)}
-              >
-                <span>Open Surah in Hifz Studio</span>
-              </button>
-              <Link href="/exam" className={r.secondaryBtn}>
-                <span>Open Practice</span>
-              </Link>
-              <Link href="/progress#quran-coverage" className={r.secondaryBtn}>
-                <span>View Coverage</span>
               </Link>
             </div>
           </section>
@@ -1562,16 +1703,24 @@ export default function RevisionWorkspace({
             <div className={r.sessionMetaRow}>
               <div>
                 <span className={r.eyebrow}>
-                  {activeSessionSurahName ?? `Surah ${session.primaryChapterId}`} · Ayah{" "}
-                  {currentTarget?.verseNumber} ({session.cursor + 1} of {session.targets.length})
+                  Revising {activeSessionSurahName ?? `Surah ${session.primaryChapterId}`} · Ayah{" "}
+                  {currentTarget?.verseNumber} ({session.cursor + 1} / {session.targets.length})
                 </span>
-                <p className={r.mutedCopy}>
-                  {currentTarget?.dueLabel} · Self-assessment schedules your next review (not
-                  external Tajweed verification).
-                </p>
+                <p className={r.mutedCopy}>{currentTarget?.dueLabel}</p>
               </div>
-              <button type="button" onClick={handleFinishEarly} className={r.secondaryBtn}>
-                Finish Session
+              <button
+                type="button"
+                onClick={() => {
+                  if (session.ratedKeys.length === 0) {
+                    stopAudio();
+                    setSession(null);
+                  } else {
+                    handleFinishEarly();
+                  }
+                }}
+                className={r.secondaryBtn}
+              >
+                Back to Revision
               </button>
             </div>
 
@@ -1630,6 +1779,29 @@ export default function RevisionWorkspace({
               >
                 <span>{showTranslation ? "Hide Translation" : "Translation"}</span>
               </button>
+
+              {!isChapterLoading && Boolean(arabicText) && !maskedView.isHidden ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (recallLevel === "visible") {
+                      setRecallLevel("blindfold");
+                      setRevealed(false);
+                    } else {
+                      setRevealed(false);
+                    }
+                  }}
+                  className={r.secondaryBtn}
+                  aria-label={
+                    recallLevel === "visible"
+                      ? `Hide ayah ${currentTarget?.verseKey} and test from memory`
+                      : `Hide ayah ${currentTarget?.verseKey} back into flashcard`
+                  }
+                >
+                  <EyeOff size={15} />
+                  <span>{recallLevel === "visible" ? "Hide & test" : "Hide card"}</span>
+                </button>
+              ) : null}
             </div>
 
             {audioStatus === "error" && audioErrorMsg ? (
@@ -1716,6 +1888,7 @@ export default function RevisionWorkspace({
                 savedRating={session.stepSavedRating}
                 reviewRecord={reviews[currentTarget.verseKey]}
                 hasNextAyah={true}
+                hideHeaderToggle={true}
                 onHideCard={() => setRevealed(false)}
                 onSwitchToRecall={() => {
                   setRecallLevel("blindfold");
@@ -1739,17 +1912,17 @@ export default function RevisionWorkspace({
           <nav className={r.tabBar} aria-label="Revision queue filter">
             {(
               [
-                { id: "due", label: "Due Now", count: counts.dueCount },
-                { id: "sabqi", label: "Recent (Sabqi)", count: counts.sabqiCount },
+                { id: "due", label: "Due Today", count: counts.dueCount },
+                { id: "sabqi", label: "Recently Studied", count: counts.sabqiCount },
                 {
                   id: "manzil",
-                  label: "Manzil",
+                  label: "Long-Term Review",
                   count: counts.manzilAssessedCount + counts.declaredPortionCount,
                 },
-                { id: "weak", label: "Weak", count: counts.weakCount },
+                { id: "weak", label: "Needs Practice", count: counts.weakCount },
                 { id: "mistake-recovery", label: "Mistakes", count: counts.mistakeCount },
                 { id: "custom", label: "Custom Range", count: 0 },
-                { id: "inventory", label: "Inventory", count: counts.declaredPortionCount },
+                { id: "inventory", label: "Already Memorised", count: counts.declaredPortionCount },
               ] as Array<{ id: RevisionTab; label: string; count: number }>
             ).map((q) => (
               <button
@@ -1769,11 +1942,10 @@ export default function RevisionWorkspace({
             <section className={r.panel} aria-label="Self-reported memorisation inventory">
               <div className={r.panelHeader}>
                 <div>
-                  <h2 className={r.panelTitle}>Previously Memorised Quran Inventory</h2>
+                  <h2 className={r.panelTitle}>Already Memorised Quran</h2>
                   <p className={r.mutedCopy}>
-                    Declare full Juz / Parah, Surahs, or ayah ranges you already memorised before using
-                    Safh. Stored separately from assessed retention — never fabricates historical
-                    reviews or dumps thousands of overdue tasks.
+                    Add full Juz / Parah, Surahs, or ayah ranges you already memorised to include them
+                    in long-term revision.
                   </p>
                 </div>
               </div>
@@ -1862,8 +2034,8 @@ export default function RevisionWorkspace({
 
               {inventory.portions.length === 0 ? (
                 <p className={r.mutedCopy}>
-                  No self-reported portions added yet. Add a Juz or Surah above to feed your
-                  manageable daily Manzil revision queue.
+                  No portions added yet. Add a Juz / Parah or Surah above to feed your daily
+                  long-term review queue.
                 </p>
               ) : (
                 <div className={r.inventoryList}>
@@ -1873,7 +2045,7 @@ export default function RevisionWorkspace({
                         <strong style={{ color: "var(--text-primary)", fontSize: "0.92rem" }}>
                           {portion.label}
                         </strong>
-                        <div className={r.metricHint}>Self-reported · Separate from assessed history</div>
+                        <div className={r.metricHint}>Saved in Already Memorised</div>
                       </div>
                       <div className={r.controlRow}>
                         <button
@@ -1886,7 +2058,7 @@ export default function RevisionWorkspace({
                           }
                           className={r.secondaryBtn}
                         >
-                          <span>Revise Slice</span>
+                          <span>Revise</span>
                           <ArrowRight size={14} />
                         </button>
                         <button
@@ -1931,27 +2103,27 @@ export default function RevisionWorkspace({
                     {activeTab === "due"
                       ? "Due Today"
                       : activeTab === "sabqi"
-                        ? `Recent Memorisation · Sabqi (Last ${revPrefs.sabqiWindowDays} Days)`
+                        ? `Recently Studied (Last ${revPrefs.sabqiWindowDays} Days)`
                         : activeTab === "manzil"
-                          ? "Long-Term Revision · Manzil"
+                          ? "Long-Term Review"
                           : activeTab === "weak"
-                            ? "Weak Verses (Below 60% Recall)"
+                            ? "Needs Practice"
                             : activeTab === "mistake-recovery"
-                              ? "Mistake Recovery Queue"
+                              ? "Mistakes to Review"
                               : "Custom Revision Range"}
                   </h2>
                   <p className={r.mutedCopy}>
                     {activeTab === "due"
-                      ? "Verses scheduled for review today based on when you last practised them."
+                      ? "Verses ready for review today."
                       : activeTab === "sabqi"
-                        ? `Strengthens verses studied within the last ${revPrefs.sabqiWindowDays} days before they fade.`
+                        ? `Verses studied within the last ${revPrefs.sabqiWindowDays} days.`
                         : activeTab === "manzil"
-                          ? "Rotates assessed long-term ayahs plus bounded daily batches from your self-reported Juz/Surah inventory."
+                          ? "Well-known ayahs and portions from your Already Memorised list."
                           : activeTab === "weak"
-                            ? "Only verses explicitly graded below 60% or rated Again appear here — unassessed ayahs are never marked weak."
+                            ? "Ayahs you marked Hard or Again."
                             : activeTab === "mistake-recovery"
-                              ? "Verses flagged from Practice mistakes awaiting clean unassisted recall."
-                              : "Pick any Surah range or Juz for a focused unassisted or assisted revision session."}
+                              ? "Ayahs missed in Practice tests."
+                              : "Pick any Surah, Juz / Parah, or ayah range to revise."}
                   </p>
                 </div>
               </div>
@@ -1980,22 +2152,17 @@ export default function RevisionWorkspace({
                 </div>
               ) : null}
 
-              {previewQueue && previewQueue.targets.length > 0 ? (
+              {surahGroups.length > 0 ? (
                 <>
                   <div className={r.panelHeader}>
                     <span className={r.mutedCopy}>
-                      <strong>{previewQueue.targets.length}</strong> ayah
-                      {previewQueue.targets.length === 1 ? "" : "s"} in queue ·{" "}
-                      {QURAN_SURAH_META[previewQueue.primaryChapterId - 1]?.nameSimple}
+                      <strong>{allQueueTargets.length}</strong> ayah
+                      {allQueueTargets.length === 1 ? "" : "s"} across{" "}
+                      <strong>{surahGroups.length}</strong> Surah
+                      {surahGroups.length === 1 ? "" : "s"}
                     </span>
 
                     <div className={r.controlRow}>
-                      {activeTab === "mistake-recovery" ? (
-                        <Link href="/exam" className={r.secondaryBtn}>
-                          <Sparkles size={15} />
-                          <span>Open Practice</span>
-                        </Link>
-                      ) : null}
                       {activeTab === "custom" ? (
                         <button
                           type="button"
@@ -2019,7 +2186,7 @@ export default function RevisionWorkspace({
                           <BookOpen size={15} />
                           <span>Continuous Pass</span>
                         </button>
-                      ) : activeTab === "manzil" ? (
+                      ) : activeTab === "manzil" && previewQueue ? (
                         <button
                           type="button"
                           onClick={() =>
@@ -2044,7 +2211,7 @@ export default function RevisionWorkspace({
                       <button
                         type="button"
                         disabled={startingShuffle}
-                        onClick={() => void handleStartShuffledTest(previewQueue.targets)}
+                        onClick={() => void handleStartShuffledTest(allQueueTargets)}
                         className={r.primaryBtn}
                       >
                         <Shuffle size={15} />
@@ -2052,58 +2219,157 @@ export default function RevisionWorkspace({
                       </button>
                       <button
                         type="button"
-                        onClick={() => startRevisionSession(activeTab)}
+                        onClick={() =>
+                          startRevisionSession(
+                            activeTab,
+                            surahGroups[0]!.chapterId,
+                            surahGroups[0]!.targets,
+                          )
+                        }
                         className={r.secondaryBtn}
                       >
                         <RotateCcw size={15} />
-                        <span>Ayah-by-Ayah</span>
+                        <span>Revise All</span>
                       </button>
                     </div>
                   </div>
 
-                  {/* Minimal Pending Ayahs Queue List */}
-                  <div className={r.inventoryList} aria-label="Queued revision ayahs">
-                    {previewQueue.targets.slice(0, 10).map((target) => {
-                      const surah = QURAN_SURAH_META[target.chapterId - 1];
-                      const rev = reviews[target.verseKey];
+                  {/* Surah-Grouped Revision List (1 entry per Surah; tap Surah to inspect its ayahs) */}
+                  <div className={r.inventoryList} aria-label="Queued revision Surahs">
+                    {surahGroups.map((group) => {
+                      const isExpanded = Boolean(expandedSurahs[group.chapterId]);
                       return (
-                        <div key={target.verseKey} className={r.inventoryRow}>
-                          <div>
-                            <strong style={{ color: "var(--text-primary)", fontSize: "0.9rem" }}>
-                              {surah?.nameSimple ?? `Surah ${target.chapterId}`} · {target.verseKey}
-                            </strong>
-                            <div className={r.metricHint}>
-                              {rev
-                                ? `${rev.masteryPercent}% · Next: ${formatReviewDueDate(rev.dueAt, rev.intervalDays)}`
-                                : target.dueLabel}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => onOpenHifzStudio(target.chapterId, target.verseNumber)}
-                            className={r.secondaryBtn}
+                        <div
+                          key={group.chapterId}
+                          style={{
+                            borderRadius: 12,
+                            border: "1px solid var(--border-subtle)",
+                            background: "var(--bg-soft)",
+                            overflow: "hidden",
+                          }}
+                        >
+                          <div
+                            className={r.inventoryRow}
+                            style={{ border: "none", background: "transparent" }}
                           >
-                            <span>Open in Hifz</span>
-                            <ArrowRight size={14} />
-                          </button>
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              onClick={() =>
+                                setExpandedSurahs((prev) => ({
+                                  ...prev,
+                                  [group.chapterId]: !prev[group.chapterId],
+                                }))
+                              }
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 10,
+                                background: "transparent",
+                                border: "none",
+                                padding: 0,
+                                textAlign: "left",
+                                cursor: "pointer",
+                                color: "inherit",
+                                flex: "1 1 200px",
+                              }}
+                            >
+                              {isExpanded ? (
+                                <ChevronDown size={16} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                              ) : (
+                                <ChevronRight size={16} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                              )}
+                              <div>
+                                <strong style={{ color: "var(--text-primary)", fontSize: "0.95rem" }}>
+                                  {group.chapterId}. {group.surahName}
+                                </strong>
+                                <div className={r.metricHint}>
+                                  {group.targets.length} ayah{group.targets.length === 1 ? "" : "s"} ·{" "}
+                                  Ayahs {group.rangeSummary}
+                                </div>
+                              </div>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                startRevisionSession(activeTab, group.chapterId, group.targets)
+                              }
+                              className={r.secondaryBtn}
+                            >
+                              <span>Revise</span>
+                              <ArrowRight size={14} />
+                            </button>
+                          </div>
+
+                          {isExpanded ? (
+                            <div
+                              style={{
+                                borderTop: "1px solid var(--border-subtle)",
+                                padding: "8px 14px 12px",
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: 6,
+                              }}
+                            >
+                              {group.targets.map((target) => {
+                                const rev = reviews[target.verseKey];
+                                return (
+                                  <div
+                                    key={target.verseKey}
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "space-between",
+                                      gap: 10,
+                                      padding: "6px 8px",
+                                      borderRadius: 8,
+                                      background: "var(--bg-surface)",
+                                    }}
+                                  >
+                                    <div>
+                                      <strong style={{ color: "var(--text-primary)", fontSize: "0.86rem" }}>
+                                        Ayah {target.verseKey}
+                                      </strong>
+                                      <div className={r.metricHint}>
+                                        {rev
+                                          ? `${rev.masteryPercent}% · Next: ${formatReviewDueDate(rev.dueAt, rev.intervalDays)}`
+                                          : target.dueLabel}
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        startRevisionSession(
+                                          activeTab,
+                                          group.chapterId,
+                                          group.targets,
+                                          target.verseKey,
+                                        )
+                                      }
+                                      className={r.secondaryBtn}
+                                      style={{ minHeight: 34, padding: "0 12px", fontSize: "0.8rem" }}
+                                    >
+                                      <span>Revise</span>
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : null}
                         </div>
                       );
                     })}
-                    {previewQueue.targets.length > 10 ? (
-                      <p className={r.mutedCopy}>
-                        Showing first 10 of {previewQueue.targets.length} queued ayahs.
-                      </p>
-                    ) : null}
                   </div>
                 </>
               ) : (
                 <div className={r.controlRow}>
                   <span className={r.mutedCopy}>
                     {activeTab === "manzil"
-                      ? "No long-term items yet. Add a Juz / Parah or Surah under Memorised Surahs, or complete reviews in Hifz."
+                      ? "No long-term items yet. Add a Juz / Parah or Surah under Already Memorised."
                       : activeTab === "mistake-recovery"
-                        ? "No unresolved Practice mistakes queued right now."
-                        : "No ayahs currently waiting in this queue."}
+                        ? "No Practice mistakes queued right now."
+                        : "Nothing waiting in this view right now."}
                   </span>
                   {activeTab === "manzil" ? (
                     <button
@@ -2117,11 +2383,11 @@ export default function RevisionWorkspace({
                   ) : (
                     <button
                       type="button"
-                      onClick={() => onOpenHifzStudio(activeChapterId || 67, 1)}
+                      onClick={() => onOpenHifzStudio(activeChapterId || 1, 1)}
                       className={r.secondaryBtn}
                     >
                       <BookOpen size={15} />
-                      <span>Study in Hifz Studio</span>
+                      <span>Open Memorise</span>
                     </button>
                   )}
                   <button

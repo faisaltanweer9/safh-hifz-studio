@@ -47,94 +47,58 @@ interface PracticeHomeProps {
 
 interface SkillRowDef {
   id: Exclude<PracticeSkillSelection, "mixed">;
-  group: "recall" | "recognition" | "connections" | "personal";
   title: string;
   description: string;
   icon: React.ReactNode;
 }
 
-const OBJECTIVE_GROUPS: Array<{
-  id: SkillRowDef["group"];
-  heading: string;
-  subtitle: string;
-}> = [
-  {
-    id: "recall",
-    heading: "Recall & Reconstruction",
-    subtitle: "Rebuild canonical ayah word order and recall omitted phrases from memory.",
-  },
-  {
-    id: "recognition",
-    heading: "Recognition & Listening",
-    subtitle: "Identify verses from reciter audio and locate Surahs cleanly.",
-  },
-  {
-    id: "connections",
-    heading: "Connections & Precision",
-    subtitle: "Anchor consecutive ayah transitions and similar cross-Quran phrases.",
-  },
-  {
-    id: "personal",
-    heading: "Personal Improvement",
-    subtitle: "Targeted follow-up on ayahs missed during earlier practice.",
-  },
-];
-
 const SKILL_ROWS: SkillRowDef[] = [
   {
     id: "verse-builder",
-    group: "recall",
     title: "Verse Builder",
-    description: "Reconstruct scrambled Quranic tiles in canonical order",
+    description: "Put scrambled ayah words back in order",
     icon: <ListOrdered size={17} strokeWidth={1.75} />,
   },
   {
     id: "missing-words",
-    group: "recall",
     title: "Missing Words",
-    description: "Restore omitted canonical words from memory",
+    description: "Fill in the missing words from memory",
     icon: <Puzzle size={17} strokeWidth={1.75} />,
   },
   {
     id: "recite-memory",
-    group: "recall",
     title: "Recite from Memory",
-    description: "Experimental browser speech or typed self-check (not Tajweed verification)",
+    description: "Speak or type the verse from memory",
     icon: <Mic size={17} strokeWidth={1.75} />,
   },
   {
     id: "listen-select",
-    group: "recognition",
     title: "Listen & Select",
-    description: "Hear a Qari recitation clip and identify the matching ayah",
+    description: "Match recitation audio to the right ayah",
     icon: <Headphones size={17} strokeWidth={1.75} />,
   },
   {
     id: "identify-surah",
-    group: "recognition",
     title: "Identify Surah",
-    description: "Trace non-ambiguous verses back to their Surah",
+    description: "Name which Surah an ayah belongs to",
     icon: <BookOpen size={17} strokeWidth={1.75} />,
   },
   {
     id: "continue-ayah",
-    group: "connections",
     title: "Next Ayah",
-    description: "Connect transitions by choosing the canonical following ayah",
+    description: "Choose the ayah that follows",
     icon: <ArrowRight size={17} strokeWidth={1.75} />,
   },
   {
     id: "mutashabihat",
-    group: "connections",
-    title: "Mutashabihat",
-    description: "Distinguish curated similar phrases across Quran passages",
+    title: "Similar Verses",
+    description: "Tell similar Quran verses apart",
     icon: <GitBranch size={17} strokeWidth={1.75} />,
   },
   {
     id: "mistake-recovery",
-    group: "personal",
     title: "Mistake Recovery",
-    description: "Focused revisit of ayahs missed in previous practice",
+    description: "Practise ayahs you missed earlier",
     icon: <RotateCcw size={17} strokeWidth={1.75} />,
   },
 ];
@@ -156,17 +120,15 @@ export default function PracticeHome({
   onStartSession,
 }: PracticeHomeProps) {
   const chapterName = currentChapter?.nameSimple ?? `Surah ${activeChapterId}`;
-  const verseCount = verses.length || currentChapter?.versesCount || 0;
 
   return (
     <div className={m.labHome}>
-      {/* Editorial Header */}
+      {/* Compact Header */}
       <header className={m.homeHeader}>
         <div className={m.homeTitleCol}>
-          <span className={m.eyebrow}>Hifz Tests &amp; Practice</span>
-          <h1 className={m.homeTitle}>Test what you remember.</h1>
+          <h1 className={m.homeTitle}>Tests</h1>
           <p className={m.homeSubtitle}>
-            Short recall quizzes across any Surah or Juz / Parah.
+            Short quizzes across any Surah or Juz / Parah.
           </p>
         </div>
 
@@ -174,28 +136,25 @@ export default function PracticeHome({
           <div className={m.accuracyPill} aria-label="First-attempt accuracy summary">
             <span>Accuracy</span>
             <span className={m.accuracyStrong}>{lifetimeAccuracy.displayValue}</span>
-            <span>· {lifetimeAccuracy.caption}</span>
           </div>
           <Link href="/progress" className={m.secondaryBtn}>
             <BarChart3 size={14} />
-            <span>Progress &amp; Heatmap</span>
+            <span>Progress</span>
           </Link>
         </div>
       </header>
 
-      {/* Recommended Test + Portion & Length Controls (Immediately Visible) */}
-      <section className={m.dailyCard} aria-label="Mixed Hifz test">
+      {/* Primary Quick Test & Portion Controls */}
+      <section className={m.dailyCard} aria-label="Quick Mixed Test">
         <div className={m.dailyTopRow}>
           <div className={m.dailyIntro}>
             <div className={m.dailyIconBox} aria-hidden="true">
-              <Brain size={21} strokeWidth={1.75} />
+              <Brain size={20} strokeWidth={1.75} />
             </div>
             <div>
               <h2 className={m.dailyHeading}>Quick Mixed Test</h2>
               <p className={m.dailyDesc}>
-                Random mix of recall, Next Ayah, audio &amp; Surah checks in{" "}
-                <strong>{selectedPortion.label}</strong> ({verseCount} ayah
-                {verseCount === 1 ? "" : "s"} · {questionCount} questions).
+                Mixed quiz across {selectedPortion.label}.
               </p>
             </div>
           </div>
@@ -214,11 +173,11 @@ export default function PracticeHome({
         {hasLoadError && verses.length === 0 ? (
           <div className={m.mistakeStrip} role="alert">
             <div className={m.mistakeText}>
-              <strong>Could not load Surah {activeChapterId} for testing.</strong>
+              <strong>Could not load Surah {activeChapterId}.</strong>
               <span className={m.mistakeSub}>Check your connection and retry.</span>
             </div>
             <button type="button" onClick={onRetryLoad} className={m.secondaryBtn}>
-              Retry Surah
+              Retry
             </button>
           </div>
         ) : null}
@@ -229,7 +188,7 @@ export default function PracticeHome({
               portion={selectedPortion}
               allowRange
               onChange={onSelectPortion}
-              triggerAriaLabel="Choose Surah, Juz / Parah, or ayah range for practice"
+              triggerAriaLabel="Choose Surah, Juz / Parah, or ayah range for tests"
             />
 
             <div className={m.countGroup} role="group" aria-label="Number of questions">
@@ -246,26 +205,17 @@ export default function PracticeHome({
               ))}
             </div>
           </div>
-
-          <span className={m.mistakeSub}>
-            {isLoadingChapter && verses.length === 0
-              ? "Loading Surah verses…"
-              : `${questionCount} questions · ${selectedPortion.label}`}
-          </span>
         </div>
       </section>
 
-      {/* Conditional Recent Mistakes Strip (strictly omitted when empty) */}
+      {/* Conditional Recent Mistakes Strip (only when unresolved mistakes exist) */}
       {unresolvedTasksInScope.length > 0 ? (
-        <section className={m.mistakeStrip} aria-label="Queued mistake recovery">
+        <section className={m.mistakeStrip} aria-label="Mistake review">
           <div className={m.mistakeText}>
             <strong>
-              {unresolvedTasksInScope.length} queued practice item
+              {unresolvedTasksInScope.length} missed ayah
               {unresolvedTasksInScope.length === 1 ? "" : "s"} in {chapterName}
             </strong>
-            <span className={m.mistakeSub}>
-              Revisit missed items cleanly across two unassisted sessions to clear recovery.
-            </span>
           </div>
           <button
             type="button"
@@ -278,69 +228,55 @@ export default function PracticeHome({
         </section>
       ) : null}
 
-      {/* All 8 Interactive Test Modes (Immediately Discoverable) */}
-      <section aria-label="Choose a specific test type" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-        {OBJECTIVE_GROUPS.map((group) => {
-          const groupRows = SKILL_ROWS.filter((s) => s.group === group.id);
-          return (
-            <div key={group.id}>
-              <div className={m.sectionHeadingRow} style={{ marginBottom: 10 }}>
-                <div>
-                  <h2 className={m.sectionTitle}>{group.heading}</h2>
-                  <p className={m.mistakeSub}>{group.subtitle}</p>
-                </div>
-              </div>
+      {/* Unified Minimal List of All Test Modes (no categories or filler copy) */}
+      <section aria-label="All Hifz test modes">
+        <div className={m.skillGrid}>
+          {SKILL_ROWS.map((skill) => {
+            const isRecoveryEmpty =
+              skill.id === "mistake-recovery" && unresolvedTasksInScope.length === 0;
+            const isSimilarEmpty =
+              skill.id === "mutashabihat" && !hasMutashabihatInScope;
+            const disabled =
+              isLoadingChapter ||
+              verses.length === 0 ||
+              isRecoveryEmpty ||
+              isSimilarEmpty;
 
-              <div className={m.skillGrid}>
-                {groupRows.map((skill) => {
-                  const isRecoveryEmpty =
-                    skill.id === "mistake-recovery" && unresolvedTasksInScope.length === 0;
-                  const isMutashabihatEmpty =
-                    skill.id === "mutashabihat" && !hasMutashabihatInScope;
-                  const disabled =
-                    isLoadingChapter ||
-                    verses.length === 0 ||
-                    isRecoveryEmpty ||
-                    isMutashabihatEmpty;
-
-                  return (
-                    <button
-                      key={skill.id}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => onStartSession(skill.id)}
-                      className={m.skillRowBtn}
-                    >
-                      <div className={m.skillRowLeft}>
-                        <span className={m.skillIconWrap} aria-hidden="true">
-                          {skill.icon}
+            return (
+              <button
+                key={skill.id}
+                type="button"
+                disabled={disabled}
+                onClick={() => onStartSession(skill.id)}
+                className={m.skillRowBtn}
+              >
+                <div className={m.skillRowLeft}>
+                  <span className={m.skillIconWrap} aria-hidden="true">
+                    {skill.icon}
+                  </span>
+                  <div className={m.skillCopy}>
+                    <div className={m.skillTitleLine}>
+                      <span>{skill.title}</span>
+                      {skill.id === "mistake-recovery" && unresolvedTasksInScope.length > 0 ? (
+                        <span className={m.skillBadge}>
+                          {unresolvedTasksInScope.length}
                         </span>
-                        <div className={m.skillCopy}>
-                          <div className={m.skillTitleLine}>
-                            <span>{skill.title}</span>
-                            {skill.id === "mistake-recovery" && unresolvedTasksInScope.length > 0 ? (
-                              <span className={m.skillBadge}>
-                                {unresolvedTasksInScope.length} queued
-                              </span>
-                            ) : null}
-                          </div>
-                          <span className={m.skillDesc}>
-                            {isRecoveryEmpty
-                              ? "No missed items queued in this Surah yet"
-                              : isMutashabihatEmpty
-                                ? "Switch to Al-Mulk, Al-Fatihah, or Al-Kahf for curated pairs"
-                                : skill.description}
-                          </span>
-                        </div>
-                      </div>
-                      <ChevronRight size={17} className={m.skillChevron} aria-hidden="true" />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
+                      ) : null}
+                    </div>
+                    <span className={m.skillDesc}>
+                      {isRecoveryEmpty
+                        ? "No missed ayahs in this Surah"
+                        : isSimilarEmpty
+                          ? "Available in Al-Fatihah, Al-Kahf, and Al-Mulk"
+                          : skill.description}
+                    </span>
+                  </div>
+                </div>
+                <ChevronRight size={17} className={m.skillChevron} aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
       </section>
     </div>
   );

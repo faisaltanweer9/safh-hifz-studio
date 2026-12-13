@@ -550,11 +550,11 @@
   border-color: var(--border-accent);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .optionsPopoverBackdrop {
     align-items: flex-end;
     justify-content: center;
-    padding: 16px 12px 12px;
+    padding: 0;
   }
 
   .optionsPopoverPanel {
@@ -1724,8 +1724,27 @@
   margin-top: auto;
   z-index: 22;
   width: 100%;
-  background: var(--bg-canvas);
-  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-interactive);
+  box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.06);
+}
+
+@media (min-width: 768px) and (max-height: 780px) {
+  .studioRoot {
+    min-height: auto;
+  }
+
+  .workspaceGrid {
+    padding-bottom: 12px;
+  }
+
+  .audioDockWrap {
+    position: static;
+    margin-top: 4px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-panel);
+    box-shadow: none;
+  }
 }
 
 .audioDockWrapQuiet {
@@ -1989,8 +2008,8 @@
 @media (max-width: 767px) {
   .studioRoot {
     min-height: auto;
-    padding-bottom: 12px;
-    gap: 8px;
+    padding-bottom: 8px;
+    gap: 6px;
   }
 
   .studioRootQuiet {
@@ -1998,8 +2017,12 @@
   }
 
   .studioHeader {
-    gap: 6px;
-    padding-bottom: 6px;
+    gap: 4px;
+    padding-bottom: 4px;
+  }
+
+  .surahHeading {
+    font-size: 1.32rem;
   }
 
   .headerTopRow {
@@ -2092,22 +2115,27 @@
   }
 
   .bismillah {
-    font-size: 1.32rem;
+    font-size: 1.18rem;
     padding: 0;
+    line-height: 1.45;
   }
 
   .ayahEditorial {
-    padding: 2px 0 10px;
-    gap: 10px;
+    padding: 2px 0 8px;
+    gap: 8px;
   }
 
   .ayahEditorial:not(.ayahEditorialListItem) {
-    padding: 14px;
-    border-radius: 16px;
+    padding: 12px;
+    border-radius: 14px;
   }
 
   .gradeSection {
-    padding: 12px;
+    padding: 10px;
+  }
+
+  .gradeChoiceCard {
+    padding: 8px 10px;
   }
 
   .workspaceGrid {
@@ -2115,7 +2143,7 @@
   }
 
   .ayahReadingStage {
-    min-height: 120px;
+    min-height: 76px;
   }
 
   .arabicCanvas {
@@ -2163,8 +2191,9 @@
     right: 0;
     bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
     max-width: none;
-    background: var(--bg-navigation);
-    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-interactive);
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
   }
 
   .audioDockWrapQuiet {
@@ -2172,7 +2201,7 @@
   }
 
   .audioDock {
-    min-height: 54px;
+    min-height: 50px;
     padding: 4px 12px 6px;
     gap: 3px;
   }
@@ -2213,6 +2242,22 @@
   .sheetContainer .inspectorBody {
     padding-left: 16px;
     padding-right: 16px;
+  }
+}
+
+/* Prevent fixed audio dock from slicing cards on phones & narrow windows (up to 860px tall) */
+@media (max-width: 767px) and (max-height: 860px) {
+  .workspaceGrid {
+    padding-bottom: 16px;
+  }
+
+  .audioDockWrap,
+  .audioDockWrapQuiet {
+    position: static;
+    margin-top: 4px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    box-shadow: none;
   }
 }
 

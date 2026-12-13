@@ -68,10 +68,12 @@ import type {
   TafsirPayload,
 } from "@/lib/hifz-data";
 import {
+  buildPortionFromJuz,
   buildPortionFromSurah,
   LAST_VIEWED_STORAGE_KEY,
   type SharedQuranPortion,
 } from "@/lib/hifz-portion";
+import { getJuzVerseSegments } from "@/lib/progress/memorisation-inventory";
 
 import ContextualRecallGrading from "./hifz/ContextualRecallGrading";
 import HifzAudioDock, { type AudioPlaybackStatus } from "./hifz/HifzAudioDock";
@@ -1289,27 +1291,30 @@ export default function SafhHifzStudio({
       };
     });
 
-    if (viewMode === "focus" && ratedIdx >= 0 && ratedIdx < verses.length - 1) {
-      if (gradeAdvanceTimerRef.current !== null) {
-        window.clearTimeout(gradeAdvanceTimerRef.current);
-        gradeAdvanceTimerRef.current = null;
+    const ratingLabel =
+      rating === "again"
+        ? "Again"
+        : rating === "hard"
+          ? "Hard"
+          : rating === "good"
+            ? "Good"
+            : "Easy";
+
+    if (viewMode === "focus" && ratedIdx >= 0) {
+      if (ratedIdx < verses.length - 1) {
+        if (gradeAdvanceTimerRef.current !== null) {
+          window.clearTimeout(gradeAdvanceTimerRef.current);
+          gradeAdvanceTimerRef.current = null;
+        }
+        setActiveVerseIndex(ratedIdx + 1);
+        setRevealedKeys({});
+        setFirstWordHintKeys({});
+        setInspectedWord(null);
+        setActiveWordPosition(null);
+        onNotice(`Saved ${verseKey} · ${ratingLabel}`);
+      } else {
+        advanceToNextPortion(`Saved ${verseKey} · ${ratingLabel}`);
       }
-      setActiveVerseIndex(ratedIdx + 1);
-      setRevealedKeys({});
-      setFirstWordHintKeys({});
-      setInspectedWord(null);
-      setActiveWordPosition(null);
-      onNotice(
-        `Saved ${verseKey} · ${
-          rating === "again"
-            ? "Again"
-            : rating === "hard"
-              ? "Hard"
-              : rating === "good"
-                ? "Good"
-                : "Easy"
-        }`,
-      );
     }
   };
 
@@ -1342,6 +1347,81 @@ export default function SafhHifzStudio({
   const currentChapterSummary =
     (hifzData?.chapter?.id === activeChapterId ? hifzData.chapter : undefined) ??
     chapters.find((ch) => ch.id === activeChapterId);
+
+  const nextSurahOrJuzPortion = useMemo<SharedQuranPortion | null>(() => {
+    if (effectivePortion.kind === "juz" && effectivePortion.juzNumber) {
+      const segs = getJuzVerseSegments(effectivePortion.juzNumber);
+      const currSegIdx = segs.findIndex(
+        (seg) =>
+          seg.chapterId === activeChapterId &&
+          seg.startVerse === effectivePortion.startVerse,
+      );
+      if (currSegIdx >= 0 && currSegIdx < segs.length - 1) {
+        const nextSeg = segs[currSegIdx + 1]!;
+        return buildPortionFromJuz(effectivePortion.juzNumber, nextSeg.chapterId);
+      }
+      if (effectivePortion.juzNumber < 30) {
+        return buildPortionFromJuz(effectivePortion.juzNumber + 1);
+      }
+      return null;
+    }
+
+    const totalChapterVerses = currentChapterSummary?.versesCount ?? verses.length;
+    const reachesSurahEnd =
+      totalChapterVerses <= 0 || effectivePortion.endVerse >= totalChapterVerses;
+    if (reachesSurahEnd && activeChapterId < 114) {
+      return buildPortionFromSurah(activeChapterId + 1);
+    }
+    return null;
+  }, [activeChapterId, currentChapterSummary?.versesCount, effectivePortion, verses.length]);
+
+  const advanceToNextPortion = useCallback(
+    (ratingSuffix?: string) => {
+      if (!nextSurahOrJuzPortion) {
+        if (activeChapterId === 114) {
+          onNotice(
+            ratingSuffix
+              ? `${ratingSuffix} · Completed 114. An-Nas`
+              : "Completed 114. An-Nas",
+            "success",
+          );
+        }
+        return;
+      }
+
+      if (gradeAdvanceTimerRef.current !== null) {
+        window.clearTimeout(gradeAdvanceTimerRef.current);
+        gradeAdvanceTimerRef.current = null;
+      }
+      pendingResumeVerseRef.current = nextSurahOrJuzPortion.startVerse;
+      setRevealedKeys({});
+      setFirstWordHintKeys({});
+      setInspectedWord(null);
+      setActiveWordPosition(null);
+
+      if (onSelectPortion) {
+        onSelectPortion(nextSurahOrJuzPortion);
+      } else {
+        onSelectChapter(nextSurahOrJuzPortion.chapterId);
+      }
+
+      const completedName = currentChapterSummary?.nameSimple ?? `Surah ${activeChapterId}`;
+      onNotice(
+        ratingSuffix
+          ? `${ratingSuffix} · Completed ${completedName}, starting ${nextSurahOrJuzPortion.label}`
+          : `Completed ${completedName} · Starting ${nextSurahOrJuzPortion.label}`,
+        "success",
+      );
+    },
+    [
+      activeChapterId,
+      currentChapterSummary?.nameSimple,
+      nextSurahOrJuzPortion,
+      onNotice,
+      onSelectChapter,
+      onSelectPortion,
+    ],
+  );
 
   return (
     <div className={`${s.studioRoot} ${isQuietCanvas ? s.studioRootQuiet : ""}`}>
@@ -2240,7 +2320,8 @@ export default function SafhHifzStudio({
                       isAssistedAttempt={Boolean(assistedKeys[verse.verseKey])}
                       savedRating={lastRated[verse.verseKey] ?? null}
                       reviewRecord={review}
-                      hasNextAyah={actualIndex < verses.length - 1}
+                      hasNextAyah={actualIndex < verses.length - 1 || Boolean(nextSurahOrJuzPortion)}
+                      continueLabel={actualIndex < verses.length - 1 ? "Next" : "Next Surah"}
                       hideInlineRevealButton={viewMode !== "list"}
                       hideHeaderToggle={true}
                       onHideCard={() => setRevealedKeys({})}
@@ -2255,9 +2336,13 @@ export default function SafhHifzStudio({
                       onRevealToCompare={() => revealForCompare(verse.verseKey)}
                       onSelectGrade={(rating) => handleRateAyah(verse.verseKey, rating)}
                       onStartFreshAttempt={() => startFreshAttemptForVerse(verse.verseKey)}
-                      onContinueNext={() =>
-                        setActiveVerseIndex((prev) => Math.min(verses.length - 1, prev + 1))
-                      }
+                      onContinueNext={() => {
+                        if (actualIndex < verses.length - 1) {
+                          setActiveVerseIndex(actualIndex + 1);
+                        } else {
+                          advanceToNextPortion();
+                        }
+                      }}
                     />
                   </article>
                 );
@@ -2308,8 +2393,8 @@ export default function SafhHifzStudio({
 
       {/* Persistent Single Audio Dock */}
       <HifzAudioDock
-        chapterName={hifzData?.chapter.nameSimple ?? "Al-Fatihah"}
-        verseKey={activeVerse?.verseKey ?? `${activeChapterId}:1`}
+        chapterName={currentChapterSummary?.nameSimple ?? `Surah ${activeChapterId}`}
+        verseKey={activeVerse?.verseKey ?? `${activeChapterId}:${effectivePortion.startVerse}`}
         reciterId={reciterId}
         reciterShortName={activeReciterShort}
         audioStatus={effectiveAudioStatus}
@@ -2319,10 +2404,18 @@ export default function SafhHifzStudio({
         currentLoopCount={currentLoopCount}
         loopTarget={loopTarget}
         playbackSpeed={playbackSpeed}
-        rangeStart={rangeStart}
-        rangeEnd={rangeEnd}
+        rangeStart={loadedChapterId === activeChapterId ? rangeStart : effectivePortion.startVerse}
+        rangeEnd={
+          loadedChapterId === activeChapterId
+            ? rangeEnd
+            : (currentChapterSummary?.versesCount ?? effectivePortion.endVerse)
+        }
         rangeLoopEnabled={rangeLoopEnabled}
-        totalVerses={verses.length}
+        totalVerses={
+          loadedChapterId === activeChapterId
+            ? verses.length
+            : (currentChapterSummary?.versesCount ?? verses.length)
+        }
         canPrev={activeVerseIndex > 0}
         canNext={activeVerseIndex < verses.length - 1}
         isQuietCanvas={isQuietCanvas}

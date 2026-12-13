@@ -31,6 +31,7 @@ interface ContextualRecallGradingProps {
   savedRating: ReviewRating | null;
   reviewRecord?: VerseReviewRecord;
   hasNextAyah?: boolean;
+  continueLabel?: string;
   hideInlineRevealButton?: boolean;
   hideHeaderToggle?: boolean;
   onHideCard?: () => void;
@@ -62,6 +63,7 @@ export default function ContextualRecallGrading({
   savedRating,
   reviewRecord,
   hasNextAyah = false,
+  continueLabel = "Next",
   hideInlineRevealButton = false,
   hideHeaderToggle = false,
   onHideCard,
@@ -106,7 +108,7 @@ export default function ContextualRecallGrading({
                 onClick={onContinueNext}
                 className={s.secondaryBtn}
               >
-                <span>Next</span>
+                <span>{continueLabel}</span>
                 <ArrowRight size={13} />
               </button>
             ) : null}

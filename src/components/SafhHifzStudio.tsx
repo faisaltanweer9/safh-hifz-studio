@@ -1738,9 +1738,7 @@ export default function SafhHifzStudio({
                           ? "Full Verse"
                           : recallLevel === "first-words"
                             ? "First Words"
-                            : recallLevel === "blur"
-                              ? "Mostly Hidden"
-                              : "From Memory"}
+                            : "From Memory"}
                       </span>
                       <ChevronDown size={13} />
                     </button>
@@ -1754,8 +1752,7 @@ export default function SafhHifzStudio({
                         {(
                           [
                             ["visible", "Show Full Verse", "Read and repeat the complete verse"],
-                            ["first-words", "First Words Only", "Keep opening words visible as a hint"],
-                            ["blur", "Hide Most Words", "Cover words lightly until you check"],
+                            ["first-words", "First Words Only", "Opening words shown, rest hidden"],
                             ["blindfold", "Recite From Memory", "Hide the whole verse to test yourself"],
                           ] as Array<[RecallLevel, string, string]>
                         ).map(([key, label, hint]) => (
@@ -2450,7 +2447,7 @@ export default function SafhHifzStudio({
                               <Link2 size={13} />
                               <span>
                                 {verse.mutashabihat.kind === "transition"
-                                  ? `Next verse connection (${verse.verseKey} → ${verse.mutashabihat.similarVerseKey})`
+                                  ? `Verse connection (${verse.verseKey} ↔ ${verse.mutashabihat.similarVerseKey})`
                                   : `Similar verse phrasing (${verse.mutashabihat.similarVerseKey})`}
                               </span>
                             </button>

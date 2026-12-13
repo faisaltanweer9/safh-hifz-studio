@@ -168,8 +168,7 @@ const REVISION_RECALL_DEFAULT_KEY = "safh_revision_recall_default_v1";
 
 const RECALL_DESCRIPTIONS: Array<{ id: RecallLevel; label: string; hint: string }> = [
   { id: "blindfold", label: "Hidden", hint: "Recite completely from memory" },
-  { id: "blur", label: "Masked", hint: "Selected words softened until revealed" },
-  { id: "first-words", label: "First Words", hint: "Opening-word hint visible" },
+  { id: "first-words", label: "First Words", hint: "Opening words shown, rest hidden" },
   { id: "visible", label: "Full Verse", hint: "Complete verse visible" },
 ];
 
@@ -319,9 +318,10 @@ export default function RevisionWorkspace({
     setPortionLogs(loadPortionRevisionLogs());
     try {
       const savedDefaultRecall = localStorage.getItem(REVISION_RECALL_DEFAULT_KEY);
-      if (
+      if (savedDefaultRecall === "blur") {
+        setDefaultRevisionRecall("blindfold");
+      } else if (
         savedDefaultRecall === "blindfold" ||
-        savedDefaultRecall === "blur" ||
         savedDefaultRecall === "first-words" ||
         savedDefaultRecall === "visible"
       ) {
@@ -1204,7 +1204,7 @@ export default function RevisionWorkspace({
 
             <div className={r.revSettingCard}>
               <span className={r.metricLabel}>Default Flashcard View</span>
-              <div className={r.revSegmented4}>
+              <div className={r.revSegmented3}>
                 {RECALL_DESCRIPTIONS.map((item) => (
                   <button
                     key={item.id}
@@ -1720,10 +1720,19 @@ export default function RevisionWorkspace({
                               }
                               style={{
                                 opacity:
-                                  continuousSession.recallMode === "blindfold" ? 0.45 : undefined,
+                                  continuousSession.recallMode === "blindfold" ||
+                                  continuousSession.recallMode === "first-words"
+                                    ? 0.45
+                                    : undefined,
                               }}
                             >
-                              {masked.maskedRemainder}
+                              {continuousSession.recallMode === "first-words"
+                                ? masked.maskedRemainder
+                                    .split(/\s+/)
+                                    .filter(Boolean)
+                                    .map(() => "•••")
+                                    .join(" ")
+                                : masked.maskedRemainder}
                             </span>
                           </>
                         ) : (
@@ -1987,9 +1996,20 @@ export default function RevisionWorkspace({
                         ) : null}
                         <span
                           className={recallLevel === "blur" ? r.arabicBlur : ""}
-                          style={{ opacity: recallLevel === "blindfold" ? 0.45 : undefined }}
+                          style={{
+                            opacity:
+                              recallLevel === "blindfold" || recallLevel === "first-words"
+                                ? 0.45
+                                : undefined,
+                          }}
                         >
-                          {maskedView.maskedRemainder}
+                          {recallLevel === "first-words"
+                            ? maskedView.maskedRemainder
+                                .split(/\s+/)
+                                .filter(Boolean)
+                                .map(() => "•••")
+                                .join(" ")
+                            : maskedView.maskedRemainder}
                         </span>
                       </>
                     ) : (

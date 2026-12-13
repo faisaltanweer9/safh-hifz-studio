@@ -333,4 +333,70 @@ describe("Volume 07: Public Beta, SUS/SEQ Analytics, Privacy & Admin Security", 
     );
     expect(adminRes.status).toBe(503);
   });
+
+  it("5. validates SUS polarity math for beta-round-1 vectors and separates returning participants across beta-round-2", async () => {
+    expect(calculateSusScore([5, 1, 5, 1, 5, 1, 5, 3, 4, 4])).toBe(85);
+    expect(calculateSusScore([5, 1, 5, 1, 5, 1, 5, 3, 5, 1])).toBe(95);
+
+    const feedbackRoute = await import("@/app/api/feedback/route");
+    const { listFeedbackSubmissions } = await import("@/lib/feedback/store");
+
+    const r1 = await feedbackRoute.POST(
+      new NextRequest("http://localhost:3000/api/feedback", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          idempotencyKey: "r1-returner",
+          participantId: "p_returning",
+          submissionKind: "research",
+          researchRound: "beta-round-1",
+          buildVersion: "0.7.0-beta",
+          consentAccepted: true,
+          adultConfirmed: true,
+          susResponses: [5, 1, 5, 1, 5, 1, 5, 3, 4, 4],
+          featureRatings: { todayGuidance: 5, hifzControlClarity: 1 },
+        }),
+      }),
+    );
+    expect(r1.status).toBe(201);
+
+    const r2 = await feedbackRoute.POST(
+      new NextRequest("http://localhost:3000/api/feedback", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          idempotencyKey: "r2-returner",
+          participantId: "p_returning",
+          submissionKind: "research",
+          researchRound: "beta-round-2",
+          buildVersion: "0.8.0-rc",
+          consentAccepted: true,
+          adultConfirmed: true,
+          susResponses: [5, 1, 5, 1, 5, 1, 5, 3, 5, 1],
+          featureRatings: { todayGuidance: 5, hifzControlClarity: 5 },
+        }),
+      }),
+    );
+    expect(r2.status).toBe(201);
+
+    const all = await listFeedbackSubmissions();
+    const aggAll = computeResearchAggregate({ responses: all, tasks: [], issues: [] });
+    expect(aggAll.roundComparisons).toHaveLength(2);
+    const aggRound1 = computeResearchAggregate({
+      responses: all,
+      tasks: [],
+      issues: [],
+      filterRound: "beta-round-1",
+    });
+    const aggRound2 = computeResearchAggregate({
+      responses: all,
+      tasks: [],
+      issues: [],
+      filterRound: "beta-round-2",
+    });
+    expect(aggRound1.sus.meanScore).toBe(85);
+    expect(aggRound1.featureRatings.find((x) => x.key === "hifzControlClarity")?.meanScore).toBe(1);
+    expect(aggRound2.sus.meanScore).toBe(95);
+    expect(aggRound2.featureRatings.find((x) => x.key === "hifzControlClarity")?.meanScore).toBe(5);
+  });
 });

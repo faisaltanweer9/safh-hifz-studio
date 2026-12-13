@@ -17,21 +17,21 @@ Safh is built on Next.js (`16.5.1`), TypeScript, and `@quranjs/api` (`v4.0.0`). 
 
 ---
 
-## Early Access Research & Product Validation (`0.7.0-beta`)
+## Early Access Research & Product Validation (`beta-round-1` / `0.7.0-beta`)
 
 During Early Access (`2026-12-11` to `2026-12-12`), Safh collected genuine beta submissions via `/feedback` and `/feedback/research` into Upstash Redis (`safh:v2:feedback:responses`, consent version `2026-12-v1`):
 
-- **Total Verified Beta Responses:** **`6`** distinct participants (`4` Quick Feedback, `2` Extended SUS Research)
-- **Device Reality:** **`6 / 6` (`100%`) Mobile phone** — directly guiding our mobile-first simplification
-- **Quick Feedback Satisfaction (`n = 4`):** **`5.0 / 5.0`** mean overall satisfaction; **`4.8 / 5.0`** mean return likelihood
-- **System Usability Scale (`n = 2`):** **`90.0 / 100`** mean SUS (`85.0` & `95.0` on `0.7.0-beta`)
-- **Moderated SEQ Tasks (`safh:v2:feedback:tasks`):** **`0`** recorded rows (explicitly reported as insufficient data — never estimated)
-- **Public Verbatim Testimonials:** **`0`** published (`2026-12-v1` covers anonymised aggregate insights rather than attributed quotes)
+- **Unique Pseudonymous Participants:** **`6`** (`6` submissions: `4` Quick Feedback, `2` Extended SUS Research)
+- **Device Reality:** **`6 / 6` (`100%`) Mobile phone** (`3` Dark, `3` Light, `5` Quran ID, `1` Guest)
+- **Quick Feedback Satisfaction (`n = 4`):** **`5.0 / 5.0`** mean overall satisfaction; **`4.75 / 5.0`** mean stated likelihood to use again
+- **System Usability Scale (`n = 2`):** **`90 / 100`** mean and median SUS (`85.0` & `95.0` on `0.7.0-beta`)
+- **Integrity Audit (`featureRatings`):** Audited bare `1–5` feature buttons (`Today guidance`: `3.0/5` vs `1.0/5` on other `0.7.0-beta` items) alongside SUS item 10 learning-curve signals; preserved `beta-round-1` data unaltered, added explicit `Disagree – Agree` polarity labels, and configured `beta-round-2` (`0.8.0-rc`)
+- **Observed Tasks (`safh:v2:feedback:tasks`) & Issues (`safh:v2:feedback:issues`):** **`0`** recorded rows (explicitly reported rather than estimated; **`0`** verbatim testimonials published under `2026-12-v1`)
 
-Qualitative themes (`0.7.0-beta` UI refinement requests, Jannah Tree level clarity, and mobile cognitive load walkthroughs) directly shaped post-beta commits `eb6ec98`, `ef4df88`, `84f13e4`, `5754661`, `b672458`, `8bc8a1f`, `6af3982`, and `47f35d7`.
+Note: These metrics evaluate `0.7.0-beta` (`beta-round-1`) and are not presented as post-redesign measurements or claims of proven memorisation retention. Post-beta UX simplification, plain-language rewrites, steady grading controls, and automatic Oasis progression trace directly to commits `eb6ec98`, `ef4df88`, `84f13e4`, `5754661`, `b672458`, `8bc8a1f`, `6af3982`, and `47f35d7`.
 
-- **Full Anonymised Research Report:** [docs/BETA_RESEARCH_REPORT.md](./docs/BETA_RESEARCH_REPORT.md)
-- **Public Read-Only Summary Page:** [`/research`](/research)
+- **Full Validation Report:** [docs/USER_RESEARCH_REPORT.md](./docs/USER_RESEARCH_REPORT.md)
+- **Public Read-Only Research Summary:** [`/research`](/research)
 
 ---
 
@@ -103,6 +103,6 @@ npm run smoke:routes
 ## Architecture & Documentation
 
 - [docs/architecture.md](./docs/architecture.md)
-- [docs/BETA_RESEARCH_REPORT.md](./docs/BETA_RESEARCH_REPORT.md)
+- [docs/USER_RESEARCH_REPORT.md](./docs/USER_RESEARCH_REPORT.md)
 - [docs/RELEASE_CANDIDATE_REPORT.md](./docs/RELEASE_CANDIDATE_REPORT.md)
 - [docs/DESIGN_SYSTEM.md](./docs/DESIGN_SYSTEM.md)

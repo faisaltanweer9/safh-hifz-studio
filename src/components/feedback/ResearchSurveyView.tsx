@@ -127,7 +127,9 @@ export default function ResearchSurveyView({ theme, onNotice }: ResearchSurveyVi
             <ArrowLeft size={14} />
             <span>Back to 20s Feedback</span>
           </Link>
-          <span className={f.eyebrowPill}>Optional Research Survey · ~2 minutes</span>
+          <span className={f.eyebrowPill}>
+            Optional Research Survey · {DEFAULT_RESEARCH_ROUND} · ~2 minutes
+          </span>
         </div>
 
         <h1 className={f.title}>Quick Usability Survey (SUS)</h1>
@@ -241,6 +243,12 @@ export default function ResearchSurveyView({ theme, onNotice }: ResearchSurveyVi
                 </label>
               </div>
 
+              <p className={f.metaText} style={{ margin: 0 }}>
+                Rating scale: <strong>1 = Strongly disagree</strong> ·{" "}
+                <strong>3 = Neutral</strong> · <strong>5 = Strongly agree</strong> ·{" "}
+                <strong>N/A = Did not try</strong>
+              </p>
+
               <div className={f.susList}>
                 {FEATURE_RESEARCH_ITEMS.map((item) => {
                   const current = featureRatings[item.key];
@@ -259,7 +267,10 @@ export default function ResearchSurveyView({ theme, onNotice }: ResearchSurveyVi
                               setFeatureRatings((prev) => ({ ...prev, [item.key]: val }))
                             }
                           >
-                            {val}
+                            <strong>{val}</strong>
+                            <span style={{ fontSize: "0.66rem" }}>
+                              {val === 1 ? "Disagree" : val === 3 ? "Neutral" : val === 5 ? "Agree" : ""}
+                            </span>
                           </button>
                         ))}
                         <button
@@ -271,7 +282,8 @@ export default function ResearchSurveyView({ theme, onNotice }: ResearchSurveyVi
                             setFeatureRatings((prev) => ({ ...prev, [item.key]: "na" }))
                           }
                         >
-                          N/A
+                          <strong>N/A</strong>
+                          <span style={{ fontSize: "0.66rem" }}>Skipped</span>
                         </button>
                       </div>
                     </fieldset>

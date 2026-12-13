@@ -174,7 +174,9 @@ export default function FeedbackView({ theme, onNotice }: FeedbackViewProps) {
   return (
     <div className={f.feedbackRoot}>
       <header className={f.headerBlock}>
-        <span className={f.eyebrowPill}>20-Second Feedback · Anonymous</span>
+        <span className={f.eyebrowPill}>
+          20-Second Feedback · {DEFAULT_RESEARCH_ROUND} · Anonymous
+        </span>
         <h1 className={f.title}>How is Safh working for you?</h1>
         <p className={f.subtitle}>
           Just tap your rating and drop an optional quick note—everything else is optional.

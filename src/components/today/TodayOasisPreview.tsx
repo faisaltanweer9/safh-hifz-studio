@@ -19,6 +19,9 @@ export default function TodayOasisPreview({ oasisState, theme }: TodayOasisPrevi
   const forest = selectHistoricalForest(oasisState);
   const slots = useMemo(() => [todayTree.slot], [todayTree.slot]);
   const pct = Math.min(100, Math.round((todayTree.drops / todayTree.dropsTarget) * 100));
+  const ringRadius = 17;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference * (1 - pct / 100);
 
   return (
     <section className={s.sectionPanel} aria-label="Today's Jannah Tree preview">
@@ -31,9 +34,36 @@ export default function TodayOasisPreview({ oasisState, theme }: TodayOasisPrevi
               : todayTree.species.nameEn}
           </h2>
         </div>
-        <span className={s.metricValue} style={{ fontSize: "0.95rem" }}>
-          {todayTree.drops}/{todayTree.dropsTarget} drops
-        </span>
+        <div className={s.ringStatWrap} title={`${todayTree.drops} of ${todayTree.dropsTarget} water drops today`}>
+          <div className={s.ringSvgWrap} aria-hidden="true">
+            <svg width="44" height="44" viewBox="0 0 44 44">
+              <circle
+                cx="22"
+                cy="22"
+                r={ringRadius}
+                fill="none"
+                strokeWidth="4"
+                className={s.ringTrack}
+              />
+              <circle
+                cx="22"
+                cy="22"
+                r={ringRadius}
+                fill="none"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringOffset}
+                transform="rotate(-90 22 22)"
+                className={`${s.ringProgress} ${todayTree.completed ? s.ringProgressDone : ""}`}
+              />
+            </svg>
+            <span className={s.ringCenterNum}>{todayTree.drops}</span>
+          </div>
+          <span className={s.metricLabel} style={{ fontWeight: 600 }}>
+            {todayTree.drops}/{todayTree.dropsTarget} drops
+          </span>
+        </div>
       </div>
 
       <div className={s.oasisPreviewStage}>

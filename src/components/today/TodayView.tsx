@@ -257,12 +257,12 @@ export default function TodayView({
               <div className={s.sectionHeader}>
                 <span className={s.sectionEyebrow}>Quran Circles</span>
                 <Link href="/circles" className={s.secondaryBtn}>
-                  <span>Open Circles</span>
+                  <span>Create or Join Circle</span>
                   <ArrowRight size={14} />
                 </Link>
               </div>
               <p className={s.mutedCopy}>
-                Share a 30-Juz / Parah Khatam or daily rhythm with family and friends.
+                Share a 30-Juz / Parah Khatam or daily memorisation rhythm privately with family and friends.
               </p>
             </section>
           )}

@@ -11,7 +11,9 @@
   min-height: 100dvh;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  background: var(--bg-canvas);
+  background:
+    radial-gradient(ellipse 72% 30% at 64% -6%, var(--accent-soft), transparent 72%),
+    var(--bg-canvas);
   color: var(--text-primary);
 }
 
@@ -205,19 +207,21 @@
 }
 
 .railItemActive {
-  background: var(--bg-soft);
-  color: var(--text-primary);
-  font-weight: 500;
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent-primary) 20%, transparent);
+  border-radius: 11px;
+  color: var(--accent-primary);
+  font-weight: 600;
 }
 
 .railItemActive::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 2px;
-  border-radius: 0 2px 2px 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
   background: var(--accent-primary);
 }
 
@@ -741,6 +745,24 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+.shellFooterMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.shellFooterLink {
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color var(--motion-micro) var(--ease-standard);
+}
+
+.shellFooterLink:hover {
+  color: var(--accent-primary);
 }
 
 .hifzSubNav {

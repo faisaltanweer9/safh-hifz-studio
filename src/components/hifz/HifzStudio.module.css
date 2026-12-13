@@ -973,11 +973,11 @@
 }
 
 .ayahEditorial:not(.ayahEditorialListItem) {
-  padding: clamp(14px, 2vw, 20px);
-  border-radius: 18px;
-  border: 1px solid var(--border-subtle);
+  padding: clamp(16px, 2.2vw, 22px);
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 16%, var(--border-subtle));
   background: var(--bg-surface);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 10px 30px rgba(36, 38, 51, 0.06), 0 1px 3px rgba(36, 38, 51, 0.03);
   display: flex;
   flex-direction: column;
   gap: 10px;

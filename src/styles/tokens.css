@@ -50,7 +50,7 @@ html[data-theme="dark"] {
   --border-mistake: rgba(238, 139, 139, 0.38);
 
   /* Floating-Only Shadows & Accessible Focus Ring */
-  --shadow-card: none;
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.28);
   --shadow-floating: 0 12px 32px rgba(0, 0, 0, 0.48);
   --focus-ring: 0 0 0 2px #10121C, 0 0 0 4px #A7B5F5;
 
@@ -69,11 +69,11 @@ html[data-theme="dark"] {
 
 html[data-theme="light"] {
   /* Parchment Daylight Palette + Derived Contrast-Tested Tokens */
-  --bg-navigation: #F1EDE5;
-  --bg-canvas: #FAF7F2;
-  --bg-surface: #FFFCF7;
-  --bg-elevated: #EAE6DE;
-  --bg-selected: #DED9CE;
+  --bg-navigation: #EFEAE0;
+  --bg-canvas: #F5F1E8;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #EAE4D8;
+  --bg-selected: #DED7C8;
   --bg-soft: rgba(36, 38, 51, 0.04);
   --bg-hover: rgba(36, 38, 51, 0.075);
   --bg-backdrop: rgba(24, 26, 36, 0.45);
@@ -107,7 +107,7 @@ html[data-theme="light"] {
   --status-mistake-soft: rgba(176, 47, 59, 0.10);
   --border-mistake: rgba(176, 47, 59, 0.34);
 
-  --shadow-card: none;
+  --shadow-card: 0 2px 10px rgba(36, 38, 51, 0.045), 0 1px 2px rgba(36, 38, 51, 0.03);
   --shadow-floating: 0 10px 28px rgba(36, 38, 51, 0.12);
   --focus-ring: 0 0 0 2px #FAF7F2, 0 0 0 4px #43519E;
 
@@ -146,10 +146,10 @@ html[data-theme="light"] {
   --touch-target-min: 44px;
 
   --radius-tooltip: 6px;
-  --radius-button: 8px;
-  --radius-menu: 10px;
-  --radius-panel: 12px;
-  --radius-dialog: 16px;
+  --radius-button: 10px;
+  --radius-menu: 12px;
+  --radius-panel: 18px;
+  --radius-dialog: 22px;
   --radius-pill: 999px;
 
   /* Typography */

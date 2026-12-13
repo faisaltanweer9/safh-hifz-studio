@@ -1,10 +1,37 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { ArrowRight, BookOpen, CheckCircle2, RotateCcw } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import useSWR from "swr";
+import { ArrowRight, CheckCircle2, RotateCcw } from "lucide-react";
 
 import { QURAN_SURAH_META } from "@/lib/hifz-analytics";
 import s from "./Today.module.css";
+
+const FALLBACK_ARABIC_NAMES: Record<number, string> = {
+  1: "الفاتحة",
+  2: "البقرة",
+  18: "الكهف",
+  36: "يس",
+  55: "الرحمن",
+  67: "الملك",
+  78: "النبإ",
+  112: "الإخلاص",
+  113: "الفلق",
+  114: "الناس",
+};
+
+const POPULAR_PRESETS = [
+  { id: 1, label: "Al-Fatihah · 7" },
+  { id: 67, label: "Al-Mulk · 30" },
+  { id: 36, label: "Ya-Sin · 83" },
+  { id: 78, label: "An-Naba · 40" },
+];
+
+const chaptersFetcher = async (url: string): Promise<{ chapters?: Array<{ id: number; nameArabic?: string }> }> => {
+  const res = await fetch(url);
+  if (!res.ok) return {};
+  return res.json();
+};
 
 export interface UnfinishedSessionSummary {
   chapterId: number;
@@ -50,17 +77,39 @@ export default function ResumeLearning({
   const selectedMeta =
     QURAN_SURAH_META[selectedStartSurah - 1] ?? QURAN_SURAH_META[0]!;
 
+  const { data: chaptersData } = useSWR("/api/chapters", chaptersFetcher, {
+    revalidateOnFocus: false,
+    dedupingInterval: 600_000,
+  });
+
+  const arabicMap = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const [k, v] of Object.entries(FALLBACK_ARABIC_NAMES)) {
+      map.set(Number(k), v);
+    }
+    for (const ch of chaptersData?.chapters ?? []) {
+      if (ch.nameArabic) map.set(ch.id, ch.nameArabic);
+    }
+    return map;
+  }, [chaptersData]);
+
   // Priority 1: Direct resume when a learner has a recent active range or ayah
   if (unfinishedSession) {
+    const arabicTitle = arabicMap.get(unfinishedSession.chapterId) ?? "";
     return (
-      <section className={s.sectionPanel} aria-label="Resume Hifz memorisation">
+      <section className={s.heroLearnPanel} aria-label="Resume Hifz memorisation">
         <div className={s.sectionHeader}>
-          <span className={s.sectionEyebrow}>Continue Memorising</span>
+          <span className={s.heroEyebrow}>Continue Memorising</span>
+          {arabicTitle ? (
+            <span className={s.heroArabicBadge} lang="ar" dir="rtl">
+              {arabicTitle}
+            </span>
+          ) : null}
         </div>
 
         <div className={s.resumeMetaRow}>
           <div>
-            <h2 className={s.resumeSurahName}>
+            <h2 className={s.heroTitle}>
               {unfinishedSession.chapterName} · Ayahs {unfinishedSession.rangeStart}–
               {unfinishedSession.rangeEnd}
             </h2>
@@ -71,10 +120,10 @@ export default function ResumeLearning({
             onClick={() =>
               onResumeStudio(unfinishedSession.chapterId, unfinishedSession.rangeStart)
             }
-            className={s.primaryBtn}
+            className={s.heroCtaBtn}
           >
             <span>Resume Hifz</span>
-            <ArrowRight size={16} strokeWidth={1.75} />
+            <ArrowRight size={16} strokeWidth={1.9} />
           </button>
         </div>
 
@@ -82,7 +131,7 @@ export default function ResumeLearning({
           <button
             type="button"
             onClick={() => setPickerOpen((prev) => !prev)}
-            className={s.secondaryBtn}
+            className={s.heroGhostBtn}
           >
             <span>{pickerOpen ? "Hide Surah list" : "Pick another Surah"}</span>
           </button>
@@ -94,7 +143,7 @@ export default function ResumeLearning({
               aria-label="Choose another Surah"
               value={selectedStartSurah}
               onChange={(e) => setSelectedStartSurah(Number(e.target.value))}
-              className={s.selectInput}
+              className={s.heroSelectInput}
             >
               {QURAN_SURAH_META.map((surah) => (
                 <option key={surah.id} value={surah.id}>
@@ -105,7 +154,7 @@ export default function ResumeLearning({
             <button
               type="button"
               onClick={() => onResumeStudio(selectedStartSurah, 1)}
-              className={s.secondaryBtn}
+              className={s.heroGhostBtn}
             >
               <span>Open Surah</span>
               <ArrowRight size={14} />
@@ -191,18 +240,26 @@ export default function ResumeLearning({
       `Surah ${targetChapterId}`;
     const targetVerse = lastStudied?.verseNumber ?? 1;
 
+    const arabicTitle = arabicMap.get(targetChapterId) ?? "";
     return (
-      <section className={s.sectionPanel} aria-label="Continue learning">
+      <section className={s.heroLearnPanel} aria-label="Continue learning">
         <div className={s.sectionHeader}>
-          <span className={s.sectionEyebrow}>Next For You</span>
-          <span className={s.mutedCopy} style={{ fontSize: "0.78rem" }}>
-            {masteredCount} {masteredCount === 1 ? "verse" : "verses"} memorised
-          </span>
+          <div>
+            <span className={s.heroEyebrow}>Next For You</span>
+            <span className={s.heroSubtleCopy} style={{ display: "block", marginTop: 2 }}>
+              {masteredCount} {masteredCount === 1 ? "verse" : "verses"} memorised
+            </span>
+          </div>
+          {arabicTitle ? (
+            <span className={s.heroArabicBadge} lang="ar" dir="rtl">
+              {arabicTitle}
+            </span>
+          ) : null}
         </div>
 
         <div className={s.resumeMetaRow}>
           <div>
-            <h2 className={s.resumeSurahName}>
+            <h2 className={s.heroTitle}>
               {surahName} · Ayah {targetChapterId}:{targetVerse}
             </h2>
           </div>
@@ -210,10 +267,10 @@ export default function ResumeLearning({
           <button
             type="button"
             onClick={() => onResumeStudio(targetChapterId, targetVerse)}
-            className={s.primaryBtn}
+            className={s.heroCtaBtn}
           >
             <span>Continue memorising</span>
-            <ArrowRight size={16} strokeWidth={1.75} />
+            <ArrowRight size={16} strokeWidth={1.9} />
           </button>
         </div>
 
@@ -221,7 +278,7 @@ export default function ResumeLearning({
           <button
             type="button"
             onClick={() => setPickerOpen((prev) => !prev)}
-            className={s.secondaryBtn}
+            className={s.heroGhostBtn}
           >
             <span>{pickerOpen ? "Hide Surah list" : "Pick another Surah"}</span>
           </button>
@@ -233,7 +290,7 @@ export default function ResumeLearning({
               aria-label="Choose another Surah"
               value={selectedStartSurah}
               onChange={(e) => setSelectedStartSurah(Number(e.target.value))}
-              className={s.selectInput}
+              className={s.heroSelectInput}
             >
               {QURAN_SURAH_META.map((surah) => (
                 <option key={surah.id} value={surah.id}>
@@ -244,7 +301,7 @@ export default function ResumeLearning({
             <button
               type="button"
               onClick={() => onResumeStudio(selectedStartSurah, 1)}
-              className={s.secondaryBtn}
+              className={s.heroGhostBtn}
             >
               <span>Open Surah</span>
               <ArrowRight size={14} />
@@ -256,22 +313,42 @@ export default function ResumeLearning({
   }
 
   // Priority 5: Genuinely new learner — immediate start from Al-Fatihah, Ayah 1 (no setup required)
+  const selectedArabic = arabicMap.get(selectedStartSurah) ?? "الفاتحة";
   return (
-    <section className={s.sectionPanel} aria-label="Begin your Quran journey">
+    <section className={s.heroLearnPanel} aria-label="Begin your Quran journey">
       <div className={s.sectionHeader}>
-        <span className={s.sectionEyebrow}>Begin Here</span>
-        <BookOpen size={16} strokeWidth={1.75} style={{ color: "var(--accent-primary)" }} />
+        <span className={s.heroEyebrow}>Begin Here</span>
+        {selectedArabic ? (
+          <span className={s.heroArabicBadge} lang="ar" dir="rtl">
+            {selectedArabic}
+          </span>
+        ) : null}
       </div>
-      <h2 className={s.resumeSurahName}>
+      <h2 className={s.heroTitle}>
         Begin from {selectedMeta.nameSimple}, Ayah 1
       </h2>
+
+      <div className={s.heroPresetRow} role="group" aria-label="Popular starting Surahs">
+        {POPULAR_PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            onClick={() => setSelectedStartSurah(preset.id)}
+            className={`${s.heroPresetChip} ${
+              selectedStartSurah === preset.id ? s.heroPresetChipActive : ""
+            }`}
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
 
       <div className={s.controlRow}>
         <select
           aria-label="Choose starting Surah"
           value={selectedStartSurah}
           onChange={(e) => setSelectedStartSurah(Number(e.target.value))}
-          className={s.selectInput}
+          className={s.heroSelectInput}
         >
           {QURAN_SURAH_META.map((surah) => (
             <option key={surah.id} value={surah.id}>
@@ -283,10 +360,10 @@ export default function ResumeLearning({
         <button
           type="button"
           onClick={() => onResumeStudio(selectedStartSurah, 1)}
-          className={s.primaryBtn}
+          className={s.heroCtaBtn}
         >
           <span>Begin memorising</span>
-          <ArrowRight size={16} strokeWidth={1.75} />
+          <ArrowRight size={16} strokeWidth={1.9} />
         </button>
       </div>
     </section>

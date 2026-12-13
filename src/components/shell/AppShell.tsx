@@ -279,7 +279,12 @@ export default function AppShell({
                     />
                     <strong>Safh</strong>
                   </span>
-                  <span>Quran Memorisation Companion</span>
+                  <div className={shellStyles.shellFooterMeta}>
+                    <span>Quran Memorisation Companion</span>
+                    <Link href="/research" className={shellStyles.shellFooterLink}>
+                      Beta Research
+                    </Link>
+                  </div>
                 </footer>
               ) : null}
             </div>

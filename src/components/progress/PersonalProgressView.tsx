@@ -71,8 +71,7 @@ export default function PersonalProgressView({
         <div>
           <h1 className={p.editorialHeading}>Personal Progress</h1>
           <p className={p.subCopy}>
-            Self-assessed recall strength, verified listening, and Quran coverage — distinct from
-            formal teacher certification.
+            Memorised verses, 30-Juz coverage, and test accuracy.
           </p>
         </div>
 

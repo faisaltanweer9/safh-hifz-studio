@@ -659,16 +659,16 @@ export default function SettingsWorkspace({
       <section className={s.section} aria-labelledby="settings-feedback">
         <div className={s.sectionHeader}>
           <h2 id="settings-feedback" className={s.sectionTitle}>
-            Feedback &amp; Beta Support
+            Feedback &amp; Support
           </h2>
           <p className={s.sectionCopy}>
-            Help shape Safh during Early Access without interrupting your study flow.
+            Share quick notes or report issues anytime.
           </p>
         </div>
         <div className={s.row}>
           <div className={s.rowText}>
-            <span className={s.rowLabel}>Share Early Access Feedback</span>
-            <span className={s.rowHint}>Report bugs, usability notes, or take the optional usability study.</span>
+            <span className={s.rowLabel}>Share Feedback</span>
+            <span className={s.rowHint}>Report bugs, notes, or take the optional short survey.</span>
           </div>
           <div className={s.controlGroup}>
             <Link href="/feedback" className={s.segBtn}>
@@ -693,15 +693,14 @@ export default function SettingsWorkspace({
         <div className={s.row}>
           <div className={s.rowText}>
             <span className={s.rowLabel}>
-              Safh Hifz Studio ·{" "}
-              {process.env.NEXT_PUBLIC_SAFH_BUILD_VERSION || "Early Access Beta"}
+              Safh · {process.env.NEXT_PUBLIC_SAFH_BUILD_VERSION || "0.8.0"}
             </span>
             <span className={s.rowHint}>
               Memorise with intention. Revise with confidence. Powered by Quran Foundation APIs.
             </span>
           </div>
           <Link href="/beta" className={s.segBtn}>
-            <span>About Early Access</span>
+            <span>Overview</span>
           </Link>
         </div>
       </section>

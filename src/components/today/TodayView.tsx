@@ -151,13 +151,12 @@ export default function TodayView({
                 <ArrowRight size={14} />
               </Link>
             </div>
-            <p className={s.mutedCopy}>
-              {coverage.dueForRevision > 0
-                ? `${coverage.dueForRevision} ${
-                    coverage.dueForRevision === 1 ? "verse is" : "verses are"
-                  } ready to review today, or take a quick recall test.`
-                : "All caught up on scheduled reviews. Take a Hifz test or pick any Surah."}
-            </p>
+            {coverage.dueForRevision > 0 ? (
+              <p className={s.mutedCopy}>
+                {coverage.dueForRevision}{" "}
+                {coverage.dueForRevision === 1 ? "verse ready" : "verses ready"} to review today.
+              </p>
+            ) : null}
             <div className={s.controlRow}>
               <Link href="/revision" className={coverage.dueForRevision > 0 ? s.primaryBtn : s.secondaryBtn}>
                 <span>
@@ -262,7 +261,7 @@ export default function TodayView({
                 </Link>
               </div>
               <p className={s.mutedCopy}>
-                Learn with family or friends through a shared 30-Juz Khatam or daily circle.
+                Share a 30-Juz Khatam or daily rhythm with family and friends.
               </p>
             </section>
           )}

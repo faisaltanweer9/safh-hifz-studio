@@ -166,7 +166,7 @@ export default function PracticeHome({
           <span className={m.eyebrow}>Hifz Tests &amp; Practice</span>
           <h1 className={m.homeTitle}>Test what you remember.</h1>
           <p className={m.homeSubtitle}>
-            Short recall quizzes using authentic Quran verses — Quiz scores stay tracked in Progress alongside your Quran Heatmap.
+            Short recall quizzes across any Surah or Juz.
           </p>
         </div>
 

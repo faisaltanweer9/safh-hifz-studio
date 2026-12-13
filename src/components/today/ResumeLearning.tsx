@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, CheckCircle2, RotateCcw } from "lucide-react";
 
@@ -38,7 +37,6 @@ export default function ResumeLearning({
   allOptionalPlanCompleted = false,
   onResumeStudio,
   onBeginRevision,
-  onReadChapter,
 }: ResumeLearningProps) {
   const isReturningUser = Boolean(lastStudied || hasAnyReviews || unfinishedSession);
   const initialChapter = lastStudied?.chapterId ?? activeChapterId ?? 1;
@@ -66,9 +64,6 @@ export default function ResumeLearning({
               {unfinishedSession.chapterName} · Ayahs {unfinishedSession.rangeStart}–
               {unfinishedSession.rangeEnd}
             </h2>
-            <p className={s.mutedCopy}>
-              Pick up where you stopped, or select any Surah directly inside Hifz.
-            </p>
           </div>
 
           <button
@@ -84,21 +79,6 @@ export default function ResumeLearning({
         </div>
 
         <div className={s.controlRow}>
-          {onReadChapter ? (
-            <button
-              type="button"
-              onClick={() => onReadChapter(unfinishedSession.chapterId)}
-              className={s.secondaryBtn}
-            >
-              <BookOpen size={14} />
-              <span>Just read</span>
-            </button>
-          ) : (
-            <Link href={`/read/${unfinishedSession.chapterId}`} className={s.secondaryBtn}>
-              <BookOpen size={14} />
-              <span>Just read</span>
-            </Link>
-          )}
           <button
             type="button"
             onClick={() => setPickerOpen((prev) => !prev)}
@@ -145,21 +125,15 @@ export default function ResumeLearning({
           <span className={s.sectionEyebrow}>Today&apos;s Learning Complete</span>
           <CheckCircle2 size={16} style={{ color: "var(--status-success)" }} />
         </div>
-        <h2 className={s.resumeSurahName}>Your planned steps for today are complete.</h2>
-        <p className={s.mutedCopy}>
-          Take time to rest, or freely read and practise any Surah at your own pace.
-        </p>
+        <h2 className={s.resumeSurahName}>Today&apos;s plan is complete.</h2>
         <div className={s.controlRow}>
-          <Link href={`/read/${readCh}`} className={s.secondaryBtn}>
-            <BookOpen size={14} />
-            <span>Read Quran</span>
-          </Link>
           <button
             type="button"
             onClick={() => onResumeStudio(readCh, lastStudied?.verseNumber ?? 1)}
             className={s.secondaryBtn}
           >
-            <span>Open Hifz Workspace</span>
+            <span>Open Hifz</span>
+            <ArrowRight size={14} />
           </button>
         </div>
       </section>
@@ -184,9 +158,6 @@ export default function ResumeLearning({
             <h2 className={s.resumeSurahName}>
               Revise {dueReviewsCount} memorised {dueReviewsCount === 1 ? "ayah" : "ayahs"}
             </h2>
-            <p className={s.mutedCopy}>
-              Review due verses first to keep them fresh, or keep memorising below.
-            </p>
           </div>
 
           <button type="button" onClick={onBeginRevision} className={s.primaryBtn}>
@@ -206,10 +177,6 @@ export default function ResumeLearning({
               {lastStudied ? `${fallbackCh}:${fallbackVerse}` : ""}
             </span>
           </button>
-          <Link href={`/read/${fallbackCh}`} className={s.secondaryBtn}>
-            <BookOpen size={14} />
-            <span>Just read</span>
-          </Link>
         </div>
       </section>
     );
@@ -238,9 +205,6 @@ export default function ResumeLearning({
             <h2 className={s.resumeSurahName}>
               {surahName} · Ayah {targetChapterId}:{targetVerse}
             </h2>
-            <p className={s.mutedCopy}>
-              Pick up right where you left off — listen, repeat, or just read.
-            </p>
           </div>
 
           <button
@@ -254,10 +218,6 @@ export default function ResumeLearning({
         </div>
 
         <div className={s.controlRow}>
-          <Link href={`/read/${targetChapterId}`} className={s.secondaryBtn}>
-            <BookOpen size={14} />
-            <span>Just read</span>
-          </Link>
           <button
             type="button"
             onClick={() => setPickerOpen((prev) => !prev)}
@@ -305,9 +265,6 @@ export default function ResumeLearning({
       <h2 className={s.resumeSurahName}>
         Begin from {selectedMeta.nameSimple}, Ayah 1
       </h2>
-      <p className={s.mutedCopy}>
-        Listen, repeat, or read any Surah right away — no setup needed.
-      </p>
 
       <div className={s.controlRow}>
         <select
@@ -331,22 +288,6 @@ export default function ResumeLearning({
           <span>Begin memorising</span>
           <ArrowRight size={16} strokeWidth={1.75} />
         </button>
-
-        {onReadChapter ? (
-          <button
-            type="button"
-            onClick={() => onReadChapter(selectedStartSurah)}
-            className={s.secondaryBtn}
-          >
-            <BookOpen size={14} />
-            <span>Just read</span>
-          </button>
-        ) : (
-          <Link href={`/read/${selectedStartSurah}`} className={s.secondaryBtn}>
-            <BookOpen size={14} />
-            <span>Just read</span>
-          </Link>
-        )}
       </div>
     </section>
   );

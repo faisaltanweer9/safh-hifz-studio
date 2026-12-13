@@ -49,8 +49,7 @@ export default function QuranCoverageMap({
         <div>
           <h2 className={p.panelTitle}>Quran Coverage ({coverage.totalAyahs} Ayahs)</h2>
           <p className={p.statNote}>
-            Retained counts require &gt;=80% recall strength and spaced repetitions — reading,
-            listening, and recognition drills do not mark ayahs retained.
+            Verses studied, recalled, and memorised across all 30 Juz and 114 Surahs.
           </p>
         </div>
 

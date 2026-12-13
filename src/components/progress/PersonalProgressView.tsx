@@ -24,7 +24,8 @@ interface PersonalProgressViewProps {
   inventory?: MemorisationInventoryState;
   activeChapterId: number;
   isLoggedIn: boolean;
-  onOpenSurahInStudio: (chapterId: number) => void;
+  onOpenSurahInStudio: (chapterId: number, verseNumber?: number, juzNumber?: number) => void;
+  onOpenSurahTest?: (chapterId: number) => void;
 }
 
 type ProgressTab = "overview" | "consistency" | "coverage";
@@ -38,6 +39,7 @@ export default function PersonalProgressView({
   activeChapterId,
   isLoggedIn,
   onOpenSurahInStudio,
+  onOpenSurahTest,
 }: PersonalProgressViewProps) {
   const [activeTab, setActiveTab] = useState<ProgressTab>("overview");
 
@@ -112,7 +114,7 @@ export default function PersonalProgressView({
             activeTab === "coverage" ? p.progressTabBtnActive : ""
           }`}
         >
-          30-Juz Map
+          Roadmap &amp; Map
         </button>
       </div>
 
@@ -123,8 +125,12 @@ export default function PersonalProgressView({
           <QuranCoverageMap
             coverage={snapshot.coverage}
             analytics={snapshot.quranAnalytics}
+            reviews={reviews}
             activeChapterId={activeChapterId}
             onOpenSurahInStudio={onOpenSurahInStudio}
+            onOpenSurahTest={(chapterId) =>
+              onOpenSurahTest ? onOpenSurahTest(chapterId) : onOpenSurahInStudio(chapterId, 1)
+            }
           />
 
           <MemoryPerformance memoryLab={snapshot.memoryLab} />
@@ -222,8 +228,12 @@ export default function PersonalProgressView({
         <QuranCoverageMap
           coverage={snapshot.coverage}
           analytics={snapshot.quranAnalytics}
+          reviews={reviews}
           activeChapterId={activeChapterId}
           onOpenSurahInStudio={onOpenSurahInStudio}
+          onOpenSurahTest={(chapterId) =>
+            onOpenSurahTest ? onOpenSurahTest(chapterId) : onOpenSurahInStudio(chapterId, 1)
+          }
         />
       ) : null}
     </div>

@@ -497,3 +497,449 @@
     gap: 10px;
   }
 }
+
+/* Interactive Heatmap Hover/Tap Readout */
+button.heatCell {
+  padding: 0;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-micro) var(--ease-standard),
+    transform var(--motion-instant) var(--ease-standard);
+}
+
+button.heatCell:hover,
+button.heatCell:focus-visible,
+.heatCellSelected {
+  border-color: var(--accent-primary);
+  box-shadow: var(--focus-ring);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.heatmapInspectBar,
+.roadmapInspectBar {
+  padding: 10px 14px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Surah Roadmap Cards */
+.roadmapWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.juzSurahSwitcher {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+}
+
+.juzSwitcherHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.juzSurahChipRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.juzSurahChip {
+  min-height: 34px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-interactive);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.juzSurahChip small {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.juzSurahChip:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent-primary);
+}
+
+.juzSurahChipActive {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.juzSurahChipActive small {
+  color: var(--accent-ink);
+  opacity: 0.9;
+}
+
+.roadmapCard {
+  padding: 18px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.roadmapTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.roadmapTitleLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.roadmapIconBadge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.roadmapSurahTitle {
+  font-size: 1.1rem;
+  font-weight: 650;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.roadmapArabicName {
+  font-family: var(--font-quran-uthmani, var(--font-arabic));
+  font-size: 1.45rem;
+  line-height: 1.3;
+  color: var(--accent-primary);
+}
+
+.roadmapProgressMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.roadmapPct {
+  color: var(--status-success);
+  font-weight: 700;
+}
+
+.roadmapProgressTrack {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.roadmapProgressFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--status-success);
+  transition: width var(--motion-normal) var(--ease-standard);
+}
+
+.roadmapSubRange {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--status-success);
+  margin-top: 2px;
+}
+
+.roadmapCountPill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.roadmapLegendRow {
+  display: flex;
+  align-items: center;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.roadmapLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.roadmapDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.roadmapDotMastered {
+  background: var(--status-success);
+}
+
+.roadmapDotDue {
+  background: var(--status-review);
+}
+
+.roadmapDotNext {
+  background: var(--accent-primary);
+}
+
+.roadmapDotLearning {
+  background: var(--border-accent);
+}
+
+.roadmapDotUpcoming {
+  background: var(--text-muted);
+  opacity: 0.45;
+}
+
+.roadmapChunkRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.roadmapChunkBtn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-interactive);
+  background: var(--bg-canvas);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.roadmapChunkBtn:hover {
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.roadmapChunkBtnActive {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-ink);
+}
+
+.roadmapAyahGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 8px;
+}
+
+.ayahTile {
+  min-height: 44px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-micro) var(--ease-standard),
+    background-color var(--motion-micro) var(--ease-standard),
+    transform var(--motion-instant) var(--ease-standard);
+}
+
+.ayahTile:hover,
+.ayahTileActiveHover {
+  transform: translateY(-1px);
+  border-color: var(--accent-primary);
+  outline: none;
+}
+
+.ayahTileMastered {
+  background: var(--status-success-soft);
+  border-color: var(--border-success);
+  color: var(--status-success);
+}
+
+.ayahTileDue {
+  background: rgba(184, 122, 20, 0.14);
+  border-color: rgba(184, 122, 20, 0.45);
+  color: var(--status-review);
+}
+
+.ayahTileNext {
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-primary) 25%, transparent);
+}
+
+.ayahTileLearning {
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--bg-canvas));
+  border-color: var(--border-accent);
+  color: var(--text-primary);
+}
+
+.ayahTileUpcoming {
+  background: var(--bg-canvas);
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.ayahTilePlayIcon {
+  flex-shrink: 0;
+}
+
+.insightsGrid2x2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.insightMiniCard {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.insightMiniIcon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.insightMiniLabel {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.insightMiniVal {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 1px;
+}
+
+.roadmapActionRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.roadmapPrimaryBtn,
+.roadmapSecondaryBtn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-button);
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.roadmapPrimaryBtn {
+  border: 1px solid var(--accent-primary);
+  background: var(--accent-primary);
+  color: var(--accent-ink);
+}
+
+.roadmapPrimaryBtn:hover {
+  opacity: 0.94;
+}
+
+.roadmapSecondaryBtn {
+  border: 1px solid var(--border-interactive);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.roadmapSecondaryBtn:hover {
+  background: var(--bg-hover);
+}
+
+@media (max-width: 600px) {
+  .roadmapCard {
+    padding: 14px;
+  }
+
+  .roadmapAyahGrid {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: 7px;
+  }
+
+  .insightsGrid2x2,
+  .roadmapActionRow {
+    grid-template-columns: 1fr;
+  }
+}

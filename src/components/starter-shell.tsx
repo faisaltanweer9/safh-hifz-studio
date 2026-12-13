@@ -1501,11 +1501,37 @@ export default function StarterShell() {
     [],
   );
 
-  const handleNavigateStudioAt = (chapterId: number, verseNumber = 1) => {
-    setActiveHifzChapterId(chapterId);
-    setSelectedPortion((prev) =>
-      prev.chapterId === chapterId ? prev : buildPortionFromSurah(chapterId),
-    );
+  const handleNavigateStudioAt = (
+    chapterId: number,
+    verseNumber = 1,
+    juzNumber?: number,
+  ) => {
+    if (juzNumber) {
+      const nextPortion = buildPortionFromJuz(juzNumber, chapterId);
+      setActiveHifzChapterId(nextPortion.chapterId);
+      setSelectedPortion(nextPortion);
+      try {
+        localStorage.setItem(STORAGE_KEYS.selectedPortion, JSON.stringify(nextPortion));
+      } catch {
+        // Ignore
+      }
+    } else {
+      setActiveHifzChapterId(chapterId);
+      setSelectedPortion((prev) => {
+        const keepCurrent =
+          prev.kind === "surah" &&
+          prev.chapterId === chapterId &&
+          verseNumber >= prev.startVerse &&
+          verseNumber <= prev.endVerse;
+        const next = keepCurrent ? prev : buildPortionFromSurah(chapterId);
+        try {
+          localStorage.setItem(STORAGE_KEYS.selectedPortion, JSON.stringify(next));
+        } catch {
+          // Ignore
+        }
+        return next;
+      });
+    }
     setResumeTargetVerse(verseNumber);
     router.push("/hifz");
   };
@@ -3013,7 +3039,13 @@ export default function StarterShell() {
           inventory={memorisationInventory}
           activeChapterId={activeHifzChapterId}
           isLoggedIn={Boolean(data?.isLoggedIn)}
-          onOpenSurahInStudio={(chapterId) => handleNavigateStudioAt(chapterId, 1)}
+          onOpenSurahInStudio={(chapterId, verseNumber = 1, juzNumber) =>
+            handleNavigateStudioAt(chapterId, verseNumber, juzNumber)
+          }
+          onOpenSurahTest={(chapterId) => {
+            handleSelectSharedPortion(buildPortionFromSurah(chapterId));
+            router.push("/exam");
+          }}
         />
       );
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 
 import type { OasisStateV3 } from "@/lib/oasis/types";
 import { buildConsistencyHeatmap } from "@/lib/progress/activity-aggregation";
@@ -20,6 +20,9 @@ export default function ConsistencyHeatmap({
     [oasisState, activityLog],
   );
 
+  const [hoveredDateKey, setHoveredDateKey] = useState<string | null>(null);
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
+
   const weeks = useMemo(() => {
     const out = [];
     for (let w = 0; w < 12; w += 1) {
@@ -30,6 +33,14 @@ export default function ConsistencyHeatmap({
 
   const activeDaysCount = cells.filter((c) => c.eventsCount > 0).length;
   const frozenDaysCount = cells.filter((c) => c.frozen).length;
+
+  const inspectedCell = useMemo(() => {
+    const targetKey = hoveredDateKey ?? selectedDateKey;
+    if (targetKey) {
+      return cells.find((c) => c.dateKey === targetKey) ?? cells[cells.length - 1] ?? null;
+    }
+    return cells[cells.length - 1] ?? null;
+  }, [cells, hoveredDateKey, selectedDateKey]);
 
   return (
     <section className={p.panel} aria-label="84-day consistency heatmap">
@@ -65,26 +76,43 @@ export default function ConsistencyHeatmap({
                         ? p.heatL1
                         : "";
               const mark = cell.frozen ? "F" : cell.eventsCount > 0 ? cell.eventsCount : "";
+              const isSelected = selectedDateKey === cell.dateKey;
               return (
-                <div
+                <button
                   key={cell.dateKey}
-                  title={`${cell.label}: ${
-                    cell.frozen
-                      ? "Freeze protected (no fabricated activity)"
-                      : `${cell.eventsCount} recorded actions`
-                  }`}
-                  className={`${p.heatCell} ${cls}`}
+                  type="button"
+                  onMouseEnter={() => setHoveredDateKey(cell.dateKey)}
+                  onMouseLeave={() => setHoveredDateKey(null)}
+                  onFocus={() => setHoveredDateKey(cell.dateKey)}
+                  onBlur={() => setHoveredDateKey(null)}
+                  onClick={() => setSelectedDateKey(cell.dateKey)}
+                  className={`${p.heatCell} ${cls} ${isSelected ? p.heatCellSelected : ""}`}
                   aria-label={`${cell.label}, ${
                     cell.frozen ? "streak freeze protected" : `${cell.eventsCount} activities`
                   }`}
                 >
                   {mark}
-                </div>
+                </button>
               );
             })}
           </div>
         ))}
       </div>
+
+      {inspectedCell ? (
+        <div className={p.heatmapInspectBar} aria-live="polite">
+          <span className={p.statNote}>
+            <strong>{inspectedCell.label}</strong> ({inspectedCell.dateKey}) —{" "}
+            {inspectedCell.frozen
+              ? "Freeze protected (streak kept, no fabricated learning)"
+              : inspectedCell.eventsCount > 0
+                ? `${inspectedCell.eventsCount} recorded learning ${
+                    inspectedCell.eventsCount === 1 ? "activity" : "activities"
+                  }`
+                : "No recorded activity on this day"}
+          </span>
+        </div>
+      ) : null}
 
       <div className={p.legendRow}>
         <span className={p.legendItem}>

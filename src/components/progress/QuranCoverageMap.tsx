@@ -1,32 +1,42 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 
 import type { QuranHifzAnalytics } from "@/lib/hifz-analytics";
+import type { VerseReviewRecord } from "@/lib/hifz-engine";
+import { getJuzVerseSegments } from "@/lib/progress/memorisation-inventory";
 import type { QuranCoverageTiers } from "@/lib/progress/progress-selectors";
 import p from "./Progress.module.css";
+import SurahRoadmapCard from "./SurahRoadmapCard";
 
 interface QuranCoverageMapProps {
   coverage: QuranCoverageTiers;
   analytics: QuranHifzAnalytics;
+  reviews: Record<string, VerseReviewRecord>;
   activeChapterId: number;
-  onOpenSurahInStudio: (chapterId: number) => void;
+  onOpenSurahInStudio: (chapterId: number, verseNumber?: number, juzNumber?: number) => void;
+  onOpenSurahTest: (chapterId: number) => void;
 }
 
 export default function QuranCoverageMap({
   coverage,
   analytics,
+  reviews,
   activeChapterId,
   onOpenSurahInStudio,
+  onOpenSurahTest,
 }: QuranCoverageMapProps) {
   const [scope, setScope] = useState<"juz" | "surahs">("juz");
   const [filter, setFilter] = useState<"all" | "started" | "due">("all");
   const [selectedSurahId, setSelectedSurahId] = useState<number>(activeChapterId || 67);
+  const [hoveredSurahId, setHoveredSurahId] = useState<number | null>(null);
   const [selectedJuzNum, setSelectedJuzNum] = useState<number>(() => {
     const found = analytics.surahs[(activeChapterId || 67) - 1]?.juzNumbers[0];
     return found || 29;
   });
+  const [hoveredJuzNum, setHoveredJuzNum] = useState<number | null>(null);
+  const [nowMs] = useState(() => Date.now());
 
   const visibleSurahs =
     filter === "started"
@@ -35,8 +45,43 @@ export default function QuranCoverageMap({
         ? analytics.surahs.filter((s) => s.dueCount > 0)
         : analytics.surahs;
 
+  const inspectedSurahId = hoveredSurahId ?? selectedSurahId;
+  const inspectedJuzNum = hoveredJuzNum ?? selectedJuzNum;
+
   const selectedSurah = analytics.surahs[selectedSurahId - 1] ?? analytics.surahs[66]!;
+  const inspectedSurah = analytics.surahs[inspectedSurahId - 1] ?? selectedSurah;
   const selectedJuz = analytics.juzs[selectedJuzNum - 1] ?? analytics.juzs[28]!;
+  const inspectedJuz = analytics.juzs[inspectedJuzNum - 1] ?? selectedJuz;
+
+  const findJuzContinuation = (juzNumber: number) => {
+    const segments = getJuzVerseSegments(juzNumber);
+    for (const seg of segments) {
+      for (let v = seg.startVerse; v <= seg.endVerse; v += 1) {
+        const rec = reviews[`${seg.chapterId}:${v}`];
+        if (!rec || rec.masteryPercent < 80 || new Date(rec.dueAt).getTime() <= nowMs) {
+          return { chapterId: seg.chapterId, verseNumber: v };
+        }
+      }
+    }
+    const first = segments[0];
+    return { chapterId: first?.chapterId ?? 1, verseNumber: first?.startVerse ?? 1 };
+  };
+
+  const selectedSurahContinuation = useMemo(() => {
+    for (let v = 1; v <= selectedSurah.versesCount; v += 1) {
+      const rec = reviews[`${selectedSurah.id}:${v}`];
+      if (!rec || rec.masteryPercent < 80 || new Date(rec.dueAt).getTime() <= nowMs) {
+        return v;
+      }
+    }
+    return 1;
+  }, [selectedSurah.id, selectedSurah.versesCount, reviews, nowMs]);
+
+  const handleSelectJuz = (juzNumber: number) => {
+    setSelectedJuzNum(juzNumber);
+    const cont = findJuzContinuation(juzNumber);
+    setSelectedSurahId(cont.chapterId);
+  };
 
   return (
     <section
@@ -108,7 +153,11 @@ export default function QuranCoverageMap({
               <button
                 key={juz.juzNumber}
                 type="button"
-                onClick={() => setSelectedJuzNum(juz.juzNumber)}
+                onMouseEnter={() => setHoveredJuzNum(juz.juzNumber)}
+                onMouseLeave={() => setHoveredJuzNum(null)}
+                onFocus={() => setHoveredJuzNum(juz.juzNumber)}
+                onBlur={() => setHoveredJuzNum(null)}
+                onClick={() => handleSelectJuz(juz.juzNumber)}
                 className={`${p.mapSquare} ${
                   selectedJuzNum === juz.juzNumber ? p.mapSquareSelected : ""
                 } ${
@@ -126,18 +175,25 @@ export default function QuranCoverageMap({
               </button>
             ))}
           </div>
-          <div className={p.panelHeader}>
+          <div className={p.heatmapInspectBar} aria-live="polite">
             <span className={p.statNote}>
-              Juz / Parah {selectedJuz.juzNumber} ({selectedJuz.name}): {selectedJuz.masteredCount} retained ·{" "}
-              {selectedJuz.learningCount} active · {selectedJuz.dueCount} due ({selectedJuz.startVerseKey}–
-              {selectedJuz.endVerseKey})
+              <strong>
+                Juz / Parah {inspectedJuz.juzNumber} ({inspectedJuz.name})
+              </strong>
+              : {inspectedJuz.masteredCount} strong · {inspectedJuz.learningCount} active ·{" "}
+              {inspectedJuz.dueCount} due · {inspectedJuz.coveragePercent}% of{" "}
+              {inspectedJuz.totalAyahs} ayahs ({inspectedJuz.startVerseKey}–
+              {inspectedJuz.endVerseKey})
             </span>
             <button
               type="button"
-              onClick={() => onOpenSurahInStudio(selectedJuz.surahIds[0] ?? 1)}
+              onClick={() => {
+                const cont = findJuzContinuation(selectedJuz.juzNumber);
+                onOpenSurahInStudio(cont.chapterId, cont.verseNumber, selectedJuz.juzNumber);
+              }}
               className={p.actionBtn}
             >
-              <span>Open in Hifz Studio</span>
+              <span>Continue Juz {selectedJuz.juzNumber}</span>
               <ArrowRight size={14} />
             </button>
           </div>
@@ -168,7 +224,11 @@ export default function QuranCoverageMap({
               <button
                 key={surah.id}
                 type="button"
-                title={`${surah.id}. ${surah.nameSimple}: ${surah.coveragePercent}% retained`}
+                title={`${surah.id}. ${surah.nameSimple}: ${surah.coveragePercent}% strong`}
+                onMouseEnter={() => setHoveredSurahId(surah.id)}
+                onMouseLeave={() => setHoveredSurahId(null)}
+                onFocus={() => setHoveredSurahId(surah.id)}
+                onBlur={() => setHoveredSurahId(null)}
                 onClick={() => setSelectedSurahId(surah.id)}
                 className={`${p.mapSquare} ${
                   selectedSurahId === surah.id ? p.mapSquareSelected : ""
@@ -188,23 +248,38 @@ export default function QuranCoverageMap({
             ))}
           </div>
 
-          <div className={p.panelHeader}>
+          <div className={p.heatmapInspectBar} aria-live="polite">
             <span className={p.statNote}>
-              {selectedSurah.id}. {selectedSurah.nameSimple}: {selectedSurah.masteredCount} retained ·{" "}
-              {selectedSurah.learningCount} active · {selectedSurah.dueCount} due (of{" "}
-              {selectedSurah.versesCount} ayahs)
+              <strong>
+                {inspectedSurah.id}. {inspectedSurah.nameSimple}
+              </strong>
+              : {inspectedSurah.masteredCount} strong · {inspectedSurah.learningCount} active ·{" "}
+              {inspectedSurah.dueCount} due · {inspectedSurah.coveragePercent}% of{" "}
+              {inspectedSurah.versesCount} ayahs
             </span>
             <button
               type="button"
-              onClick={() => onOpenSurahInStudio(selectedSurah.id)}
+              onClick={() => onOpenSurahInStudio(selectedSurah.id, selectedSurahContinuation)}
               className={p.actionBtn}
             >
-              <span>Study {selectedSurah.nameSimple}</span>
+              <span>
+                Continue {selectedSurah.nameSimple} ({selectedSurah.id}:{selectedSurahContinuation})
+              </span>
               <ArrowRight size={14} />
             </button>
           </div>
         </>
       )}
+
+      <SurahRoadmapCard
+        surah={selectedSurah}
+        reviews={reviews}
+        activeJuz={scope === "juz" ? selectedJuz : null}
+        allSurahs={analytics.surahs}
+        onSelectSurahId={(id) => setSelectedSurahId(id)}
+        onOpenVerseInStudio={onOpenSurahInStudio}
+        onOpenSurahTest={onOpenSurahTest}
+      />
     </section>
   );
 }

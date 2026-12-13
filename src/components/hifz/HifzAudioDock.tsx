@@ -281,7 +281,7 @@ export default function HifzAudioDock({
                 <div className={s.audioSettingSplitRow}>
                   <div className={s.audioSettingGroup}>
                     <span className={s.audioSettingLabel}>Speed</span>
-                    <div className={s.pillGroup}>
+                    <div className={`${s.pillGroup} ${s.audioSegGrid3}`}>
                       {[0.75, 1.0, 1.25].map((speed) => (
                         <button
                           key={speed}
@@ -299,7 +299,7 @@ export default function HifzAudioDock({
 
                   <div className={s.audioSettingGroup}>
                     <span className={s.audioSettingLabel}>Repeat</span>
-                    <div className={s.pillGroup}>
+                    <div className={`${s.pillGroup} ${s.audioSegGrid4}`}>
                       {[1, 3, 5, 10].map((count) => (
                         <button
                           key={count}
@@ -316,7 +316,7 @@ export default function HifzAudioDock({
                   </div>
                 </div>
 
-                <div className={s.audioSettingRow}>
+                <div className={s.audioSettingGroup}>
                   <span className={s.audioSettingLabel}>Range</span>
                   <div className={s.audioRangeControls}>
                     <input
@@ -341,7 +341,9 @@ export default function HifzAudioDock({
                     <button
                       type="button"
                       onClick={onToggleRangeLoop}
-                      className={`${s.pillBtn} ${rangeLoopEnabled ? s.pillBtnActive : ""}`}
+                      className={`${s.pillBtn} ${s.audioRangeLoopBtn} ${
+                        rangeLoopEnabled ? s.pillBtnActive : ""
+                      }`}
                       aria-pressed={rangeLoopEnabled}
                     >
                       <Repeat size={12} /> Loop
@@ -353,25 +355,27 @@ export default function HifzAudioDock({
                   <>
                     <div className={s.audioSectionDivider} />
                     <div className={s.audioSectionTitle}>Reading &amp; Display</div>
-                    <div className={s.audioSettingSplitRow}>
+                    <div className={s.audioDisplayGrid}>
                       {onToggleTranslation ? (
                         <div className={s.audioSettingGroup}>
                           <span className={s.audioSettingLabel}>Translation</span>
-                          <button
-                            type="button"
-                            onClick={onToggleTranslation}
-                            aria-pressed={Boolean(showTranslation)}
-                            className={`${s.pillBtn} ${showTranslation ? s.pillBtnActive : ""}`}
-                          >
-                            {showTranslation ? "Shown" : "Hidden"}
-                          </button>
+                          <div className={`${s.pillGroup} ${s.audioSegGrid1}`}>
+                            <button
+                              type="button"
+                              onClick={onToggleTranslation}
+                              aria-pressed={Boolean(showTranslation)}
+                              className={`${s.pillBtn} ${showTranslation ? s.pillBtnActive : ""}`}
+                            >
+                              {showTranslation ? "Shown" : "Hidden"}
+                            </button>
+                          </div>
                         </div>
                       ) : null}
 
                       {onSelectScriptVariant && scriptVariant ? (
                         <div className={s.audioSettingGroup}>
                           <span className={s.audioSettingLabel}>Script</span>
-                          <div className={s.pillGroup}>
+                          <div className={`${s.pillGroup} ${s.audioSegGrid2}`}>
                             <button
                               type="button"
                               onClick={() => onSelectScriptVariant("uthmani")}
@@ -397,7 +401,7 @@ export default function HifzAudioDock({
                       {onChangeArabicFontRem ? (
                         <div className={s.audioSettingGroup}>
                           <span className={s.audioSettingLabel}>Text</span>
-                          <div className={s.pillGroup}>
+                          <div className={`${s.pillGroup} ${s.audioSegGrid2}`}>
                             <button
                               type="button"
                               aria-label="Decrease Arabic font size"

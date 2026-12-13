@@ -1014,17 +1014,17 @@ export default function RevisionWorkspace({
             </button>
           </div>
 
-          <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div className={r.revSettingsGrid}>
+            <div className={r.revSettingCard}>
               <span className={r.metricLabel}>Recently Studied Window</span>
-              <div className={r.controlRow}>
+              <div className={r.revSegmented3}>
                 {([3, 7, 14] as const).map((days) => (
                   <button
                     key={days}
                     type="button"
                     onClick={() => updateRevPrefs({ sabqiWindowDays: days })}
-                    className={`${r.secondaryBtn} ${
-                      revPrefs.sabqiWindowDays === days ? r.secondaryBtnActive : ""
+                    className={`${r.revSegBtn} ${
+                      revPrefs.sabqiWindowDays === days ? r.revSegBtnActive : ""
                     }`}
                   >
                     {days} days
@@ -1033,16 +1033,16 @@ export default function RevisionWorkspace({
               </div>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div className={r.revSettingCard}>
               <span className={r.metricLabel}>Long-Term Review Threshold</span>
-              <div className={r.controlRow}>
+              <div className={r.revSegmented3}>
                 {([14, 30, 60] as const).map((days) => (
                   <button
                     key={days}
                     type="button"
                     onClick={() => updateRevPrefs({ manzilMinIntervalDays: days })}
-                    className={`${r.secondaryBtn} ${
-                      revPrefs.manzilMinIntervalDays === days ? r.secondaryBtnActive : ""
+                    className={`${r.revSegBtn} ${
+                      revPrefs.manzilMinIntervalDays === days ? r.revSegBtnActive : ""
                     }`}
                   >
                     {days} days
@@ -1051,16 +1051,16 @@ export default function RevisionWorkspace({
               </div>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div className={r.revSettingCard}>
               <span className={r.metricLabel}>Ayahs per Session</span>
-              <div className={r.controlRow}>
+              <div className={r.revSegmented4}>
                 {([5, 10, 20, 30] as const).map((cap) => (
                   <button
                     key={cap}
                     type="button"
                     onClick={() => updateRevPrefs({ dailyRevisionCapacity: cap })}
-                    className={`${r.secondaryBtn} ${
-                      revPrefs.dailyRevisionCapacity === cap ? r.secondaryBtnActive : ""
+                    className={`${r.revSegBtn} ${
+                      revPrefs.dailyRevisionCapacity === cap ? r.revSegBtnActive : ""
                     }`}
                   >
                     {cap}
@@ -1069,16 +1069,16 @@ export default function RevisionWorkspace({
               </div>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div className={r.revSettingCard}>
               <span className={r.metricLabel}>Default Flashcard View</span>
-              <div className={r.controlRow}>
+              <div className={r.revSegmented4}>
                 {RECALL_DESCRIPTIONS.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => updateDefaultRevisionRecall(item.id)}
-                    className={`${r.secondaryBtn} ${
-                      defaultRevisionRecall === item.id ? r.secondaryBtnActive : ""
+                    className={`${r.revSegBtn} ${
+                      defaultRevisionRecall === item.id ? r.revSegBtnActive : ""
                     }`}
                   >
                     {item.label}

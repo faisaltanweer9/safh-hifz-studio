@@ -1398,10 +1398,12 @@
 .gradeChoicesGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 10px;
 }
 
 .gradeChoiceCard {
+  height: 100%;
   min-height: 54px;
   padding: 10px 12px;
   border-radius: 12px;
@@ -1897,18 +1899,18 @@
 }
 
 .audioSettingsDrawer {
-  margin-top: 6px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  margin-top: 8px;
+  padding: 14px;
+  border-radius: 14px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .audioSectionTitle {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1924,75 +1926,117 @@
 
 .audioSettingRow {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
 }
 
 .audioSettingSplitRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  flex-wrap: wrap;
+  align-items: end;
+}
+
+.audioDisplayGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
 }
 
 .audioSettingGroup {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
 }
 
-.audioSettingGroup > .pillBtn {
-  border: 1px solid var(--border-interactive);
-  background: var(--bg-elevated);
-  min-height: 34px;
-  padding: 0 12px;
+.audioSettingGroup .pillGroup {
+  width: 100%;
+  display: grid;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
 }
 
-.audioSettingGroup > .pillBtnActive {
-  border-color: var(--border-accent);
-  background: var(--accent-soft);
-  color: var(--text-primary);
+.audioSegGrid1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.audioSegGrid2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.audioSegGrid3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.audioSegGrid4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.audioSettingGroup .pillBtn {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 8px;
+  justify-content: center;
+  border-radius: 8px;
 }
 
 .audioSettingLabel {
   font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--text-muted);
-  min-width: 58px;
 }
 
 .audioReciterSelect {
-  flex: 1 1 210px;
-  min-height: 36px;
+  width: 100%;
+  min-height: 40px;
   max-width: none;
   background: var(--bg-elevated);
   border-color: var(--border-interactive);
 }
 
 .audioRangeControls {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(96px, 1fr);
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  width: 100%;
 }
 
 .audioRangeControls .rangeInput {
-  width: 56px;
-  min-height: 34px;
+  width: 100%;
+  min-height: 38px;
   text-align: center;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-interactive);
+  font-variant-numeric: tabular-nums;
+}
+
+.audioRangeLoopBtn {
+  width: 100%;
+  min-height: 38px;
+  justify-content: center;
+  border: 1px solid var(--border-interactive);
+  background: var(--bg-elevated);
+  border-radius: 10px;
+}
+
+.audioRangeLoopBtn.pillBtnActive {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--text-primary);
 }
 
 .audioRangeSep {
-  font-size: 0.76rem;
+  font-size: 0.78rem;
+  font-weight: 500;
   color: var(--text-muted);
 }
 
@@ -2240,18 +2284,18 @@
   }
 
   .audioSettingsDrawer {
-    padding-top: 10px;
+    padding: 12px;
     gap: 10px;
   }
 
-  .audioSettingRow,
-  .audioSettingSplitRow {
-    align-items: flex-start;
+  .audioSettingSplitRow,
+  .audioDisplayGrid {
+    grid-template-columns: 1fr;
+    gap: 10px;
   }
 
   .audioReciterSelect {
     width: 100%;
-    flex: 1 1 100%;
   }
 
   .audioDesktopExtra {

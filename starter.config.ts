@@ -1,8 +1,8 @@
 export const starterConfig = {
   app: {
     description:
-      "Active-recall Hifz memorization studio, Jannah Oasis habit tree, and Ramadan Khatam circles powered by Quran Foundation.",
-    name: "Safh Hifz Studio · Powered by Quran Foundation",
+      "A calm Quran memorisation companion with active recall, spaced revision, Jannah Tree daily consistency, and private Khatam circles.",
+    name: "Safh — Quran Memorisation",
     shortName: "Safh",
   },
   branding: {
@@ -15,7 +15,7 @@ export const starterConfig = {
   defaults: {
     chapterId: "1",
     mushafId: 4,
-    recitationId: "7",
+    recitationId: "6",
     searchPlaceholder: "Search an ayah, surah, theme, or verse key (e.g. 2:255)",
   },
   features: {

@@ -277,9 +277,9 @@ export default function AppShell({
                       height={18}
                       style={{ borderRadius: 4, objectFit: "cover" }}
                     />
-                    <strong>Safh · Hifz Studio</strong>
+                    <strong>Safh</strong>
                   </span>
-                  <span>Powered by Quran Foundation APIs</span>
+                  <span>Quran Memorisation Companion</span>
                 </footer>
               ) : null}
             </div>

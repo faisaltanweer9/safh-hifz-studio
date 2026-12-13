@@ -188,7 +188,7 @@ export async function renderMilestonePosterPng(
 
   ctx.fillStyle = "#A3A9BC";
   ctx.font = "500 20px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Powered by Quran Foundation APIs · One Day, One Tree", width / 2, 1280);
+  ctx.fillText("One Day, One Tree · Safh", width / 2, 1280);
 
   return await new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), "image/png");

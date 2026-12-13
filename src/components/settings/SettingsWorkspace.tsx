@@ -218,8 +218,8 @@ export default function SettingsWorkspace({
             Account
           </h2>
           <p className={s.sectionCopy}>
-            Explore Safh freely as a guest, or connect Quran ID to save Quran Foundation
-            library bookmarks, notes, and goals.
+            Explore Safh freely as a guest, or connect Quran ID to save your cloud bookmarks, notes,
+            and goals.
           </p>
         </div>
 
@@ -527,8 +527,8 @@ export default function SettingsWorkspace({
             Sync &amp; Storage Transparency
           </h2>
           <p className={s.sectionCopy}>
-            Clear separation between cloud-synced Quran Foundation library resources and detailed
-            learning history saved on this device.
+            Clear separation between cloud-synced bookmarks and notes and detailed learning history
+            saved on this device.
           </p>
         </div>
 
@@ -540,8 +540,8 @@ export default function SettingsWorkspace({
             </span>
             <span className={s.rowHint}>
               {isLoggedIn
-                ? "Authenticated via Quran Foundation OAuth2."
-                : "Optional sign-in enables Quran Foundation bookmarks, notes, and goals."}
+                ? "Authenticated via Quran ID."
+                : "Optional sign-in enables cloud bookmarks, notes, and goals."}
             </span>
           </div>
 
@@ -553,13 +553,13 @@ export default function SettingsWorkspace({
             >
               <Cloud size={15} />
               {syncStatus?.anyResourceSynced
-                ? `Quran Foundation Synced (${syncStatus.syncedResourceCount})`
-                : "Quran Foundation Sync Inactive"}
+                ? `Cloud Library Synced (${syncStatus.syncedResourceCount})`
+                : "Cloud Library Inactive"}
             </span>
             <span className={s.rowHint}>
               {syncedResources.length > 0
                 ? `Verified synced: ${syncedResources.join(", ")}.`
-                : "No Quran Foundation resources verified synced in this session."}
+                : "No cloud library items synced in this session yet."}
             </span>
           </div>
 
@@ -591,7 +591,7 @@ export default function SettingsWorkspace({
             <div className={s.rowText}>
               <span className={s.rowLabel}>Send Session Summary to Quran ID</span>
               <span className={s.rowHint}>
-                Logs reading session &amp; daily activity milestone to your Quran Foundation account.
+                Logs reading session &amp; daily activity milestone to your Quran ID account.
               </span>
             </div>
             <button type="button" onClick={onSyncProgress} className={s.segBtn}>
@@ -619,7 +619,7 @@ export default function SettingsWorkspace({
             <span className={s.rowLabel}>Clear Local Learning Data</span>
             <span className={s.rowHint}>
               Resets device-only verse reviews, practice history, daily plan, and Jannah Tree state. Does
-              not alter Quran Foundation cloud bookmarks or notes.
+              not alter your cloud bookmarks or notes.
             </span>
           </div>
           {!confirmReset ? (

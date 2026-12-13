@@ -1592,31 +1592,40 @@ export default function StarterShell() {
     }
   };
 
-  const markDailyStreakActive = (): number => {
+  const markDailyStreakActive = useCallback((): number => {
     const todayKey = getLocalDateKey();
     let alreadyLogged = false;
+    let storedStreak = 0;
     try {
       if (localStorage.getItem(STORAGE_KEYS.streakDate) === todayKey) {
         alreadyLogged = true;
+      }
+      const rawStreak = Number(localStorage.getItem(STORAGE_KEYS.streak) ?? "0");
+      if (Number.isFinite(rawStreak) && rawStreak > 0) {
+        storedStreak = Math.floor(rawStreak);
       }
     } catch {
       // Ignore
     }
     if (alreadyLogged) {
-      return streakDays;
+      return storedStreak;
     }
-    const nextStreak = streakDays + 1;
-    setStreakDays(nextStreak);
-    try {
-      localStorage.setItem(STORAGE_KEYS.streak, String(nextStreak));
-      localStorage.setItem(STORAGE_KEYS.streakDate, todayKey);
-    } catch {
-      // Ignore
-    }
-    return nextStreak;
-  };
+    let computedNext = storedStreak + 1;
+    setStreakDays((prev) => {
+      const next = Math.max(prev, storedStreak) + 1;
+      computedNext = next;
+      try {
+        localStorage.setItem(STORAGE_KEYS.streak, String(next));
+        localStorage.setItem(STORAGE_KEYS.streakDate, todayKey);
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+    return computedNext;
+  }, []);
 
-  const recordDailyActivity = (weight = 1) => {
+  const recordDailyActivity = useCallback((weight = 1) => {
     const todayKey = getLocalDateKey();
     setActivityLog((prev) => {
       const next = {
@@ -1630,7 +1639,7 @@ export default function StarterShell() {
       }
       return next;
     });
-  };
+  }, []);
 
   const awardOasisEvent = (
     event: RewardEventInput,
@@ -2094,9 +2103,61 @@ export default function StarterShell() {
     isLoading: isReaderLoading || isReaderValidating,
   });
 
+  const autoSyncedReaderKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
     setReaderChapter(activeReaderChapterId);
   }, [activeReaderChapterId]);
+
+  // Automatically record genuine reading dwell on /read/[chapterId] toward Jannah Tree & streak
+  useEffect(() => {
+    if (route !== "reader" || !readerData?.chapter?.id || !readerData.verses?.length) {
+      return;
+    }
+    const todayKey = getLocalDateKey();
+    const dedupeSig = `${todayKey}:${readerData.chapter.id}`;
+    if (autoSyncedReaderKeyRef.current === dedupeSig) {
+      return;
+    }
+    const verseKeys = readerData.verses
+      .slice(0, 3)
+      .map((v) => v.verseKey)
+      .filter((vk): vk is string => Boolean(vk && /^\d+:\d+$/.test(vk)));
+    if (verseKeys.length === 0) return;
+
+    const timer = window.setTimeout(() => {
+      autoSyncedReaderKeyRef.current = dedupeSig;
+      recordDailyVerseKeys("studiedKeys", verseKeys);
+      void commitOasisMutation((latest) => {
+        let curr = latest;
+        let awarded = 0;
+        const now = new Date();
+        for (const vk of verseKeys) {
+          const res = recordAyahEngagement(curr, vk, "hifz", now);
+          curr = res.state;
+          awarded += res.awardedDrops;
+        }
+        return { state: curr, meta: awarded };
+      }).then(({ state, meta: awarded }) => {
+        setOasisState(state);
+        if (awarded > 0) {
+          triggerWaterPulse(true);
+          markDailyStreakActive();
+          recordDailyActivity(1);
+        }
+      });
+    }, 5500);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    route,
+    readerData?.chapter?.id,
+    readerData?.verses,
+    recordDailyVerseKeys,
+    triggerWaterPulse,
+    markDailyStreakActive,
+    recordDailyActivity,
+  ]);
 
   useEffect(() => {
     if (data?.flashNotice?.message) {
@@ -2943,7 +3004,28 @@ export default function StarterShell() {
           initialSkill={pendingExamSkill}
           onSelectChapter={(chId) => handleSelectSharedPortion(buildPortionFromSurah(chId))}
           onSelectPortion={handleSelectSharedPortion}
-          onRecordExamVerses={(keys) => recordDailyVerseKeys("examKeys", keys)}
+          onRecordExamVerses={(keys) => {
+            recordDailyVerseKeys("examKeys", keys);
+            if (!keys.length) return;
+            void commitOasisMutation((latest) => {
+              let curr = latest;
+              let awarded = 0;
+              const now = new Date();
+              for (const vk of keys) {
+                const res = recordAyahEngagement(curr, vk, "exam", now);
+                curr = res.state;
+                awarded += res.awardedDrops;
+              }
+              return { state: curr, meta: awarded };
+            }).then(({ state, meta: awarded }) => {
+              setOasisState(state);
+              if (awarded > 0) {
+                triggerWaterPulse(true);
+                markDailyStreakActive();
+                recordDailyActivity(1);
+              }
+            });
+          }}
           reviews={reviews}
           treesPlanted={treesPlanted}
           totalDrops={totalDrops}

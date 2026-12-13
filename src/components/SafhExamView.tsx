@@ -561,7 +561,9 @@ export function SafhExamView({
       const nextAttempts = appendExerciseAttempt(attempts, record);
       setAttempts(nextAttempts);
       writeJsonStorage(ATTEMPTS_STORAGE_KEY, nextAttempts);
-      onRecordExamVerses?.(question.verseKeys);
+      if (outcome !== "skipped") {
+        onRecordExamVerses?.(question.verseKeys);
+      }
 
       // Update adaptive difficulty
       const nextDiff = updateAdaptiveDifficulty(
@@ -828,6 +830,14 @@ export function SafhExamView({
     onRecordExamConsistency,
     onAddDrops,
   ]);
+
+  // Automatically record Practice completion to Today's Jannah Tree without manual user clicks
+  useEffect(() => {
+    if (view !== "complete") return;
+    if (!sessionId || recordedSessions.includes(sessionId)) return;
+    if (sessionSummary.attemptedCount < 3) return;
+    handleLogOasisConsistency();
+  }, [view, sessionId, recordedSessions, sessionSummary.attemptedCount, handleLogOasisConsistency]);
 
   // Loading & error boundary when verses cannot be loaded
   if (view === "session" && !verses.length && hifzError) {
